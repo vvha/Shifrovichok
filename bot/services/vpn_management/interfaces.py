@@ -1,0 +1,327 @@
+# core/interfaces.py
+from abc import ABC, abstractmethod
+from typing import List, Dict, Any, Optional
+from datetime import datetime
+from dataclasses import dataclass
+from enum import Enum
+from abc import ABC, abstractmethod
+
+
+class ServerStatus(Enum):
+    """Статус сервера"""
+    ONLINE = "online"
+    OFFLINE = "offline"
+    ERROR = "error"
+
+
+class SubscriptionStatus(Enum):
+    """Статус подписки"""
+    ACTIVE = "active"
+    EXPIRED = "expired"
+    DISABLED = "disabled"
+    PENDING = "pending"
+
+class SubscriptionPeriod(Enum):
+    # ZdLu7qwD+seG/SXDQZFUlCNFvCojxpLqR+29jHd6ve8=
+    """Периоды подписки"""
+    MONTH_1 = 1
+    MONTH_3 = 3
+    MONTH_6 = 6
+    MONTH_12 = 12
+
+    # Дни
+    DAYS_7 = 7
+    DAYS_14 = 14
+    DAYS_30 = 30
+    DAYS_90 = 90
+
+    # Недели
+    WEEKS_2 = 2
+    WEEKS_4 = 4
+    WEEKS_8 = 8
+    WEEKS_12 = 12
+
+    @property
+    def days(self):
+        """Конвертируем в дни"""
+        if self.name.startswith('MONTH_'):
+            return self.value * 30  # Примерно 30 дней в месяце
+        elif self.name.startswith('DAYS_'):
+            return self.value  # Уже в днях
+        elif self.name.startswith('WEEKS_'):
+            return self.value * 7  # 7 дней в неделе
+        else:
+            return self.value * 30  # По умолчанию считаем месяцами
+
+
+@dataclass
+class ServerInfo:
+    """Информация о сервере"""
+    name: str
+    url: str
+    status: ServerStatus
+    uptime: float
+    load: float
+    clients_count: int
+    last_check: datetime
+
+
+@dataclass
+class Subscription:
+    """Подписка пользователя"""
+
+    comment: str
+    created_at: int
+    email: str
+    enable: bool
+    expiryTime: int
+    flow: str
+    id: str
+    limitIp: 0
+    reset: 0
+    subId: str
+    tgId: int
+    totalGB: float
+    updated_at: int
+
+
+# ========== ИНТЕРФЕЙСЫ ==========
+
+class IServerClient(ABC):
+    """Интерфейс клиента для работы с 3x-ui API"""
+
+    @abstractmethod
+    async def connect(self) -> bool:
+        pass
+
+    @abstractmethod
+    async def disconnect(self):
+        pass
+
+    @abstractmethod
+    async def get_server_info(self) -> ServerInfo:
+        """Получить информацию о сервере"""
+        pass
+
+    @abstractmethod
+    async def create_subscription(self, uid: str, sub_id: str, plan: SubscriptionPeriod, user_tg_id: str = "",
+                                  protocol: str = "vless", remark: str = "") -> list[Subscription]:
+        """Создать подписку на сервере"""
+        pass
+
+    @abstractmethod
+    async def update_subscription(self, uid: str, **kwargs) -> Subscription:
+        """Обновить подписку"""
+        pass
+
+    @abstractmethod
+    async def renew_subscription(self, subscription_id: str, period: SubscriptionPeriod = SubscriptionPeriod.MONTH_1):
+        pass
+
+    @abstractmethod
+    async def disable_subscription(self, subscription_id: str) -> bool:
+        """Отключить подписку"""
+        pass
+
+    @abstractmethod
+    async def enable_subscription(self, subscription_id: str) -> bool:
+        """Отключить подписку"""
+        pass
+
+    @abstractmethod
+    async def get_subscription(self, subscription_id: str) -> list[Subscription]:
+        """Получить подписку по ID"""
+        pass
+
+    @abstractmethod
+    async def delete_subscription(self, uid: str) -> bool:
+        pass
+
+class IServerPool(ABC):
+    """Интерфейс пула серверов"""
+
+
+    @abstractmethod
+    async def create_subscription(self, user_id: str, subId: str, plan: SubscriptionPeriod) -> list[Subscription]:
+        pass
+
+    @abstractmethod
+    async def renew_subscription(self, subId: str, plan: SubscriptionPeriod) -> bool:
+        pass
+
+    @abstractmethod
+    async def remove_subscription(self, uid: str) -> bool:
+        pass
+
+    @abstractmethod
+    async def get_subscription(self, sub_id: str) -> list[Subscription]:
+        pass
+
+    @abstractmethod
+    async def add_server(self, name: str, config: Dict[str, Any]) -> None:
+        """Добавить сервер в пул"""
+        pass
+
+    @abstractmethod
+    async def remove_server(self, name: str) -> None:
+        """Удалить сервер из пула"""
+        pass
+
+    @abstractmethod
+    async def get_server(self, name: str) -> Optional[IServerClient]:
+        """Получить конкретный сервер"""
+        pass
+
+    @abstractmethod
+    async def get_all_servers(self) -> List[IServerClient]:
+        """Получить все серверы"""
+        pass
+
+
+class ISubscriptionManager(ABC):
+    """Интерфейс менеджера подписок"""
+
+    @abstractmethod
+    async def create_subscription(self, user_id: str, sub_id: str, plan: SubscriptionPeriod) -> dict:
+        """Создать подписку на оптимальном сервере"""
+        pass
+
+    @abstractmethod
+    async def renew_subscription(self, subscription_id: str, plan: SubscriptionPeriod) -> bool:
+        """Продлить подписку"""
+        pass
+
+    @abstractmethod
+    async def disable_subscription(self, subscription_id: str) -> bool:
+        """Отключить подписку"""
+        pass
+
+    @abstractmethod
+    async def remove_subscription(self, subscription_id: str) -> bool:
+        """Удалить подписку"""
+        pass
+
+
+    @abstractmethod
+    async def get_user_subscriptions(self, user_id: int) -> List[Subscription]:
+        """Получить все подписки пользователя со всех серверов"""
+        pass
+
+    @abstractmethod
+    async def get_subscription(self, subscription_id: str) -> Optional[Subscription]:
+        """Получить подписку по ID (ищет на всех серверах)"""
+        pass
+
+
+class IHealthChecker(ABC):
+    """Интерфейс для проверки здоровья серверов"""
+
+    @abstractmethod
+    async def check_all_servers(self) -> Dict[str, ServerInfo]:
+        """Проверить все серверы в пуле"""
+        pass
+
+    @abstractmethod
+    async def check_server(self, name: str) -> ServerInfo:
+        """Проверить конкретный сервер"""
+        pass
+
+    @abstractmethod
+    async def start_monitoring(self, interval_seconds: int) -> None:
+        """Запустить мониторинг серверов"""
+        pass
+
+
+class IDBManager(ABC):
+
+    @abstractmethod
+    async def add_client(self, tg_id: int) -> int:
+        """Добавляет нового клиента по tg_id, возвращает client.id"""
+        pass
+
+    @abstractmethod
+    async def add_subscription(self, client_id: int, sub_id: str, sub_uuid: str, expires_at: SubscriptionPeriod) -> int:
+        """Добавляет подписку и возвращает subscription.id"""
+        pass
+
+    @abstractmethod
+    async def remove_subscription(self, uid: int) -> bool:
+        """Удаляет все подписки пользователя"""
+        pass
+
+    @abstractmethod
+    async def get_subscription(self, tg_id: int) -> [str]:
+        """Вытаскиевает subId подписки по тг id"""
+        pass
+
+    @abstractmethod
+    async def renew_subscription(self, sub_id: str, expires_at: SubscriptionPeriod) -> bool:
+        """Продлевает все подписки пользователя"""
+        pass
+
+    @abstractmethod
+    async def get_subscription_by_user_id(self, user_id: int) -> dict | None:
+        """Возвращает данные подписки пользователя"""
+        pass
+
+    @abstractmethod
+    async def get_expired_subscriptions(self, days: int = 3) -> List[Dict]:
+        """
+        Возвращает подписки, которые:
+        - уже истекли
+        - или истекают в ближайшие N дней
+        """
+        pass
+
+    @abstractmethod
+    async def toggle_subscription(self, sub_id: str, uid: int) -> bool:
+        pass
+
+    @abstractmethod
+    async def get_client(self, tg_id: int = None, client_id: int = None) -> int:
+        """Получить клиента по TG ID или внутреннему ID."""
+        pass
+
+    @abstractmethod
+    async def get_all_clients_tg(self) -> list[int]:
+        pass
+
+
+class IVPNManager(ABC):
+
+    @abstractmethod
+    async def add_server(self, name: str, config: Dict[str, Any]) -> bool:
+        pass
+
+    @abstractmethod
+    async def remove_server(self, name: str):
+        """Удалить сервер из системы"""
+        pass
+
+    @abstractmethod
+    async def add_client(self, tg_id):
+        pass
+
+    @abstractmethod
+    async def create_subscription(self, user_id: int, sub_id: str, plan: SubscriptionPeriod) -> dict:
+        pass
+
+    @abstractmethod
+    async def renew_subscription(self, subscription_id: str, plan: SubscriptionPeriod) -> bool:
+        pass
+
+    @abstractmethod
+    async def disable_subscription(self, subscription_id: str) -> bool:
+        pass
+
+    @abstractmethod
+    async def get_user_subscription(self, user_id: int) -> dict:
+        pass
+
+    @abstractmethod
+    async def get_subscription(self, tg_id: int) -> Dict[str, Any] | None:
+        pass
+
+    @abstractmethod
+    async def get_all_users_id(self) -> list[int]:
+        pass

@@ -1,0 +1,99 @@
+from aiogram import Router, types, F
+from aiogram.filters import Command, CommandStart
+import bot.texts as text
+from bot.keyboards import TEXT as BTN_TEXT, KeyboardManager as KBM
+from bot.services.vpn_management.interfaces import IVPNManager
+
+router = Router()
+
+
+@router.message(CommandStart())
+async def cmd_start(message: types.Message, vpn_manager: IVPNManager):
+    await vpn_manager.add_client(message.from_user.id)
+    await message.answer(text.TEXT_START, reply_markup=KBM.main_keyboard(), parse_mode='Markdown')
+
+
+@router.callback_query(lambda c: c.data == "guide")
+async def about_callback(callback_query: types.CallbackQuery):
+    await callback_query.message.delete()
+    await callback_query.message.answer(text=text.GUIDE_MAIN, reply_markup=KBM.guide(), parse_mode="Markdown")
+    await callback_query.answer()
+
+
+@router.callback_query(lambda c: c.data == "phone_guide")
+async def guide_phone_callback(callback_query: types.CallbackQuery):
+    await callback_query.message.delete()
+    await callback_query.message.answer(text=text.GUIDE_PHONE, reply_markup=KBM.guide(), parse_mode="HTML")
+    await callback_query.answer()
+
+
+@router.callback_query(lambda c: c.data == "pc_guide")
+async def guide_pc_callback(callback_query: types.CallbackQuery):
+    await callback_query.message.delete()
+    await callback_query.message.answer(text=text.GUIDE_PC, reply_markup=KBM.guide(), parse_mode="HTML")
+    await callback_query.answer()
+
+
+@router.callback_query(lambda c: c.data == "tv_guide")
+async def guide_tv_callback(callback_query: types.CallbackQuery):
+    await callback_query.message.delete()
+    await callback_query.message.answer(text=text.GUIDE_TV, reply_markup=KBM.guide(), parse_mode="HTML")
+    await callback_query.answer()
+
+
+@router.callback_query(lambda c: c.data == "back_to_main")
+async def back_to_main(callback_query: types.CallbackQuery, vpn_manager: IVPNManager):
+    await callback_query.message.delete()
+    await cmd_start(callback_query.message, vpn_manager)
+
+
+@router.callback_query(lambda c: c.data == "about")
+async def about(callback_query: types.CallbackQuery):
+    await callback_query.message.delete()
+    await callback_query.message.answer(text=text.TEXT_ABOUT, reply_markup=KBM.about(), parse_mode="Markdown")
+    await callback_query.answer()
+
+
+@router.callback_query(lambda c: c.data == "usage_policy")
+async def about(callback_query: types.CallbackQuery):
+    await callback_query.message.delete()
+    await callback_query.message.answer(text=text.TEXT_USAGE_POLICY, reply_markup=KBM.back_keyboard(), parse_mode="Markdown")
+    await callback_query.answer()
+
+
+@router.callback_query(lambda c: c.data == "support")
+async def about(callback_query: types.CallbackQuery):
+    await callback_query.message.delete()
+    await callback_query.message.answer(text=text.get_support_text("@shifrsupport"), reply_markup=KBM.support(), parse_mode="HTML")
+    await callback_query.answer()
+
+
+# @router.message(F.text == BTN_TEXT.BUTTON_GUIDE)
+# async def guide(message: types.Message):
+#     await message.delete()
+#     await message.answer(text=text.GUIDE_MAIN, reply_markup=KBM.guide(), parse_mode="Markdown")
+#
+#
+# @router.message(F.text == BTN_TEXT.BUTTON_GUIDE_PHONE)
+# async def guide_phone_reply(message: types.Message):
+#     await message.delete()
+#     await message.answer(text=text.GUIDE_PHONE, reply_markup=KBM.guide(), parse_mode="HTML")
+#
+#
+# @router.message(F.text == BTN_TEXT.BUTTON_GUIDE_PC)
+# async def guide_pc_reply(message: types.Message):
+#     await message.delete()
+#     await message.answer(text=text.GUIDE_PC, reply_markup=KBM.guide(), parse_mode="HTML")
+#
+#
+# @router.message(F.text == BTN_TEXT.BUTTON_GUIDE_TV)
+# async def guide_tv_reply(message: types.Message):
+#     await message.delete()
+#     await message.answer(text=text.GUIDE_TV, reply_markup=KBM.guide(), parse_mode="HTML")
+#
+# @router.message(F.text == BTN_TEXT.BUTTON_BACK)
+# async def back_to_main(message: types.Message):
+#     await message.delete()
+#     await cmd_start(message)
+
+

@@ -1,0 +1,84 @@
+from aiogram.types import InlineKeyboardMarkup, ReplyKeyboardMarkup, KeyboardButton, InlineKeyboardButton
+
+
+class TEXT:
+
+    BUTTON_SUBSCIPTION = "🔑 Моя подписка"
+    BUTTON_SUBSCRIBE = "💳 Оформить подписку"
+    BUTTON_GUIDE = "📖 Инструкция по использованию"
+    BUTTON_ABOUT = "🔒 Обо мне"
+    BUTTON_USAGE_POLICY = "📜 Политика использования"
+    BUTTON_SUPPORT = "👨‍💻 Техническая поддержка"
+
+    BUTTON_BACK = "🔙 Назад в главное меню"
+
+    BUTTON_GUIDE_PHONE = "Телефон (Android/iOS) 📱"
+    BUTTON_GUIDE_PC = "Компьютер (Windows) 💻"
+    BUTTON_GUIDE_TV = "ТВ (Android TV) 📺"
+
+
+class KeyboardManager:
+
+    @staticmethod
+    def main_keyboard():
+        return InlineKeyboardMarkup(
+            inline_keyboard=[
+                [InlineKeyboardButton(text=TEXT.BUTTON_SUBSCIPTION, callback_data="my_subscription"), InlineKeyboardButton(text=TEXT.BUTTON_SUBSCRIBE, callback_data="subscribe")],
+                [InlineKeyboardButton(text=TEXT.BUTTON_GUIDE, callback_data="guide")],
+                [InlineKeyboardButton(text=TEXT.BUTTON_ABOUT, callback_data="about"), InlineKeyboardButton(text=TEXT.BUTTON_USAGE_POLICY, callback_data="usage_policy")],
+                [InlineKeyboardButton(text=TEXT.BUTTON_SUPPORT, callback_data="support")]
+            ]
+        )
+
+    @staticmethod
+    def guide():
+        return InlineKeyboardMarkup(
+            inline_keyboard=[
+                [InlineKeyboardButton(text=TEXT.BUTTON_GUIDE_PHONE, callback_data='phone_guide')],
+                [InlineKeyboardButton(text=TEXT.BUTTON_GUIDE_PC, callback_data='pc_guide')],
+                [InlineKeyboardButton(text=TEXT.BUTTON_GUIDE_TV, callback_data='tv_guide')],
+                [InlineKeyboardButton(text=TEXT.BUTTON_BACK, callback_data='back_to_main')]
+            ]
+        )
+
+    @staticmethod
+    def about():
+        return InlineKeyboardMarkup(
+            inline_keyboard=[
+                [InlineKeyboardButton(text=TEXT.BUTTON_BACK, callback_data='back_to_main')]
+            ]
+        )
+
+    @staticmethod
+    def back_keyboard():
+        return InlineKeyboardMarkup(
+            inline_keyboard=[
+                [InlineKeyboardButton(text=TEXT.BUTTON_BACK, callback_data="back_to_main")]
+            ]
+        )
+
+    @staticmethod
+    def support():
+        return InlineKeyboardMarkup(
+            inline_keyboard=[
+                [InlineKeyboardButton(text="Перейти в чат с поддрежкой", url="https://t.me/shifrsupport")],
+                [InlineKeyboardButton(text=TEXT.BUTTON_BACK, callback_data="back_to_main")]
+            ]
+        )
+
+    @staticmethod
+    def profile():
+        return KeyboardManager.back_keyboard()
+
+    @staticmethod
+    def technical_placeholder():
+        return KeyboardManager.back_keyboard()
+
+    @staticmethod
+    def payment_tribute():
+        return InlineKeyboardMarkup(
+            inline_keyboard=[
+                [InlineKeyboardButton(text="💳 Оплатить онлайн", url="https://t.me/tribute/app?startapp=sF0H")],
+                [InlineKeyboardButton(text="⬅️ Назад в профиль", callback_data="back_to_profile")]
+            ]
+        )
