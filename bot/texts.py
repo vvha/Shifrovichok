@@ -88,15 +88,16 @@ GUIDE_PC = '''💻 <b>Как подключить VLESS на компьютер�
 1️⃣ <b>Скачайте и установите клиент:</b>
 
 <i>Для Windows:</i>
-• <a href="https://github.com/2dust/v2rayN/releases">v2rayN</a> (рекомендуется)
-• <a href="https://github.com/Fndroid/clash_for_windows_pkg/releases">Clash for Windows</a>
+• <a href="https://en.v2rayn.org/download/">v2rayN</a> (рекомендуется)
+• <a href="https://www.happ.su/main/ru">Happ</a>
 
 <i>Для Mac:</i>
-• <a href="https://github.com/yichengchen/clashX/releases">ClashX</a>
-• <a href="https://github.com/2dust/v2rayN/releases">v2rayN для Mac</a>
+• <a href="https://www.happ.su/main/ru">Happ</a>
+• <a href="https://en.v2rayn.org/download/">v2rayN для Mac</a>
 
 <i>Для Linux:</i>
-• <a href="https://github.com/2dust/v2rayN/releases">v2rayN</a>
+• <a href="https://en.v2rayn.org/download/">v2rayN</a>
+• <a href="https://www.happ.su/main/ru">Happ</a>
 • <a href="https://github.com/Fndroid/clash_for_windows_pkg/releases">Clash for Windows</a> (через Wine)
 
 2️⃣ <b>Запустите приложение:</b>
@@ -108,11 +109,7 @@ GUIDE_PC = '''💻 <b>Как подключить VLESS на компьютер�
 • В v2rayN: Слева внизу → "Серверы" → "Импорт из буфера обмена"
 • В Clash: Профили → + → Вставить из буфера обмена
 
-4️⃣ <b>Настройте системный прокси (если нужно):</b>
-• В v2rayN: Правый клик на иконке в трее → "Прокси" → "Глобальный прокси"
-• В Clash: выберите режим "Global" или "Rule"
-
-5️⃣ <b>Подключитесь:</b>
+4️⃣ <b>Подключитесь:</b>
 • Выберите добавленный сервер
 • Нажмите "Подключить"
 • Иконка в трее должна измениться
@@ -121,17 +118,14 @@ GUIDE_PC = '''💻 <b>Как подключить VLESS на компьютер�
 
 <code>💡 Совет: Добавьте приложение в автозагрузку для автоматического подключения</code>'''
 
-GUIDE_TV = '''📺 <b>Как подключить VLESS на Android TV/Smart TV:</b>
+GUIDE_TV = '''📺 <b>Как подключить VPN на Android TV:</b>
 
 1️⃣ <b>Скачайте приложение:</b>
 
 <i>Для Android TV:</i>
-• <a href="https://play.google.com/store/apps/details?id=com.v2ray.ang">V2RayNG</a> (из Play Маркета)
-• Или установите APK через файловый менеджер
+• V2RayNG (из Google Play)
+• Happ
 
-<i>Для других Smart TV:</i>
-• Установите <a href="https://play.google.com/store/apps/details?id=com.estrongs.android.pop">ES File Explorer</a>
-• Скачайте приложение через встроенный браузер
 
 2️⃣ <b>Установите приложение:</b>
 • Если Play Маркет недоступен:
@@ -144,9 +138,7 @@ GUIDE_TV = '''📺 <b>Как подключить VLESS на Android TV/Smart TV
 
 4️⃣ <b>Настройте подключение:</b>
 • Запустите V2RayNG
-• Нажмите "+" → "Импорт из буфера обмена"
-• Вставьте ключ VLESS
-• Или отсканируйте QR-код с другого устройства
+• Отсканируйте QR-код с другого устройства
 
 5️⃣ <b>Подключитесь:</b>
 • Сохраните настройки

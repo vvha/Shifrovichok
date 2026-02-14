@@ -1,9 +1,9 @@
-from aiogram import Router, types, F
-from aiogram.filters import Command, CommandStart
-import bot.texts as text
-from bot.keyboards import TEXT as BTN_TEXT, KeyboardManager as KBM
+from aiogram import Router, types
+from bot.keyboards import KeyboardManager as KBM
 from bot.services.vpn_management.interfaces import IVPNManager
+import bot.texts as text
 from bot.config import Config
+
 router = Router()
 
 

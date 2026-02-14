@@ -1,9 +1,7 @@
 import uuid
 from bot.safe_funcs import *
-from aiogram import Router, types, F
-from aiogram.filters import Command, CommandStart
-import bot.texts as text
-from bot.keyboards import TEXT as BTN_TEXT, KeyboardManager as KBM
+from aiogram import Router, types
+from aiogram.filters import Command
 from bot.services.vpn_management.interfaces import IVPNManager, SubscriptionPeriod
 from bot.config import Config
 router = Router()

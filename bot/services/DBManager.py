@@ -1,10 +1,10 @@
 import logging
 from datetime import datetime, timedelta, UTC
 from typing import Dict
-from sqlalchemy import select, update, delete
+from sqlalchemy import select, update
 from sqlalchemy.exc import *
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
-from db.models import Clients, VPNSubscriptions, Base
+from bot.models import Clients, VPNSubscriptions, Base
 from bot.services.vpn_management.interfaces import IDBManager, SubscriptionPeriod
 
 

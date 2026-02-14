@@ -1,9 +1,9 @@
 import requests
 from aiogram import Bot, Dispatcher
 from aiogram.fsm.storage.memory import MemoryStorage
-import bot.handlers.start as start
-import bot.handlers.subscription as subscription
-import bot.handlers.admin as admin
+import handlers.start as start
+import handlers.subscription as subscription
+import handlers.admin as admin
 import asyncio
 import json
 from config import Config
@@ -16,7 +16,7 @@ def create_db_url():
     return (f"postgresql+asyncpg://"
             f"{os.getenv('POSTGRES_USER')}:"
             f"{os.getenv('POSTGRES_PASSWORD')}"
-            f"@localhost:"
+            f"@{os.getenv("DB_URL")}:"
             f"{os.getenv('DB_PORT')}/"
             f"{os.getenv('POSTGRES_DB')}")
 
@@ -28,7 +28,6 @@ async def main():
 
     servers_credentials = os.getenv("SERVERS_CREDENTIALS", "[]")
     servers_credentials = json.loads(servers_credentials)
-
     vpn_manager = VPNManager(config=servers_credentials, db_url=create_db_url())
     await vpn_manager.init()
     # Инициализация бота и диспетчера с хранилищем состояний

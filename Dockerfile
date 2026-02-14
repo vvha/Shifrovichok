@@ -10,7 +10,7 @@ RUN apt-get update && apt-get install -y \
  && rm -rf /var/lib/apt/lists/*
 
 # Установка рабочей директории
-WORKDIR /bot
+WORKDIR /app
 
 # Копируем requirements.txt заранее (для кэширования зависимостей)
 COPY requirements.txt .
@@ -25,5 +25,5 @@ COPY . .
 #перекидываем трафик с 8000 порта машины на 8000 порт контейнера
 EXPOSE 8000
 
-# Запуск main.py из папки app
+# Запуск main.py из папки bot
 CMD ["python", "bot/main.py"]

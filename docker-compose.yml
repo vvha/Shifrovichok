@@ -13,7 +13,9 @@ services:
       - pgdata:/var/lib/postgresql/data
       - ./init.sql:/docker-entrypoint-initdb.d/init.sql
     ports:
-      - "${DB_PORT}:${DB_PORT}"
+      - "${DB_PORT}:5432"
+    networks:
+      - backend
 
   bot:
     build: .
@@ -21,8 +23,11 @@ services:
     depends_on:
       - db
     environment:
-      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:${DB_PORT}/${POSTGRES_DB}
       BOT_TOKEN: ${BOT_TOKEN}
+      PYTHONPATH: /app
+    env_file:
+      - .env
     volumes:
       - ./logs:/var/log/bot
     command: python bot/main.py
@@ -37,7 +42,7 @@ services:
 #      - db
 #    environment:
 #      DATABASE_URL: postgresql+asyncpg://user:password@db:5432/users
-#    command: uvicorn api.main:app --host 0.0.0.0 --port 8000
+#    command: uvicorn api.main:bot --host 0.0.0.0 --port 8000
 #    ports:
 #      - "8000:8000"
 #    restart: always

@@ -5,13 +5,20 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="eef03703-7514-4fc1-86a5-a3e478e9ff81" name="Changes" comment="">
-      <change afterPath="$PROJECT_DIR$/.idea/Shifrovichok.iml" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/.idea/inspectionProfiles/Project_Default.xml" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/.idea/inspectionProfiles/profiles_settings.xml" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/.idea/misc.xml" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/.idea/modules.xml" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/.idea/vcs.xml" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.env" beforeDir="false" afterPath="$PROJECT_DIR$/.env" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/Dockerfile" beforeDir="false" afterPath="$PROJECT_DIR$/Dockerfile" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/alembic/env.py" beforeDir="false" afterPath="$PROJECT_DIR$/alembic/env.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/bot/gg.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/gg.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/bot/handlers/admin.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/handlers/admin.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/bot/handlers/start.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/handlers/start.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/bot/handlers/subscription.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/handlers/subscription.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/bot/main.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/main.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/bot/services/DBManager.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/services/DBManager.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/bot/texts.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/texts.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/db/models.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/models.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/db/session.py" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/docker-compose.yml" beforeDir="false" afterPath="$PROJECT_DIR$/docker-compose.yml" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -44,6 +51,7 @@
   </component>
   <component name="PropertiesComponent"><![CDATA[{
   "keyToString": {
+    "ASKED_MARK_IGNORED_FILES_AS_EXCLUDED": "true",
     "Python.DBManager.executor": "Run",
     "Python.XUIServerClient.executor": "Run",
     "Python.gg.executor": "Run",
@@ -54,7 +62,7 @@
     "RunOnceActivity.OpenProjectViewOnStart": "true",
     "RunOnceActivity.ShowReadmeOnStart": "true",
     "git-widget-placeholder": "master",
-    "last_opened_file_path": "E:/projects/shifrovichok_Vless/Shifrovichok",
+    "last_opened_file_path": "E:/projects/shifrovichok_Vless/Shifrovichok/bot",
     "settings.editor.selected.configurable": "configurable.group.tools"
   }
 }]]></component>
@@ -64,13 +72,14 @@
       <recent name="E:\projects\shifrovichok_Vless\Shifrovichok\bot" />
     </key>
     <key name="MoveFile.RECENT_KEYS">
+      <recent name="E:\projects\shifrovichok_Vless\Shifrovichok\app" />
+      <recent name="E:\projects\shifrovichok_Vless\Shifrovichok\bot" />
+      <recent name="E:\projects\shifrovichok_Vless\Shifrovichok\bot\handlers" />
       <recent name="E:\projects\shifrovichok_Vless\Shifrovichok\bot\services\vpn_management" />
       <recent name="E:\projects\shifrovichok_Vless\Shifrovichok\bot\services" />
-      <recent name="E:\projects\shifrovichok_Vless\Shifrovichok\bot\keyboards" />
-      <recent name="E:\projects\shifrovichok_Vless\Shifrovichok\common" />
     </key>
   </component>
-  <component name="RunManager" selected="Python.main">
+  <component name="RunManager" selected="Python.gg">
     <configuration name="DBManager" type="PythonConfigurationType" factoryName="Python" temporary="true" nameIsGenerated="true">
       <module name="Shifrovichok" />
       <option name="ENV_FILES" value="" />
@@ -150,7 +159,7 @@
       <option name="IS_MODULE_SDK" value="true" />
       <option name="ADD_CONTENT_ROOTS" value="true" />
       <option name="ADD_SOURCE_ROOTS" value="true" />
-      <option name="SCRIPT_NAME" value="$PROJECT_DIR$/db/models.py" />
+      <option name="SCRIPT_NAME" value="E:\projects\shifrovichok_Vless\Shifrovichok\app\models.py" />
       <option name="PARAMETERS" value="" />
       <option name="SHOW_COMMAND_LINE" value="false" />
       <option name="EMULATE_TERMINAL" value="false" />
@@ -183,8 +192,8 @@
     </configuration>
     <recent_temporary>
       <list>
-        <item itemvalue="Python.main" />
         <item itemvalue="Python.gg" />
+        <item itemvalue="Python.main" />
         <item itemvalue="Python.subscription" />
         <item itemvalue="Python.DBManager" />
         <item itemvalue="Python.models" />
