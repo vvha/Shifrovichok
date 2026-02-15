@@ -1,6 +1,7 @@
 # vpn_manager.py
 from typing import Dict, Any, List
 import logging
+import datetime
 from bot.services.vpn_management.factories import ServiceFactory
 from bot.services.vpn_management.interfaces import (
     ServerInfo, Subscription, IServerPool, ISubscriptionManager,
@@ -67,14 +68,14 @@ class VPNManager(IVPNManager):
     async def create_subscription(self, user_id: int, sub_id: str, plan: SubscriptionPeriod) -> dict:
         """Создать подписку для пользователя"""
         subscription = await self.subscription_manager.create_subscription(user_id=str(user_id), sub_id=sub_id, plan=plan)
-        status = await self.db_manager.add_subscription(client_id=user_id, sub_id=sub_id, sub_uuid=sub_id, expires_at=plan)
+        status = await self.db_manager.add_subscription(tg_id=user_id, sub_id=sub_id, sub_uuid=sub_id, expires_at=plan)
         return subscription
 
-    async def renew_subscription(self, subscription_id: str, plan: SubscriptionPeriod) -> bool:
+    async def renew_subscription(self, subscription_id: str, plan: SubscriptionPeriod) -> datetime:
         """Продлить подписку"""
         sub_status = await self.subscription_manager.renew_subscription(subscription_id=subscription_id, plan=plan)
-        db_status = await self.db_manager.renew_subscription(sub_id=subscription_id, expires_at=plan)
-        return all([sub_status, db_status])
+        expiry_date, db_status = await self.db_manager.renew_subscription(sub_id=subscription_id, expires_at=plan)
+        return expiry_date if (db_status and sub_status) else None
 
     async def disable_subscription(self, subscription_id: str) -> bool:
         """Отключить подписку"""
@@ -91,7 +92,6 @@ class VPNManager(IVPNManager):
 
     async def get_all_users_id(self) -> list[int]:
         return await self.db_manager.get_all_clients_tg()
-
 
     # ========== ДОПОЛНИТЕЛЬНЫЕ МЕТОДЫ ==========
 

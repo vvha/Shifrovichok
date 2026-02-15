@@ -3,6 +3,7 @@ from bot.keyboards import KeyboardManager as KBM
 from bot.services.vpn_management.interfaces import IVPNManager
 import bot.texts as text
 from bot.config import Config
+import time
 
 router = Router()
 
@@ -19,7 +20,6 @@ async def profile(callback_query: types.CallbackQuery, vpn_manager: IVPNManager)
         text=text.get_profile_text(sub_url, expiry_date),
         reply_markup=KBM.profile(), parse_mode="HTML"
     )
-    await callback_query.answer()
 
 
 @router.callback_query(lambda c: c.data == "subscribe")

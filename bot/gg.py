@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 import uuid
 from bot.services.vpn_management.VPNManager import VPNManager
 from bot.services.vpn_management.interfaces import SubscriptionPeriod
+from bot.services.DBManager import DBManager
 # from services.vpn_management.XUIServerClient import XUIServerClient, SubscriptionPeriod
 from services.vpn_management.ServerPool import ServerPool
 from bot.models import Base
@@ -55,16 +56,20 @@ async def main():
     await vpn_manager.init()
     # print(await vpn_manager.db_manager.get_subscription(int(os.getenv("MY_ID"))))
     active_users = [746025774]
-    print(len(active_users))
-    for tg_user in active_users:
-        uid = str(uuid.uuid4())
-        await vpn_manager.db_manager.add_client(tg_id=tg_user)
-        client_id = await vpn_manager.db_manager.get_client(tg_user)
-        sub = await vpn_manager.create_subscription(user_id=client_id, sub_id=uid, plan=SubscriptionPeriod.MONTH_1)
-        # await vpn_manager.get_subscription(tg_id=tg_user)
-        print(f"/send_message {tg_user} Ваш ключ: https://sub.shifrovichok.ru:25500/sub/{sub["subId"]}")
-    print(await vpn_manager.get_subscription(746025774))
-    print(await vpn_manager.get_all_users_id())
+    db_manager = DBManager(f"postgresql+asyncpg://"
+                            f"{POSTGRES_USER}:{POSTGRES_PASSWORD}"
+                            f"@localhost:{DB_PORT}/{POSTGRES_DB}")
+    print(await db_manager.add_client(123))
+    # print(len(active_users))
+    # for tg_user in active_users:
+    #     uid = str(uuid.uuid4())
+    #     await vpn_manager.db_manager.add_client(tg_id=tg_user)
+    #     client_id = await vpn_manager.db_manager.get_client(tg_user)
+    #     sub = await vpn_manager.create_subscription(user_id=client_id, sub_id=uid, plan=SubscriptionPeriod.MONTH_1)
+    #     # await vpn_manager.get_subscription(tg_id=tg_user)
+    #     print(f"/send_message {tg_user} Ваш ключ: https://sub.shifrovichok.ru:25500/sub/{sub["subId"]}")
+    # print(await vpn_manager.get_subscription(746025774))
+    # print(await vpn_manager.get_all_users_id())
 
 if __name__ == "__main__":
     asyncio.run(main())

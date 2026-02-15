@@ -10,7 +10,12 @@ router = Router()
 @router.message(CommandStart())
 async def cmd_start(message: types.Message, vpn_manager: IVPNManager):
     await vpn_manager.add_client(message.from_user.id)
-    await message.answer(text.TEXT_START, reply_markup=KBM.main_keyboard(), parse_mode='Markdown')
+
+    await message.answer(
+        text.TEXT_START,
+        reply_markup=KBM.main_keyboard(),
+        parse_mode="Markdown"
+    )
 
 
 @router.callback_query(lambda c: c.data == "guide")
@@ -43,8 +48,13 @@ async def guide_tv_callback(callback_query: types.CallbackQuery):
 
 @router.callback_query(lambda c: c.data == "back_to_main")
 async def back_to_main(callback_query: types.CallbackQuery, vpn_manager: IVPNManager):
+    await callback_query.answer()
     await callback_query.message.delete()
-    await cmd_start(callback_query.message, vpn_manager)
+    await callback_query.message.answer(
+        text.TEXT_START,
+        reply_markup=KBM.main_keyboard(),
+        parse_mode="Markdown"
+    )
 
 
 @router.callback_query(lambda c: c.data == "about")

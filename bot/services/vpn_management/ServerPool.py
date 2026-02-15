@@ -54,19 +54,22 @@ class ServerPool(IServerPool):
             self.logger.error(str(e))
             return False
 
-    async def create_subscription(self, user_id: str, subId: str, plan: SubscriptionPeriod) -> bool:
+    async def create_subscription(self, user_id: str, subId: str, plan: SubscriptionPeriod) -> Subscription | None:
         Subscriptions_array: list[Subscription] = []
         try:
             for name, server in self.servers.items():
                 Subscriptions_array.extend(await server.create_subscription(uid=user_id, sub_id=subId, plan=plan))
-            return True
+            return Subscriptions_array[0]
         except Exception as e:
             print(e)
-            return False
+            return None
 
-    async def renew_subscription(self, subId: str, plan: SubscriptionPeriod):
+    async def renew_subscription(self, subId: str, plan: SubscriptionPeriod) -> bool:
+        status: list[bool] = []
         for name, server in self.servers.items():
-            await server.renew_subscription(subscription_id=subId, period=plan)
+             status.append(await server.renew_subscription(subscription_id=subId, period=plan))
+        return all(status)
+
 
     async def remove_subscription(self, uid: str) -> bool:
         status: list[bool] = []

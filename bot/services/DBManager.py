@@ -4,7 +4,7 @@ from typing import Dict
 from sqlalchemy import select, update
 from sqlalchemy.exc import *
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
-from bot.models import Clients, VPNSubscriptions, Base
+from bot.models import Clients, VPNSubscriptions
 from bot.services.vpn_management.interfaces import IDBManager, SubscriptionPeriod
 
 
@@ -32,12 +32,13 @@ class DBManager(IDBManager):
                 return client.id
             except IntegrityError:
                 self.logger.error(f"Пользователь с telegram id: {tg_id} уже существует")
-                return 0
+                return await self.get_client(tg_id=tg_id)
 
-    async def add_subscription(self, client_id: int, sub_id: str, sub_uuid: str, expires_at: SubscriptionPeriod) -> int:
+    async def add_subscription(self, tg_id: int, sub_id: str, sub_uuid: str, expires_at: SubscriptionPeriod) -> int:
         expires_at_dt = datetime.now(UTC) + timedelta(days=expires_at.days)
         try:
             async with self.SessionLocal() as session:
+                client_id = await self.get_client(tg_id=tg_id)
                 subscription = VPNSubscriptions(
                     uid=client_id, sub_id=sub_id, sub_uuid=sub_uuid,
                     expires_at=expires_at_dt, is_active=True
@@ -91,7 +92,7 @@ class DBManager(IDBManager):
             print(e)
             return {}
 
-    async def renew_subscription(self, sub_id: str, expires_at: SubscriptionPeriod) -> bool:
+    async def renew_subscription(self, sub_id: str, expires_at: SubscriptionPeriod) -> tuple[datetime | None, bool]:
         """
         Продлить подписку пользователя.
         Если подписка уже истекла, новая дата отсчитывается от текущего времени.
@@ -114,6 +115,7 @@ class DBManager(IDBManager):
                 else:
                     # Если подписка активна, отсчитываем от даты окончания
                     # Приводим expires_at к UTC если нужно
+
                     expires = subscription.expires_at
                     if expires.tzinfo is None:
                         expires = expires.replace(tzinfo=UTC)
@@ -136,12 +138,10 @@ class DBManager(IDBManager):
                 res = (await session.execute(stmt)).scalar_one_or_none()
                 await session.commit()
                 # Проверяем, была ли обновлена хотя бы одна запись
-                return res > 0
+                return new_expires_at, res > 0
         except Exception as e:
             self.logger.error(f"exception {e}")
-            return False
-
-
+            return None, False
 
     async def get_subscription_by_user_id(self, user_id: int) -> dict | None:
         async with self.SessionLocal() as session:
@@ -200,7 +200,8 @@ class DBManager(IDBManager):
                 await session.execute(stmt)
                 await session.commit()
             return True
-        except:
+        except Exception as e:
+            print(e)
             return False
 
     async def get_client(self, tg_id: int = None, client_id: int = None) -> int:
@@ -240,9 +241,6 @@ class DBManager(IDBManager):
         """
         Получить всех клиентов с пагинацией.
 
-        Args:
-            limit: Максимальное количество записей
-            offset: Смещение
 
         Returns:
             Список клиентов

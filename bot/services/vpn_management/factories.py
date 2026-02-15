@@ -4,7 +4,8 @@ from bot.services.vpn_management.ServerPool import ServerPool
 from bot.services.vpn_management.SubscriptionManager import SubscriptionManager
 from bot.services.vpn_management.HealthChecker import HealthChecker
 from bot.services.vpn_management.interfaces import IServerPool, ISubscriptionManager, IHealthChecker
-from bot.services.DBManager import DBManager, Base
+from bot.services.DBManager import DBManager
+from bot.models import Base
 
 
 class ServiceFactory:

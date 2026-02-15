@@ -1,5 +1,6 @@
 from typing import List, Optional
 import logging
+import datetime
 from bot.services.vpn_management.interfaces import (
     ISubscriptionManager, IServerPool,
     Subscription, SubscriptionPeriod
@@ -16,18 +17,26 @@ class SubscriptionManager(ISubscriptionManager):
 
     async def create_subscription(self, user_id: str, sub_id: str, plan: SubscriptionPeriod) -> dict:
         """Создать подписку на оптимальном сервере"""
-
         # Создаем подписку на сервере
-        await self.server_pool.create_subscription(user_id, sub_id, plan)
-
+        subscription = await self.server_pool.create_subscription(user_id, sub_id, plan)
         self.logger.info(f"Created subscription {sub_id} user id: {user_id}")
-        return {"subId": sub_id, "uid": user_id}
+        result = {
+            "subId": subscription.subId,
+            "uid": subscription.id,
+            "tg_id": subscription.tgId,
+            "expires_at": datetime.datetime.fromtimestamp(subscription.expiryTime/1000)
+        }
+        return result
 
     async def renew_subscription(self, subscription_id: str, plan: SubscriptionPeriod) -> bool:
         """Продлить подписку"""
 
         status = await self.server_pool.renew_subscription(subId=subscription_id, plan=plan)
         self.logger.info(f"Подписка {subscription_id} обновлена на {plan.days} дней")
+        if status:
+            print(f"Подписка {subscription_id} обновлена на {plan.days} дней")
+        else:
+            print("ошибка")
         return status
 
     async def remove_subscription(self, subscription_id: str) -> bool:

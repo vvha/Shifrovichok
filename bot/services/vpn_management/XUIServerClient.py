@@ -5,6 +5,7 @@ import requests
 import json
 import logging
 import httpx
+
 from bot.services.vpn_management.interfaces import (
     IServerClient, ServerInfo, Subscription,
     ServerStatus, SubscriptionPeriod
@@ -55,7 +56,6 @@ class XUIServerClient(IServerClient):
 
                 all_clients = inbound_data["clients"]
                 for client in all_clients:
-                    print(client)
                     if client[key] == param:
                         arr.append(Subscription(
                                 comment=client["comment"], created_at=client["created_at"],
@@ -145,7 +145,7 @@ class XUIServerClient(IServerClient):
         client_data = {
             "id": uid,
             "flow": flow_map.get(protocol, ""),
-            "email": f"{user_tg_id}",
+            "email": f"",
             "limitIp": 0,
             "totalGB": 0,  # Конвертируем в ГБ
             "expiryTime": self._calculate_expiry_date(plan.days),
@@ -158,7 +158,6 @@ class XUIServerClient(IServerClient):
         create_url = f"{self.base_url}/panel/api/inbounds/addClient"
         sub_arr: [Subscription] = []
         for inbound in self.inbound_ids:
-
             payload = {
                 "id": str(inbound),
                 "settings": (json.dumps({"clients": [client_data]}, ensure_ascii=False))
@@ -189,7 +188,8 @@ class XUIServerClient(IServerClient):
         """Обновить подписку"""
         pass
 
-    async def renew_subscription(self, subscription_id: str, period: SubscriptionPeriod = SubscriptionPeriod.MONTH_1) -> Subscription:
+    async def renew_subscription(self, subscription_id: str,
+                                 period: SubscriptionPeriod = SubscriptionPeriod.MONTH_1) -> bool:
         """Продлить подписку"""
         client_keys = await self._get_clientInfo_by_id(param=subscription_id, uid_mode=False)
         key = client_keys[0]
@@ -223,9 +223,9 @@ class XUIServerClient(IServerClient):
                 response.raise_for_status()
                 check.append(True)
                 key.expiryTime = newExpiry_time
-            except:
+            except httpx.HTTPStatusError as e:
                 check.append(False)
-        return key if all(check) else None
+        return all(check)
 
     async def get_subscription(self, subscription_id: str) -> list[Subscription]:
         """Получить подписку по ID"""
