@@ -67,7 +67,7 @@ async def about(callback_query: types.CallbackQuery):
 @router.callback_query(lambda c: c.data == "usage_policy")
 async def about(callback_query: types.CallbackQuery):
     await callback_query.message.delete()
-    await callback_query.message.answer(text=text.TEXT_USAGE_POLICY, reply_markup=KBM.back_keyboard(), parse_mode="Markdown")
+    await callback_query.message.answer(text=text.TEXT_USAGE_POLICY, reply_markup=KBM.back_keyboard(), parse_mode="HTML")
     await callback_query.answer()
 
 

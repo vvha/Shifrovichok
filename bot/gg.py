@@ -53,13 +53,16 @@ async def main():
     vpn_manager = VPNManager(config=servers_credentials, db_url=f"postgresql+asyncpg://"
                                                                 f"{POSTGRES_USER}:{POSTGRES_PASSWORD}"
                                                                 f"@localhost:{DB_PORT}/{POSTGRES_DB}")
-    await vpn_manager.init()
-    # print(await vpn_manager.db_manager.get_subscription(int(os.getenv("MY_ID"))))
-    active_users = [746025774]
-    db_manager = DBManager(f"postgresql+asyncpg://"
-                            f"{POSTGRES_USER}:{POSTGRES_PASSWORD}"
-                            f"@localhost:{DB_PORT}/{POSTGRES_DB}")
-    print(await db_manager.add_client(123))
+    # await vpn_manager.init()
+    # # print(await vpn_manager.db_manager.get_subscription(int(os.getenv("MY_ID"))))
+    # active_users = [746025774]
+    # db_manager = DBManager(f"postgresql+asyncpg://"
+    #                         f"{POSTGRES_USER}:{POSTGRES_PASSWORD}"
+    #                         f"@localhost:{DB_PORT}/{POSTGRES_DB}")
+    # print(await db_manager.add_client(123))
+
+
+
     # print(len(active_users))
     # for tg_user in active_users:
     #     uid = str(uuid.uuid4())
@@ -73,3 +76,5 @@ async def main():
 
 if __name__ == "__main__":
     asyncio.run(main())
+
+    # print(decode("dmxlc3M6Ly8xQHN1Yi5zaGlmcm92aWNob2sucnU6NDQzP2VuY3J5cHRpb249bm9uZSZmcD1jaHJvbWUmcGJrPW5jb1htbHRDSzFibGtxNUt6MmdGQlRYaG1XVDV3c3NCZVNvd25Fc2dDQmsmc2VjdXJpdHk9cmVhbGl0eSZzaWQ9YmVkMDljYjQxMiZzbmk9bS5vay5ydSZzcHg9JTJGcEN5bTAzbVZ0cWlTcmExJnR5cGU9dGNwIyVGMCU5RiU4NyVCNyVGMCU5RiU4NyVCQSUyMCVEMCVBMCVEMCVCRSVEMSU4MSVEMSU4MSVEMCVCOCVEMSU4RiUyMFlUJTIwJUQwJUIxJUQwJUI1JUQwJUI3JTIwJUQxJTgwJUQwJUI1JUQwJUJBJUQwJUJCJUQwJUIwJUQwJUJDJUQxJThCJTIwJTdDJTIwVEcKdmxlc3M6Ly8xQHN1Yi5zaGlmcm92aWNob2sucnU6ODQ0Mz9lbmNyeXB0aW9uPW5vbmUmZnA9Y2hyb21lJnBiaz1PdUZOZjgzSHpLVEdrU1RrcUNHVzhDMkZuc2hyWE1LSUlhTjloVkpfR204JnNlY3VyaXR5PXJlYWxpdHkmc2lkPTNjZTE2NTJiYmVhMWU4JnNuaT1tLm9rLnJ1JnNweD0lMkZpRnE0QzZZbkR4Sm41bHUmdHlwZT10Y3AjJUYwJTlGJTg3JUI3JUYwJTlGJTg3JUJBJTIwMiUyMCVEMCVBMCVEMCVCRSVEMSU4MSVEMSU4MSVEMCVCOCVEMSU4RiUyMFlUJTIwJUQwJUIxJUQwJUI1JUQwJUI3JTIwJUQxJTgwJUQwJUI1JUQwJUJBJUQwJUJCJUQwJUIwJUQwJUJDJUQxJThCJTIwJTdDJTIwVEcKdmxlc3M6Ly8xQGZpbi5zaGlmcm92aWNob2sucnU6NDQzP2VuY3J5cHRpb249bm9uZSZmcD1jaHJvbWUmcGJrPU05TlNvaFp6ZTVDa2VzYk9GYk9VNl81TThfU3RCOXhMLWFqcGdZUWZnV00mc2VjdXJpdHk9cmVhbGl0eSZzaWQ9YTlmZmY2MWYwZDI1JnNuaT1vay5ydSZzcHg9JTJGU0IxS2h4ejdoQkpMZUNFJnR5cGU9dGNwIyVGMCU5RiU4NyVBQiVGMCU5RiU4NyVBRSUyMCVEMCVBNCVEMCVCOCVEMCVCRCVEMCVCQiVEMSU4RiVEMCVCRCVEMCVCNCVEMCVCOCVEMSU4Rgp2bGVzczovLzFAZmluLnNoaWZyb3ZpY2hvay5ydTo4NDQzP2F1dGhvcml0eT0mZW5jcnlwdGlvbj1ub25lJmZwPWNocm9tZSZwYms9TTlOU29oWnplNUNrZXNiT0ZiT1U2XzVNOF9TdEI5eEwtYWpwZ1lRZmdXTSZzZWN1cml0eT1yZWFsaXR5JnNlcnZpY2VOYW1lPSZzaWQ9YTlmZmY2MWYwZDI1JnNuaT1vay5ydSZzcHg9JTJGTjV4b2U1UGtTOWJmWTBJJnR5cGU9Z3JwYyMlRjAlOUYlODclQUIlRjAlOUYlODclQUUlMjAlRDAlQTQlRDAlQjglRDAlQkQlRDAlQkIlRDElOEYlRDAlQkQlRDAlQjQlRDAlQjglRDElOEYKdmxlc3M6Ly8xQGdlcm0uc2hpZnJvdmljaG9rLnJ1OjQ0Mz9lbmNyeXB0aW9uPW5vbmUmZnA9Y2hyb21lJnBiaz1xS2xSaEFIUy1jUjc3SkxoYkpEWGFCYlRKMlB2UnI5OHZ6OFBJMzBndlc0JnNlY3VyaXR5PXJlYWxpdHkmc2lkPWYyNmU5OTM3YTM3NTEzJnNuaT15YW5kZXgubmV0JnNweD0lMkZFRDgxU3lBb0hBQWI1UTMmdHlwZT10Y3AjJUYwJTlGJTg3JUE5JUYwJTlGJTg3JUFBJTIwJUQwJTkzJUQwJUI1JUQxJTgwJUQwJUJDJUQwJUIwJUQwJUJEJUQwJUI4JUQxJThGCnZsZXNzOi8vMUBnZXJtLnNoaWZyb3ZpY2hvay5ydTo4NDQzP2VuY3J5cHRpb249bm9uZSZmcD1jaHJvbWUmcGJrPVZxeHA3LWJPRjhxT1V3N2d6TVJEandLNFZuaVdfRDRxR050enU0U3JVbWsmc2VjdXJpdHk9cmVhbGl0eSZzaWQ9MjhkMCZzbmk9eWFuZGV4Lm5ldCZzcHg9JTJGc0lFNU1sdkdXeURzMXJyJnR5cGU9dGNwIyVGMCU5RiU4NyVBOSVGMCU5RiU4NyVBQSUyMDIlMjAlRDAlOTMlRDAlQjUlRDElODAlRDAlQkMlRDAlQjAlRDAlQkQlRDAlQjglRDElOEYKdmxlc3M6Ly8xQDIxMi4yMzMuNzUuMTA2Ojg0NDM"))

@@ -6,19 +6,11 @@
   <component name="ChangeListManager">
     <list default="true" id="eef03703-7514-4fc1-86a5-a3e478e9ff81" name="Changes" comment="">
       <change beforePath="$PROJECT_DIR$/.env" beforeDir="false" afterPath="$PROJECT_DIR$/.env" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.gitignore" beforeDir="false" afterPath="$PROJECT_DIR$/.gitignore" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/bot/gg.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/gg.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/bot/handlers/admin.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/handlers/admin.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/bot/handlers/start.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/handlers/start.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/bot/handlers/subscription.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/handlers/subscription.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/bot/services/DBManager.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/services/DBManager.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/bot/services/vpn_management/ServerPool.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/services/vpn_management/ServerPool.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/bot/services/vpn_management/SubscriptionManager.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/services/vpn_management/SubscriptionManager.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/bot/services/vpn_management/VPNManager.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/services/vpn_management/VPNManager.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/bot/services/vpn_management/XUIServerClient.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/services/vpn_management/XUIServerClient.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/bot/services/vpn_management/factories.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/services/vpn_management/factories.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/bot/services/vpn_management/interfaces.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/services/vpn_management/interfaces.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/docker-compose.yml" beforeDir="false" afterPath="$PROJECT_DIR$/docker-compose.yml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/bot/texts.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/texts.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -192,8 +184,8 @@
     </configuration>
     <recent_temporary>
       <list>
-        <item itemvalue="Python.main" />
         <item itemvalue="Python.gg" />
+        <item itemvalue="Python.main" />
         <item itemvalue="Python.subscription" />
         <item itemvalue="Python.DBManager" />
         <item itemvalue="Python.models" />
@@ -220,5 +212,16 @@
   </component>
   <component name="UnknownFeatures">
     <option featureType="com.intellij.fileTypeFactory" implementationName=".env" />
+  </component>
+  <component name="Vcs.Log.Tabs.Properties">
+    <option name="TAB_STATES">
+      <map>
+        <entry key="MAIN">
+          <value>
+            <State />
+          </value>
+        </entry>
+      </map>
+    </option>
   </component>
 </project>
