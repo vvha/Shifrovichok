@@ -36,12 +36,12 @@ class XUIServerClient(IServerClient):
 
                 inbound_settings = json.loads(response.json()["obj"]["settings"])
 
-
                 return inbound_settings
             else:
                 self.logger.error(f"нет ответа от сервера {self.name}")
                 pass
         except Exception as e:
+            print(e)
             return None
 
     async def _get_clientInfo_by_id(self, param: str = "", uid_mode: bool = True) -> list[Subscription]:
@@ -58,12 +58,10 @@ class XUIServerClient(IServerClient):
                 for client in all_clients:
                     if client[key] == param:
                         arr.append(Subscription(
-                                comment=client["comment"], created_at=client["created_at"],
-                                email="", enable=client["enable"], expiryTime=client["expiryTime"],
-                                flow=client["flow"], id=client["id"], limitIp=client["limitIp"],
-                                reset=client["reset"],
-                                subId=client["subId"], tgId=client["tgId"], totalGB=client["totalGB"],
-                                updated_at=client["updated_at"]
+                                created_at=client["created_at"], email="", enable=client["enable"],
+                                expiryTime=client["expiryTime"], flow=client["flow"], id=client["id"],
+                                limitIp=client["limitIp"], reset=client["reset"], subId=client["subId"],
+                                tgId=client["tgId"], totalGB=client["totalGB"], updated_at=client["updated_at"]
                             )
                         )
                         break
@@ -186,6 +184,7 @@ class XUIServerClient(IServerClient):
 
     async def update_subscription(self, uid: str, **kwargs):
         """Обновить подписку"""
+
         pass
 
     async def renew_subscription(self, subscription_id: str,
@@ -301,7 +300,6 @@ class XUIServerClient(IServerClient):
                 check.append(False)
         return True if all(check) else False
 
-        pass
 
     async def delete_subscription(self, uid: str) -> bool:
         try:
@@ -314,6 +312,3 @@ class XUIServerClient(IServerClient):
             self.logger.error(f"Ошибка при удалении пользователя на сервере {self.name}{str(e)}")
             return False
 
-# services/ServerPool.py
-# services/SubscriptionManager.py
-# services/HealthChecker.py

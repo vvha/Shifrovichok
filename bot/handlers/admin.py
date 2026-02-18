@@ -1,9 +1,14 @@
 import uuid
+
+from aiogram.types import BufferedInputFile
+
 from bot.safe_funcs import *
 from aiogram import Router, types
 from aiogram.filters import Command
 from bot.services.vpn_management.interfaces import IVPNManager, SubscriptionPeriod
 from bot.config import Config
+from bot.services.DocumentController import DocumentController
+
 router = Router()
 config = Config()
 
@@ -119,3 +124,19 @@ async def mass_mail(message: types.Message, vpn_manager: IVPNManager):
     except Exception as e:
         await message.answer("❌ Ошибка рассылки сообщений")
         print(f"Возникла ошибка {str(e)}")
+
+@router.message(Command("summary"))
+async def get_summary(message: types.Message, vpn_manager: IVPNManager):
+
+    if message.from_user.id not in config.ADMIN_IDS:
+        await message.answer("⛔ У вас нет прав для использования этой команды.")
+        return
+
+    data = await vpn_manager.get_all_clients_subscriptions()
+    summary = await DocumentController.create_summary(data)
+
+    await message.answer_document(
+        BufferedInputFile(summary.read(), filename="summary.xlsx"),
+        caption="📊 Отчёт по ключам VPN (ключи + пользователи)"
+    )
+    

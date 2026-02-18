@@ -92,7 +92,7 @@ class DBManager(IDBManager):
             print(e)
             return {}
 
-    async def renew_subscription(self, sub_id: str, expires_at: SubscriptionPeriod) -> tuple[datetime | None, bool]:
+    async def renew_subscription(self, sub_id: str, expires_at: SubscriptionPeriod) -> tuple[datetime | None, bool] | bool:
         """
         Продлить подписку пользователя.
         Если подписка уже истекла, новая дата отсчитывается от текущего времени.
@@ -240,8 +240,6 @@ class DBManager(IDBManager):
     async def get_all_clients_tg(self) -> list[int]:
         """
         Получить всех клиентов с пагинацией.
-
-
         Returns:
             Список клиентов
         """
@@ -273,6 +271,35 @@ class DBManager(IDBManager):
             res = await session.execute(stmt)
             await session.commit()
         return res
+
+    async def get_all_clients_subscriptions(self) -> list[dict[str, Any]] | None:
+        async with self.SessionLocal() as session:
+
+            stmt = (
+                select(Clients.tg_id,
+                    Clients.created_at,
+                    VPNSubscriptions.sub_uuid,
+                    VPNSubscriptions.sub_id,
+                    VPNSubscriptions.updated_at,
+                    VPNSubscriptions.expires_at,
+                    VPNSubscriptions.is_active)
+                .join(Clients, VPNSubscriptions.uid == Clients.id)
+                .order_by(VPNSubscriptions.is_active, VPNSubscriptions.expires_at)
+            )
+
+            rows = (await session.execute(stmt)).all()
+            result = []
+            for client in rows:
+                result.append({
+                    "tg_id": client.tg_id,
+                    "created_at": client.created_at.strftime("%Y.%m.%d"),
+                    "sub_uuid": client.sub_uuid,
+                    "sub_id": client.sub_id,
+                    "updated_at": client.updated_at.strftime("%Y.%m.%d"),
+                    "expires_at": client.expires_at.strftime("%Y.%m.%d"),
+                    "is_active": client.is_active
+                })
+            return result
 
     # async def create_subscription(
     #         self,

@@ -58,7 +58,7 @@ class ServerPool(IServerPool):
         Subscriptions_array: list[Subscription] = []
         try:
             for name, server in self.servers.items():
-                Subscriptions_array.extend(await server.create_subscription(uid=user_id, sub_id=subId, plan=plan))
+                Subscriptions_array.extend(await server.create_subscription(uid=subId, sub_id=subId, plan=plan))
             return Subscriptions_array[0]
         except Exception as e:
             print(e)

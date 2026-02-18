@@ -1,5 +1,3 @@
-# core/interfaces.py
-from abc import ABC, abstractmethod
 from typing import List, Dict, Any, Optional
 from datetime import datetime
 from dataclasses import dataclass
@@ -70,7 +68,6 @@ class ServerInfo:
 class Subscription:
     """Подписка пользователя"""
 
-    comment: str
     created_at: int
     email: str
     enable: bool
@@ -83,6 +80,7 @@ class Subscription:
     tgId: int
     totalGB: float
     updated_at: int
+    comment: str = ""
 
 
 # ========== ИНТЕРФЕЙСЫ ==========
@@ -136,6 +134,7 @@ class IServerClient(ABC):
     @abstractmethod
     async def delete_subscription(self, uid: str) -> bool:
         pass
+
 
 class IServerPool(ABC):
     """Интерфейс пула серверов"""
@@ -286,6 +285,11 @@ class IDBManager(ABC):
     async def get_all_clients_tg(self) -> list[int]:
         pass
 
+    @abstractmethod
+    async def get_all_clients_subscriptions(self) -> list[dict[str, Any]] | None:
+        """ For summary in general """
+        pass
+
 
 class IVPNManager(ABC):
 
@@ -324,4 +328,8 @@ class IVPNManager(ABC):
 
     @abstractmethod
     async def get_all_users_id(self) -> list[int]:
+        pass
+
+    @abstractmethod
+    async def get_all_clients_subscriptions(self) -> dict[str, Any] | None:
         pass

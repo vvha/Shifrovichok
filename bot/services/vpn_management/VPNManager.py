@@ -114,3 +114,7 @@ class VPNManager(IVPNManager):
         """Корректное закрытие всех соединений"""
         # TODO: Реализовать закрытие всех соединений
         self.logger.info("VPNManager закрыт")
+
+    async def get_all_clients_subscriptions(self) -> dict[str, Any] | None:
+        result = await self.db_manager.get_all_clients_subscriptions()
+        return result if result else None
