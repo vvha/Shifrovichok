@@ -1,3 +1,5 @@
 .env
-.idea
-obt/gg.py
+
+.idea/
+
+bot/gg.py
