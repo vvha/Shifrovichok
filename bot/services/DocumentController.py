@@ -1,4 +1,4 @@
-import pandas as pd
+import openpyxl
 from io import BytesIO
 
 
@@ -11,12 +11,25 @@ class DocumentController:
     @staticmethod
     async def create_summary(raw_data):
 
-        # читаем SQL в DataFrame
-        df = pd.DataFrame(raw_data, columns=raw_data[0].keys() if raw_data else [])
-
-        # сохраняем в буфер как Excel
         output = BytesIO()
-        df.to_excel(output, index=False, engine="openpyxl")
-        output.seek(0)
 
+        if raw_data:
+            # создаем книгу и заполняем данными
+            wb = openpyxl.Workbook()
+            ws = wb.active
+
+            # заголовки
+            headers = list(raw_data[0].keys())
+            ws.append(headers)
+
+            # данные
+            for row in raw_data:
+                ws.append([row.get(h, '') for h in headers])
+
+            wb.save(output)
+        else:
+            # пустой файл
+            openpyxl.Workbook().save(output)
+
+        output.seek(0)
         return output

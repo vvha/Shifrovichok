@@ -54,7 +54,7 @@ async def get_sub(message: types.Message, vpn_manager: IVPNManager):
             raise Exception("подписка отсутствует")
         expiry_date = sub["expires_at"].strftime("%Y.%m.%d")
         await message.answer(f"✅ Подписка для пользователя {user_id} Обновлена\n"
-                                 f"ссылка <code>{Config.SUB_CONV_URL}{sub["sub_id"]}</code>\n"
+                                 f"ссылка <code>{Config.SUB_CONV_URL}{sub['sub_id']}</code>\n"
                                  f"📅 подписка активна до {expiry_date}", parse_mode="HTML")
 
     except Exception as e:
@@ -71,11 +71,11 @@ async def renew_subscription(message: types.Message, vpn_manager: IVPNManager):
         args = message.text.split(maxsplit=2)
         user_id = int(args[1].strip())
         sub = await vpn_manager.get_subscription(user_id)
-        expiry_date = await vpn_manager.renew_subscription(subscription_id=sub["sub_id"], plan=SubscriptionPeriod.MONTH_1)
+        expiry_date = await vpn_manager.renew_subscription(subscription_id=sub['sub_id'], plan=SubscriptionPeriod.MONTH_1)
         if expiry_date:
             expiry_date = expiry_date.strftime("%Y.%m.%d")
             await message.answer(f"✅ Подписка для пользователя {user_id} Обновлена\n"
-                                 f"ссылка <code>{Config.SUB_CONV_URL}{sub["sub_id"]}</code>\n"
+                                 f"ссылка <code>{Config.SUB_CONV_URL}{sub['sub_id']}</code>\n"
                                  f"📅 подписка активна до {expiry_date}", parse_mode="HTML")
         else:
             raise Exception("Ошибка при выдаче даты истечения из БД")

@@ -16,7 +16,7 @@ def create_db_url():
     return (f"postgresql+asyncpg://"
             f"{os.getenv('POSTGRES_USER')}:"
             f"{os.getenv('POSTGRES_PASSWORD')}"
-            f"@{os.getenv("DB_URL")}:"
+            f"@{os.getenv('DB_URL')}:"
             f"{os.getenv('DB_PORT')}/"
             f"{os.getenv('POSTGRES_DB')}")
 
