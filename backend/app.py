@@ -3,10 +3,10 @@ import uuid
 import datetime
 from fastapi import FastAPI, Request, HTTPException, Depends
 from contextlib import asynccontextmanager
-from Config import Config
-from services.interfaces import IVPNManager
-from services.vpn_management.VPNManager import VPNManager
-from BaseModels.Subscriptions import SubscriptionRequest
+from .Config import Config
+from backend.services.interfaces import IVPNManager
+from backend.services.vpn_management.VPNManager import VPNManager
+from backend.BaseModels.Subscriptions import SubscriptionRequest
 
 
 def get_vpn_manager(request: Request) -> VPNManager:
