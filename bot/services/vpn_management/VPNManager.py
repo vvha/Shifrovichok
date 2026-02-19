@@ -21,6 +21,7 @@ class VPNManager(IVPNManager):
     async def init(self):
         self._services = await ServiceFactory.create_all_services(config=self._config, db_url=self._db_url)
 
+
     @property
     def server_pool(self) -> IServerPool:
         return self._services["server_pool"]

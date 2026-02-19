@@ -5,13 +5,13 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="eef03703-7514-4fc1-86a5-a3e478e9ff81" name="Changes" comment="">
+      <change afterPath="$PROJECT_DIR$/fastAPI/IPayment.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/fastAPI/__init__.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/fastAPI/tribute.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.env" beforeDir="false" afterPath="$PROJECT_DIR$/.env" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.gitignore" beforeDir="false" afterPath="$PROJECT_DIR$/.gitignore" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/bot/handlers/admin.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/handlers/admin.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/bot/handlers/subscription.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/handlers/subscription.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/bot/main.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/main.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/bot/services/DocumentController.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/services/DocumentController.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/requirements.txt" beforeDir="false" afterPath="$PROJECT_DIR$/requirements.txt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/bot/services/vpn_management/VPNManager.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/services/vpn_management/VPNManager.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -55,7 +55,7 @@
     "Python.subscription.executor": "Run",
     "RunOnceActivity.OpenProjectViewOnStart": "true",
     "RunOnceActivity.ShowReadmeOnStart": "true",
-    "git-widget-placeholder": "master",
+    "git-widget-placeholder": "tribute",
     "last_opened_file_path": "E:/projects/shifrovichok_Vless/Shifrovichok",
     "settings.editor.selected.configurable": "configurable.group.tools"
   }
