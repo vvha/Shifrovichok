@@ -10,6 +10,7 @@ from bot.services.vpn_management.interfaces import IDBManager, SubscriptionPerio
 
 class DBManager(IDBManager):
     """Менеджер базы данных для работы с клиентами и подписками"""
+    dbm_instance = None
 
     def __init__(self, db_url: str):
         self.engine = create_async_engine(db_url, future=True)
@@ -21,6 +22,13 @@ class DBManager(IDBManager):
         )
         self.logger = logging.getLogger(f"DBManager")
         self.logger.setLevel("INFO")
+        DBManager.dbm_instance = self
+
+    @staticmethod
+    def getInstance(db_url: str):
+        if DBManager.dbm_instance is None:
+            DBManager.dbm_instance = DBManager(db_url=db_url)
+        return DBManager.dbm_instance
 
     async def add_client(self, tg_id: int) -> int:
         async with self.SessionLocal() as session:

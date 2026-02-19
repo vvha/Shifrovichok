@@ -7,7 +7,7 @@ from datetime import datetime, UTC
 from sqlalchemy.ext.asyncio import AsyncEngine
 import uuid
 from bot.services.vpn_management.VPNManager import VPNManager
-from bot.services.vpn_management.interfaces import SubscriptionPeriod, IServerClient
+from bot.services.vpn_management.interfaces import SubscriptionPeriod, IServerClient, IServerPool
 from bot.services.DBManager import DBManager
 from services.vpn_management.XUIServerClient import XUIServerClient, SubscriptionPeriod
 from services.vpn_management.ServerPool import ServerPool
@@ -41,6 +41,18 @@ async def XUIinstance():
         print(el)
     # print(await client.disable_subscription(subscription_id="test"))
     # print(await client.enable_subscription(subscription_id="test"))
+
+async def serverPoolInstance(config):
+
+    serverpool: IServerPool = ServerPool()
+    servers_credentials = os.getenv("SERVERS_CREDENTIALS", "[]")
+    servers_credentials = json.loads(servers_credentials)
+
+    for server in servers_credentials:
+        await serverpool.add_server(name=server["server_name"], config=server)
+
+    # serverpool.remove_subscription()
+
 
 async def DBMinstance():
     POSTGRES_USER = os.getenv("POSTGRES_USER")
