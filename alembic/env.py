@@ -1,5 +1,5 @@
 from logging.config import fileConfig
-from bot.models import Base
+from backend.services.database_control.models import Base
 
 from sqlalchemy import engine_from_config
 from sqlalchemy import pool

@@ -1,16 +1,16 @@
 from aiogram import Router, types
 from aiogram.filters import CommandStart
 from bot.keyboards import KeyboardManager as KBM
-from bot.services.vpn_management.interfaces import IVPNManager
 import bot.texts as text
-
+import httpx
 router = Router()
 
 
 @router.message(CommandStart())
-async def cmd_start(message: types.Message, vpn_manager: IVPNManager):
-    await vpn_manager.add_client(message.from_user.id)
-
+async def cmd_start(message: types.Message, backend_url: str):
+    async with httpx.AsyncClient() as client:
+        tg_id = message.from_user.id
+        response = await client.post(url=f"{backend_url}/clients", json={"tg_id": tg_id})
     await message.answer(
         text.TEXT_START,
         reply_markup=KBM.main_keyboard(),
@@ -47,7 +47,7 @@ async def guide_tv_callback(callback_query: types.CallbackQuery):
 
 
 @router.callback_query(lambda c: c.data == "back_to_main")
-async def back_to_main(callback_query: types.CallbackQuery, vpn_manager: IVPNManager):
+async def back_to_main(callback_query: types.CallbackQuery):
     await callback_query.answer()
     await callback_query.message.delete()
     await callback_query.message.answer(
@@ -65,14 +65,14 @@ async def about(callback_query: types.CallbackQuery):
 
 
 @router.callback_query(lambda c: c.data == "usage_policy")
-async def about(callback_query: types.CallbackQuery):
+async def usage_policy(callback_query: types.CallbackQuery):
     await callback_query.message.delete()
     await callback_query.message.answer(text=text.TEXT_USAGE_POLICY, reply_markup=KBM.back_keyboard(), parse_mode="HTML")
     await callback_query.answer()
 
 
 @router.callback_query(lambda c: c.data == "support")
-async def about(callback_query: types.CallbackQuery):
+async def support(callback_query: types.CallbackQuery):
     await callback_query.message.delete()
     await callback_query.message.answer(text=text.get_support_text("@shifrsupport"), reply_markup=KBM.support(), parse_mode="HTML")
     await callback_query.answer()
@@ -105,5 +105,3 @@ async def about(callback_query: types.CallbackQuery):
 # async def back_to_main(message: types.Message):
 #     await message.delete()
 #     await cmd_start(message)
-
-

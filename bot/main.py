@@ -1,46 +1,31 @@
-import requests
+import logging
 from aiogram import Bot, Dispatcher
 from aiogram.fsm.storage.memory import MemoryStorage
 import handlers.start as start
 import handlers.subscription as subscription
 import handlers.admin as admin
 import asyncio
-import json
-from config import Config
 from dotenv import load_dotenv
-from bot.services.vpn_management.VPNManager import VPNManager
 import os
-
-
-def create_db_url():
-    return (f"postgresql+asyncpg://"
-            f"{os.getenv('POSTGRES_USER')}:"
-            f"{os.getenv('POSTGRES_PASSWORD')}"
-            f"@{os.getenv('DB_URL')}:"
-            f"{os.getenv('DB_PORT')}/"
-            f"{os.getenv('POSTGRES_DB')}")
 
 
 async def main():
     """Основная функция запуска бота"""
 
     load_dotenv()
-
-    servers_credentials = os.getenv("SERVERS_CREDENTIALS", "[]")
-    servers_credentials = json.loads(servers_credentials)
-    vpn_manager = VPNManager(config=servers_credentials, db_url=create_db_url())
-    await vpn_manager.init()
     # Инициализация бота и диспетчера с хранилищем состояний
     bot = Bot(token=os.getenv("BOT_TOKEN"))
-    storage = MemoryStorage()  # Хранилище для FSM (состояний)
 
+    storage = MemoryStorage()  # Хранилище для FSM (состояний)
     dp = Dispatcher(storage=storage)
-    dp["vpn_manager"] = vpn_manager
+    print("creating dispatcher...")
+    dp["backend_url"] = str(os.getenv("BACKEND_URL"))
     dp.include_router(start.router)
     dp.include_router(subscription.router)
     dp.include_router(admin.router)
 
     # Запускаем поллинг (опрос серверов Telegram)
+    print("starting bot...")
     await dp.start_polling(bot)
 
     # Закрываем сессию бота при завершении

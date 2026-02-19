@@ -11,5 +11,4 @@ class Config:
     ADMIN_IDS: list[int] = field(default_factory=lambda: list(
         map(int, os.getenv("ADMIN_IDS", "").split(","))
     ))
-    DATABASE_URL: str = os.getenv("DATABASE_URL", "sqlite:///bot.db")
     SUB_CONV_URL: str = os.getenv("SUB_CONV_URL")
