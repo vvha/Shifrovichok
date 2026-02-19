@@ -80,32 +80,32 @@ async def renew_subscription(message: types.Message, backend_url: str):
         await message.answer("⛔ У вас нет прав для использования этой команды.")
         return
 
-    # try:
-    args = message.text.split(maxsplit=2)
-    user_id = int(args[1].strip())
+    try:
+        args = message.text.split(maxsplit=2)
+        user_id = int(args[1].strip())
 
-    async with httpx.AsyncClient() as client:
-        response = await client.get(f"{backend_url}/subscriptions/{user_id}")
-        sub = response.json()
-        payload = {
-            "period": "MONTH_1",
-            "tg_id": 706580215
-        }
-        response = await client.put(url=f"{backend_url}/subscriptions", json=payload)
-        expiry_date_str = response.json()["expires_at"]
-        if expiry_date_str:
-            expiry_date = datetime.fromisoformat(
-                expiry_date_str.replace('Z', '+00:00')
-            ).strftime("%Y.%m.%d")
-            await message.answer(f"✅ Подписка для пользователя {user_id} обновлена\n\n"
-                                 f"Ссылка <code>{Config.SUB_CONV_URL}{sub['sub_id']}</code>\n"
-                                 f"📅 подписка активна до {expiry_date}", parse_mode="HTML")
-        else:
-            raise Exception("Ошибка при выдаче даты истечения из БД")
+        async with httpx.AsyncClient() as client:
+            response = await client.get(f"{backend_url}/subscriptions/{user_id}")
+            sub = response.json()
+            payload = {
+                "period": "MONTH_1",
+                "tg_id": 706580215
+            }
+            response = await client.put(url=f"{backend_url}/subscriptions", json=payload)
+            expiry_date_str = response.json()["expires_at"]
+            if expiry_date_str:
+                expiry_date = datetime.fromisoformat(
+                    expiry_date_str.replace('Z', '+00:00')
+                ).strftime("%Y.%m.%d")
+                await message.answer(f"✅ Подписка для пользователя {user_id} обновлена\n\n"
+                                     f"Ссылка <code>{Config.SUB_CONV_URL}{sub['sub_id']}</code>\n"
+                                     f"📅 подписка активна до {expiry_date}", parse_mode="HTML")
+            else:
+                raise Exception("Ошибка при выдаче даты истечения из БД")
 
 
-    # except Exception as e:
-    #     await message.answer(f"❌ Ошибка при продлении подписки, чекай логи: {e}")
+    except Exception as e:
+        await message.answer(f"❌ Ошибка при продлении подписки, чекай логи: {e}")
 
 
 @router.message(Command("send_message"))
