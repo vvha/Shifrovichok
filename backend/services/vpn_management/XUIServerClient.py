@@ -23,6 +23,7 @@ class XUIServerClient(IServerClient):
         self.inbound_ids: [int] = inbound_ids
         self.session = httpx.AsyncClient()
         self.logger = logging.getLogger(f"XUIServerClient.{name}")
+        self.logger.setLevel(logging.INFO)
         self._password = password
         self._login = login
 
@@ -125,7 +126,8 @@ class XUIServerClient(IServerClient):
             last_check=datetime.now()
         )
 
-    async def create_subscription(self, uid: str, sub_id: str, plan: SubscriptionPeriod, user_tg_id: str = "",
+    async def create_subscription(self, uid: str, sub_id: str, expires_at: datetime = None,
+                                  plan: SubscriptionPeriod = None, user_tg_id: str = "",
                                   protocol: str = "vless", remark: str = "") -> list[Subscription]:
         """Создать подписку на сервере"""
         flow_map = {
@@ -140,19 +142,27 @@ class XUIServerClient(IServerClient):
             "trojan": 3
         }
 
+        expiry_date = 0
+
+        if expires_at is None:
+            expiry_date = self._calculate_expiry_date(plan.days)
+        else:
+            expiry_date = int(expires_at.timestamp()*1000)
+
         client_data = {
             "id": uid,
             "flow": flow_map.get(protocol, ""),
             "email": f"",
             "limitIp": 0,
             "totalGB": 0,  # Конвертируем в ГБ
-            "expiryTime": self._calculate_expiry_date(plan.days),
+            "expiryTime": expiry_date,
             "enable": True,
             "subId": str(sub_id),
             "tgId": str(user_tg_id),
             "comment": remark,
             "reset": 0
         }
+
         create_url = f"{self.base_url}/panel/api/inbounds/addClient"
         sub_arr: [Subscription] = []
         for inbound in self.inbound_ids:
@@ -180,6 +190,8 @@ class XUIServerClient(IServerClient):
 
             except requests.exceptions.RequestException as e:
                 self.logger.critical(f"Ошибка при создании подписки: {e}")
+
+        self.logger.info(f"{self.name} - subsciption is created")
         return sub_arr
 
     async def update_subscription(self, uid: str, **kwargs):
@@ -187,12 +199,19 @@ class XUIServerClient(IServerClient):
 
         pass
 
-    async def renew_subscription(self, subscription_id: str,
-                                 period: SubscriptionPeriod = SubscriptionPeriod.MONTH_1) -> bool:
+    async def renew_subscription(self, subscription_id: str, expires_at: datetime = None,
+                                 plan: SubscriptionPeriod = None) -> bool:
         """Продлить подписку"""
         client_keys = await self._get_clientInfo_by_id(param=subscription_id, uid_mode=False)
         key = client_keys[0]
-        newExpiry_time = self._calculate_expiry_date(period.days, int(key.expiryTime))
+
+        newExpiry_time: int = 0
+
+        if expires_at is None:
+            newExpiry_time = self._calculate_expiry_date(plan.days, int(key.expiryTime))
+        else:
+            newExpiry_time = int(expires_at.timestamp()*1000)
+
         check: list[bool] = []
         for inbound in self.inbound_ids:
             client_data = {

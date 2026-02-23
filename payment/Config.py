@@ -4,6 +4,15 @@ from dotenv import load_dotenv
 load_dotenv()
 
 
+def get_bool_env(var_name: str, default: bool = False) -> bool:
+    """Безопасное получение булевой переменной окружения"""
+    value = os.getenv(var_name)
+    if value is None:
+        return default
+
+    # Приводим к нижнему регистру и проверяем
+    return value.lower() in ('true', '1', 'yes', 'on', 'y')
+
 class Config:
     # API Keys
     TRIBUTE_KEY = os.getenv("TRIBUTE_KEY")
@@ -11,6 +20,9 @@ class Config:
 
     # Bot token (если есть)
     # BOT_TOKEN = os.getenv("BOT_TOKEN")
+    BACKEND_URL = str(os.getenv("BACKEND_URL"))
+    REQUIRE_AUTH = get_bool_env("REQUIRE_AUTH", default=False)
+
 
     # Webhook paths
     TRIBUTE_WEBHOOK_PATH = "/tribute"

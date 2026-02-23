@@ -20,7 +20,7 @@ class DBManager(IDBManager):
             expire_on_commit=False,
         )
         self.logger = logging.getLogger(f"DBManager")
-        self.logger.setLevel("INFO")
+        self.logger.setLevel(logging.DEBUG)
 
     async def add_client(self, tg_id: int) -> int:
         async with self.SessionLocal() as session:
@@ -42,8 +42,18 @@ class DBManager(IDBManager):
                 self.logger.error(f"Пользователь с telegram id: {tg_id} уже существует")
                 return await self.get_client(tg_id=tg_id)
 
-    async def add_subscription(self, tg_id: int, sub_id: str, sub_uuid: str, expires_at: SubscriptionPeriod) -> int:
-        expires_at_dt = datetime.now(UTC) + timedelta(days=expires_at.days)
+    async def add_subscription(self, tg_id: int, sub_id: str, sub_uuid: str, expires_at: datetime = None,
+                               plan: SubscriptionPeriod = None) -> int:
+
+        if expires_at is None and plan is None:
+            self.logger.error("plan or expiry_date is not defined")
+            raise TypeError(Exception("plan or expiry_date is not defined"))
+
+        expires_at_dt: datetime | None = None
+        if plan:
+            expires_at_dt = datetime.now(UTC) + timedelta(days=plan.days)
+        else:
+            expires_at_dt = expires_at
         try:
             async with self.SessionLocal() as session:
                 client_id = await self.get_client(tg_id=tg_id)
@@ -54,27 +64,13 @@ class DBManager(IDBManager):
                 session.add(subscription)
                 await session.commit()
                 await session.refresh(subscription)
+                self.logger.info(f"subscription was created: {subscription}")
                 return subscription.id
         except IntegrityError as e:
             self.logger.warning(f"У данного пользователя уже есть подписка {e}")
             return 0
 
-    async def remove_subscription(self, uid: int) -> bool:
-        try:
-            async with self.SessionLocal() as session:
-                subscription = await session.get(VPNSubscriptions, uid)
-                if not subscription:
-                    self.logger.warning("This user has no subscription")
-                    return False
-                await session.delete(subscription)
-                await session.commit()
-                return True
-
-        except Exception as e:
-            print(e)
-            return False
-
-    async def get_subscription(self, tg_id: int) -> Dict[str, datetime | str] | None:
+    async def get_subscription(self, tg_id: int) -> Dict[str, datetime | str | int] | None:
         try:
             async with self.SessionLocal() as session:
                 stmt = (
@@ -96,15 +92,19 @@ class DBManager(IDBManager):
                     "days_remaining": sub.days_remaining
                 }
         except Exception as e:
-            print(e)
+            self.logger.error(f"{str(e)}")
             return {}
 
-    async def renew_subscription(self, sub_id: str, expires_at: SubscriptionPeriod) -> tuple[datetime | None, bool] | bool:
+    async def renew_subscription(self, sub_id: str, expires_at: datetime = None,
+                                 plan: SubscriptionPeriod = None) -> tuple[datetime | None, bool] | bool:
         """
         Продлить подписку пользователя.
         Если подписка уже истекла, новая дата отсчитывается от текущего времени.
         Если подписка активна, новая дата отсчитывается от даты окончания.
         """
+
+        if expires_at is None and plan is None:
+            raise TypeError(Exception("plan or expiry_date is not defined"))
         try:
             async with self.SessionLocal() as session:
                 # Получаем подписку
@@ -113,23 +113,31 @@ class DBManager(IDBManager):
                 # Если подписка не найдена, возвращаем False
                 if not subscription:
                     return False
+
+                new_expires_at: datetime | None = None
+
                 # Текущее время в UTC
                 now = datetime.now(UTC)
-                # Определяем базовую дату для продления
-                if subscription.is_expired:
-                    # Если подписка истекла, отсчитываем от текущего времени
-                    base_date = now
+
+                if plan is None:
+                    new_expires_at = expires_at
                 else:
-                    # Если подписка активна, отсчитываем от даты окончания
-                    # Приводим expires_at к UTC если нужно
+                    # Определяем базовую дату для продления
+                    if subscription.is_expired:
+                        # Если подписка истекла, отсчитываем от текущего времени
+                        base_date = now
+                    else:
+                        # Если подписка активна, отсчитываем от даты окончания
+                        # Приводим expires_at к UTC если нужно
 
-                    expires = subscription.expires_at
-                    if expires.tzinfo is None:
-                        expires = expires.replace(tzinfo=UTC)
-                    base_date = expires
+                        expires = subscription.expires_at
+                        if expires.tzinfo is None:
+                            expires = expires.replace(tzinfo=UTC)
+                        base_date = expires
 
-                # Добавляем дни продления
-                new_expires_at = base_date + timedelta(days=expires_at.days)
+                    # Добавляем дни продления
+                    new_expires_at = base_date + timedelta(days=plan.days)
+
                 # Обновляем подписку
                 stmt = (
                     update(VPNSubscriptions)
@@ -141,7 +149,6 @@ class DBManager(IDBManager):
                     )
                     .returning(VPNSubscriptions.id)
                 )
-
                 res = (await session.execute(stmt)).scalar_one_or_none()
                 await session.commit()
                 # Проверяем, была ли обновлена хотя бы одна запись
@@ -149,6 +156,25 @@ class DBManager(IDBManager):
         except Exception as e:
             self.logger.error(f"exception {e}")
             return None, False
+
+    async def remove_subscription(self, uid: int) -> bool:
+        try:
+            async with self.SessionLocal() as session:
+                self.logger.info(f"Removing {uid} subscription")
+                stmt = select(VPNSubscriptions).where(VPNSubscriptions.uid == uid)
+                result = await session.execute(stmt)
+                subscription = result.scalar_one_or_none()
+                self.logger.debug(subscription)
+                if not subscription:
+                    self.logger.warning("This user has no subscription")
+                    return False
+                await session.delete(subscription)
+                await session.commit()
+                return True
+
+        except Exception as e:
+            self.logger.error(f"{str(e)}")
+            return False
 
     async def get_subscription_by_user_id(self, user_id: int) -> dict | None:
         async with self.SessionLocal() as session:
@@ -208,7 +234,7 @@ class DBManager(IDBManager):
                 await session.commit()
             return True
         except Exception as e:
-            print(e)
+            self.logger.error(f"{str(e)}")
             return False
 
     async def get_client(self, tg_id: int = None, client_id: int = None) -> int:

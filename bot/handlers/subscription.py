@@ -41,7 +41,7 @@ async def profile(callback_query: types.CallbackQuery, backend_url: str):
 async def pay_for_sub(callback_query: types.CallbackQuery):
     await callback_query.message.delete()
     await callback_query.message.answer(
-        text=text.PAYMENT_PLACEHOLDER, reply_markup=KBM.technical_placeholder(), parse_mode="HTML"
+        text=text.TEXT_SUBSCRIBE, reply_markup=KBM.payment_tribute(), parse_mode="HTML"
     )
     await callback_query.answer()
 

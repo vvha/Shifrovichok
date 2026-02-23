@@ -14,11 +14,14 @@ class SubscriptionManager(ISubscriptionManager):
         self.server_pool = server_pool
 
         self.logger = logging.getLogger("SubscriptionManager")
+        self.logger.setLevel(logging.INFO)
 
-    async def create_subscription(self, user_id: str, sub_id: str, plan: SubscriptionPeriod) -> dict:
+    async def create_subscription(self, user_id: str, sub_id: str, expires_at: datetime = None,
+                                  plan: SubscriptionPeriod = None) -> dict:
         """Создать подписку на оптимальном сервере"""
         # Создаем подписку на сервере
-        subscription = await self.server_pool.create_subscription(user_id, sub_id, plan)
+        subscription = await self.server_pool.create_subscription(user_id=user_id, subId=sub_id,
+                                                                  expires_at=expires_at, plan=plan)
         self.logger.info(f"Created subscription {sub_id} user id: {user_id}")
         result = {
             "subId": subscription.subId,
@@ -28,13 +31,16 @@ class SubscriptionManager(ISubscriptionManager):
         }
         return result
 
-    async def renew_subscription(self, subscription_id: str, plan: SubscriptionPeriod) -> bool:
+    async def renew_subscription(self, subscription_id: str, expires_at: datetime = None,
+                                 plan: SubscriptionPeriod = None) -> bool:
         """Продлить подписку"""
+        status = await self.server_pool.renew_subscription(subId=subscription_id, expires_at=expires_at, plan=plan)
 
-        status = await self.server_pool.renew_subscription(subId=subscription_id, plan=plan)
-        self.logger.info(f"Подписка {subscription_id} обновлена на {plan.days} дней")
         if status:
-            print(f"Подписка {subscription_id} обновлена на {plan.days} дней")
+            if plan:
+                self.logger.info(f"Подписка {subscription_id} обновлена на {plan.days} дней")
+            else:
+                self.logger.info(f"Подписка {subscription_id} обновлена до {expires_at}")
         else:
             print("ошибка")
         return status

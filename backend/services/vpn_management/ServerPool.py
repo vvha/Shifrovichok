@@ -1,5 +1,6 @@
-from typing import Dict, List, Optional, Any
 import logging
+import datetime
+from typing import Dict, List, Optional, Any
 from backend.services.interfaces import IServerPool, IServerClient, ServerInfo
 from backend.services.vpn_management.XUIServerClient import XUIServerClient, SubscriptionPeriod, Subscription
 
@@ -17,6 +18,7 @@ class ServerPool(IServerPool):
         self.servers: Dict[str, IServerClient] = {}
         self.server_stats: Dict[str, ServerInfo] = {}
         self.logger = logging.getLogger("ServerPool")
+        self.logger.setLevel(logging.INFO)
 
     @classmethod
     def get_instance(cls):
@@ -54,27 +56,42 @@ class ServerPool(IServerPool):
             self.logger.error(str(e))
             return False
 
-    async def create_subscription(self, user_id: str, subId: str, plan: SubscriptionPeriod) -> Subscription | None:
+    async def create_subscription(self, user_id: str, subId: str, expires_at: datetime = None,
+                                  plan: SubscriptionPeriod = None) -> Subscription | None:
         Subscriptions_array: list[Subscription] = []
         try:
             for name, server in self.servers.items():
-                Subscriptions_array.extend(await server.create_subscription(uid=subId, sub_id=subId, plan=plan))
+                try:
+                    Subscriptions_array.extend(await server.create_subscription(uid=subId, sub_id=subId,
+                                                                                expires_at=expires_at, plan=plan,
+                                                                                user_tg_id=user_id))
+                    self.logger.info(f"{name} - key created")
+                except Exception as e:
+                    self.logger.error(f"{str(e)}")
+            self.logger.info(f"Subscription created: {Subscriptions_array[0]}")
             return Subscriptions_array[0]
         except Exception as e:
-            print(e)
+            self.logger.error(str(e))
             return None
 
-    async def renew_subscription(self, subId: str, plan: SubscriptionPeriod) -> bool:
+    async def renew_subscription(self, subId: str, expires_at: datetime = None,
+                                  plan: SubscriptionPeriod = None) -> bool:
         status: list[bool] = []
         for name, server in self.servers.items():
-             status.append(await server.renew_subscription(subscription_id=subId, period=plan))
+            try:
+                status.append(await server.renew_subscription(subscription_id=subId, plan=plan, expires_at=expires_at))
+            except Exception as e:
+                self.logger.error(f"Error renewing on {name}: {str(e)}")
         return all(status)
 
 
     async def remove_subscription(self, uid: str) -> bool:
         status: list[bool] = []
         for name, server in self.servers.items():
-            status.append(await server.delete_subscription(uid=uid))
+            try:
+                status.append(await server.delete_subscription(uid=uid))
+            except Exception as e:
+                self.logger.error(f"Error removing from {name}: {str(e)}")
         return all(status)
 
     async def get_subscription(self, sub_id: str) -> list[Subscription]:

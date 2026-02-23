@@ -5,14 +5,14 @@ RUN apt-get update && apt-get install -y \
  && apt-get clean \
  && rm -rf /var/lib/apt/lists/*
 
-WORKDIR /app/bot
+WORKDIR /app
 
 COPY requirements.txt .
 
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY . .
+COPY bot/ ./bot/
 
 ENV PYTHONPATH="/app"
 
-CMD ["python", "bot/main.py"]
+CMD ["python", "-m", "bot.main"]

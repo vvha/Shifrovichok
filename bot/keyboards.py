@@ -6,7 +6,6 @@ class TEXT:
     BUTTON_SUBSCIPTION = "🔑 Моя подписка"
     BUTTON_SUBSCRIBE = "💳 Оформить подписку"
     BUTTON_GUIDE = "📖 Инструкция по использованию"
-    BUTTON_ABOUT = "🔒 Обо мне"
     BUTTON_USAGE_POLICY = "📜 Политика использования"
     BUTTON_SUPPORT = "👨‍💻 Техническая поддержка"
 
@@ -23,9 +22,10 @@ class KeyboardManager:
     def main_keyboard():
         return InlineKeyboardMarkup(
             inline_keyboard=[
-                [InlineKeyboardButton(text=TEXT.BUTTON_SUBSCIPTION, callback_data="my_subscription"), InlineKeyboardButton(text=TEXT.BUTTON_SUBSCRIBE, callback_data="subscribe")],
+                [InlineKeyboardButton(text=TEXT.BUTTON_SUBSCIPTION, callback_data="my_subscription")],
+                [InlineKeyboardButton(text=TEXT.BUTTON_SUBSCRIBE, callback_data="subscribe")],
                 [InlineKeyboardButton(text=TEXT.BUTTON_GUIDE, callback_data="guide")],
-                [InlineKeyboardButton(text=TEXT.BUTTON_ABOUT, callback_data="about"), InlineKeyboardButton(text=TEXT.BUTTON_USAGE_POLICY, callback_data="usage_policy")],
+                [InlineKeyboardButton(text=TEXT.BUTTON_USAGE_POLICY, callback_data="usage_policy")],
                 [InlineKeyboardButton(text=TEXT.BUTTON_SUPPORT, callback_data="support")]
             ]
         )
@@ -78,7 +78,7 @@ class KeyboardManager:
     def payment_tribute():
         return InlineKeyboardMarkup(
             inline_keyboard=[
-                [InlineKeyboardButton(text="💳 Оплатить онлайн", url="https://t.me/tribute/app?startapp=sF0H")],
-                [InlineKeyboardButton(text="⬅️ Назад в профиль", callback_data="back_to_profile")]
+                [InlineKeyboardButton(text="💳 Оплатить", url="https://t.me/tribute/app?startapp=sF0H")],
+                [InlineKeyboardButton(text="⬅️ Назад в профиль", callback_data="back_to_main")]
             ]
         )
