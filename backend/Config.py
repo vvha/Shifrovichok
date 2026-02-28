@@ -20,4 +20,6 @@ class Config:
     SERVERS_CREDENTIALS: list[dict] = field(default_factory=lambda: json.loads(os.getenv("SERVERS_CREDENTIALS", "{}")))
     DATABASE_URL: str = create_db_url()
     # DATABASE_URL: str = f"postgresql+asyncpg://{os.getenv('POSTGRES_USER')}:{os.getenv('POSTGRES_PASSWORD')}@localhost:{os.getenv('DB_PORT')}/{os.getenv('POSTGRES_DB')}"
-    SUB_CONV_URL: str = os.getenv("SUB_CONV_URL")
+    BOT_URL: str = str(os.getenv("BOT_URL"))
+    SUB_CONV_URL: str = str(os.getenv("SUB_CONV_URL"))
+    TASK_DAYS_COMPARE: int = int(os.getenv("TASK_DAYS_COMPARE"))

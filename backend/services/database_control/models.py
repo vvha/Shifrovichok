@@ -55,3 +55,13 @@ class VPNSubscriptions(Base):
 
         delta = expires_at_utc - datetime.now(UTC)
         return max(delta.days, 0)
+
+
+class Notifications(Base):
+    __tablename__ = "notifications"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    last_notify: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False,
+                                                  default=lambda: datetime.now(UTC), onupdate=lambda: datetime.now(UTC))
+    sub_id: Mapped[int] = mapped_column(ForeignKey("vpn_subscriptions.id", ondelete="CASCADE"),
+                                        nullable=False, unique=True)

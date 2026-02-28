@@ -1,6 +1,7 @@
 # vpn_manager.py
 from typing import Dict, Any, List
 import logging
+import httpx
 import datetime
 from backend.services.vpn_management.factories import ServiceFactory
 from backend.services.interfaces import (
@@ -8,20 +9,30 @@ from backend.services.interfaces import (
     IHealthChecker, IDBManager, SubscriptionPeriod, IVPNManager
 )
 
+
 class VPNManager(IVPNManager):
     """Главный класс для управления VPN серверами"""
 
-    def __init__(self, config: list[dict], db_url: str):
+    _instance: IVPNManager = None
+
+    def __init__(self, config: list[dict], db_url: str, bot_url: str):
         self._services: Dict[str, Any] = {}
         self._config = config
         self._db_url = db_url
+        self._bot_url = bot_url
         self.logger = logging.getLogger("VPNManager")
         self.logger.setLevel(logging.DEBUG)
+
+        if VPNManager._instance is None:
+            VPNManager._instance = self
 
     async def init(self):
         self._services = await ServiceFactory.create_all_services(config=self._config, db_url=self._db_url)
         self.logger.info("Pool created")
 
+    @staticmethod
+    def get_instance():
+        return VPNManager._instance
 
     @property
     def server_pool(self) -> IServerPool:
@@ -64,7 +75,9 @@ class VPNManager(IVPNManager):
     # ========== УПРАВЛЕНИЕ ПОДПИСКАМИ ==========
 
     async def add_client(self, tg_id):
-        client_id = await self.db_manager.add_client(tg_id=tg_id)
+        client_id = await self.db_manager.get_client(tg_id=tg_id)
+        if client_id == 0:
+            client_id = await self.db_manager.add_client(tg_id=tg_id)
         return client_id
 
     async def get_client(self, tg_id: int) -> int:
@@ -102,6 +115,7 @@ class VPNManager(IVPNManager):
                                                                         plan=plan, expires_at=expires_at)
         expiry_date, db_status = await self.db_manager.renew_subscription(sub_id=subscription_id,
                                                                           plan=plan, expires_at=expires_at)
+        await self.enable_subscription(subscription_id=subscription_id)
         return expiry_date if (db_status and sub_status) else None
 
     async def delete_subscription(self, tg_id: int) -> bool:
@@ -114,7 +128,13 @@ class VPNManager(IVPNManager):
 
     async def disable_subscription(self, subscription_id: str) -> bool:
         """Отключить подписку"""
+        await self.db_manager.toggle_subscription(sub_id=subscription_id, toggle_aim=False)
         return await self.subscription_manager.disable_subscription(subscription_id)
+
+    async def enable_subscription(self, subscription_id: str) -> bool:
+        """Включить подписку"""
+        await self.db_manager.toggle_subscription(sub_id=subscription_id, toggle_aim=True)
+        return await self.subscription_manager.enable_subscription(subscription_id)
 
     async def get_user_subscription(self, user_id: int) -> dict:
         """Получить все подписки пользователя со всех серверов"""
@@ -150,6 +170,44 @@ class VPNManager(IVPNManager):
         # TODO: Реализовать закрытие всех соединений
         self.logger.info("VPNManager закрыт")
 
+    async def add_or_update_notified(self, sub_id: int):
+        """
+            Обновляет записть или добавляет её.
+            Обазательна проверка существования подписки в таблице перед вызовом функции
+        """
+        await self.db_manager.add_or_update_notified(sub_id=sub_id)
+
+
     async def get_all_clients_subscriptions(self) -> dict[str, Any] | None:
         result = await self.db_manager.get_all_clients_subscriptions()
         return result if result else None
+
+    async def get_expired_subscriptions(self, days_threshold=3) -> list[Dict]:
+        expired = await self.db_manager.get_expired_subscriptions(days=days_threshold)
+        return expired
+
+    async def check_last_notify_date(self, sub_id: int) -> datetime:
+        last_notify = await self.db_manager.check_last_notify_date(sub_id=sub_id)
+        return last_notify if last_notify is not None else None
+
+    async def notify(self, data: list[dict]):
+        """отсылает оповещение через api"""
+        payload_expires = {"clients": list()}
+        payload_expired = {"clients": list()}
+        for client in data:
+            client_payload = {
+                "expires_at": client["expires_at"],
+                "days_remaining": client["days_remaining"],
+                "client_id": int(client["tg_id"])
+            }
+            if client["days_remaining"] == 0:
+                payload_expired["clients"].append(client_payload)
+            else:
+                payload_expires["clients"].append(client_payload)
+        async with httpx.AsyncClient() as client:
+            response = await client.post(url=f"{self._bot_url}/expires", json=payload_expires)
+            response = await client.post(url=f"{self._bot_url}/expired", json=payload_expired)
+        for expired in payload_expired:
+            sub = await self.get_subscription(tg_id=int(expired["client_id"]))
+            await self.disable_subscription(sub["sub_id"])
+

@@ -84,12 +84,29 @@ class ServerPool(IServerPool):
                 self.logger.error(f"Error renewing on {name}: {str(e)}")
         return all(status)
 
-
     async def remove_subscription(self, uid: str) -> bool:
         status: list[bool] = []
         for name, server in self.servers.items():
             try:
                 status.append(await server.delete_subscription(uid=uid))
+            except Exception as e:
+                self.logger.error(f"Error removing from {name}: {str(e)}")
+        return all(status)
+
+    async def enable_subscription(self, sub_id: str) -> bool:
+        status: list[bool] = []
+        for name, server in self.servers.items():
+            try:
+                status.append(await server.enable_subscription(subscription_id=sub_id))
+            except Exception as e:
+                self.logger.error(f"Error removing from {name}: {str(e)}")
+        return all(status)
+
+    async def disable_subscription(self, sub_id: str) -> bool:
+        status: list[bool] = []
+        for name, server in self.servers.items():
+            try:
+                status.append(await server.disable_subscription(subscription_id=sub_id))
             except Exception as e:
                 self.logger.error(f"Error removing from {name}: {str(e)}")
         return all(status)

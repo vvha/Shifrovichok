@@ -58,7 +58,27 @@ class SubscriptionManager(ISubscriptionManager):
 
     async def disable_subscription(self, subscription_id: str) -> bool:
         """Отключить подписку"""
-        return True
+        try:
+            uid = await self.server_pool.get_subscription(sub_id=subscription_id)
+            uid = uid[0].id
+
+            status = await self.server_pool.disable_subscription(sub_id=subscription_id)
+            return status
+        except Exception as e:
+            self.logger.error(f"Ошибка блокировки подписки: {str(e)}")
+            return False
+
+    async def enable_subscription(self, subscription_id: str) -> bool:
+        """Включить подписку"""
+        try:
+            uid = await self.server_pool.get_subscription(sub_id=subscription_id)
+            uid = uid[0].id
+
+            status = await self.server_pool.enable_subscription(sub_id=subscription_id)
+            return status
+        except Exception as e:
+            self.logger.error(f"Ошибка блокироваки подписки: {str(e)}")
+            return False
 
     async def get_user_subscriptions(self, user_id: int) -> List[Subscription]:
         # """Получить все подписки пользователя со всех серверов"""

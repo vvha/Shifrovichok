@@ -14,10 +14,11 @@ async def profile(callback_query: types.CallbackQuery, backend_url: str):
     tg_id = callback_query.from_user.id
 
     async with (httpx.AsyncClient() as client):
-        response = await client.get(url=f"{backend_url}/subscriptions/{tg_id}")
-        sub = response.json()
         try:
-
+            response = await client.get(url=f"{backend_url}/subscriptions/{tg_id}")
+            sub = response.json()
+            if "status_code" in sub:
+                raise Exception("Subscription not found")
             expiry_date = datetime.fromisoformat(
                 sub["expires_at"].replace('Z', '+00:00')
             ).strftime("%Y.%m.%d")
@@ -29,12 +30,8 @@ async def profile(callback_query: types.CallbackQuery, backend_url: str):
                 reply_markup=KBM.profile(), parse_mode="HTML"
             )
         except Exception as e:
-            await callback_query.message.answer(
-                text='''⛔ Ошибка вывода подписки.
-                     повторите попытку позже''',
-                reply_markup=KBM.profile(), parse_mode="HTML"
-            )
-            print(e)
+            print(str(e))
+            await pay_for_sub(callback_query)
 
 
 @router.callback_query(lambda c: c.data == "subscribe")

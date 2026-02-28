@@ -2,9 +2,10 @@ import logging
 from datetime import datetime, timedelta, UTC
 from typing import Dict
 from sqlalchemy import select, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import *
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
-from backend.services.database_control.models import Clients, VPNSubscriptions
+from backend.services.database_control.models import Clients, VPNSubscriptions, Notifications
 from backend.services.interfaces import IDBManager, SubscriptionPeriod
 
 
@@ -217,17 +218,20 @@ class DBManager(IDBManager):
                     "sub_id": sub.sub_id,
                     "expires_at": str(sub.expires_at),
                     "is_active": sub.is_active,
+                    "is_expired": sub.is_expired,
+                    "days_remaining": sub.days_remaining
                 }
                 for sub, client in result
             ]
 
-    async def toggle_subscription(self, sub_id: str, uid: int) -> bool:
+    async def toggle_subscription(self, sub_id: str, toggle_aim: bool, uid: int = 0) -> bool:
         try:
             with self.SessionLocal as session:
+
                 stmt = (
                     update(VPNSubscriptions)
                     .where(VPNSubscriptions.sub_id == sub_id)
-                    .values(is_active=False)
+                    .values(is_active=toggle_aim)
                 )
 
                 await session.execute(stmt)
@@ -333,6 +337,56 @@ class DBManager(IDBManager):
                     "is_active": client.is_active
                 })
             return result
+
+    async def check_last_notify_date(self, sub_id: int) -> datetime:
+        """
+
+        :param sub_uid: str uuid
+        :return:
+        """
+        async with self.SessionLocal() as session:
+
+            stmt = (
+                select(Notifications)
+                .join(VPNSubscriptions, VPNSubscriptions.id == Notifications.sub_id)
+                .where(VPNSubscriptions.id == sub_id)
+            )
+            result = (await session.execute(stmt)).scalar_one_or_none()
+            return result.last_notify if result is not None else None
+
+    async def add_or_update_notified(self, sub_id: int):
+        """
+        sub_id - PK
+        Обновляет запись или добавляет её.
+        Обазательна проверка существования подписки в таблице перед вызовом функции
+        """
+        async with self.SessionLocal() as session:
+            # Получаем ID подписки
+            stmt = select(VPNSubscriptions.id).where(VPNSubscriptions.id == sub_id)
+
+            result = await session.execute(stmt)
+            subscription_id = result.scalar_one()  # сразу int
+
+            now = datetime.now(UTC)
+
+            result = await session.execute(stmt)
+            subscription_id = result.scalar_one()  # вернёт int
+
+            # UPSERT в notifications
+            stmt = insert(Notifications).values(
+                sub_id=subscription_id,
+                last_notify=datetime.now(UTC)
+            )
+
+            stmt = stmt.on_conflict_do_update(
+                index_elements=[Notifications.sub_id],  # ⚠ конфликт по unique sub_id
+                set_={
+                    "last_notify": datetime.now(UTC)
+                }
+            )
+
+            await session.execute(stmt)
+            await session.commit()
 
     # async def create_subscription(
     #         self,
@@ -533,26 +587,7 @@ class DBManager(IDBManager):
     #         self.logger.error(f"Ошибка удаления подписки: {e}")
     #         return False
     #
-    # async def get_expired_subscriptions(self) -> List[VPNSubscriptions]:
-    #     """
-    #     Получить все истекшие подписки.
-    #
-    #     Returns:
-    #         Список истекших подписок
-    #     """
-    #     try:
-    #         async with self.get_session() as session:
-    #             now = datetime.utcnow()
-    #             subscriptions = session.query(VPNSubscriptions) \
-    #                 .options(joinedload(VPNSubscriptions.client)) \
-    #                 .filter(VPNSubscriptions.expires_at < now) \
-    #                 .filter(VPNSubscriptions.is_active == True) \
-    #                 .all()
-    #             return subscriptions
-    #
-    #     except Exception as e:
-    #         self.logger.error(f"Ошибка получения истекших подписок: {e}")
-    #         return []
+
     #
     # async def get_active_subscriptions_count(self) -> int:
     #     """

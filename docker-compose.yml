@@ -50,6 +50,8 @@ services:
       - .env
     environment:
       PYTHONPATH: /app
+    ports:
+      - "8001:8000"
     volumes:
       - ./logs:/var/log/bot
     restart: on-failure:5

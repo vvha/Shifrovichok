@@ -160,6 +160,14 @@ class IServerPool(ABC):
         pass
 
     @abstractmethod
+    async def disable_subscription(self, sub_id: str) -> bool:
+        pass
+
+    @abstractmethod
+    async def enable_subscription(self, sub_id: str) -> bool:
+        pass
+
+    @abstractmethod
     async def add_server(self, name: str, config: Dict[str, Any]) -> None:
         """Добавить сервер в пул"""
         pass
@@ -202,6 +210,11 @@ class ISubscriptionManager(ABC):
 
     @abstractmethod
     async def disable_subscription(self, subscription_id: str) -> bool:
+        """Отключить подписку"""
+        pass
+
+    @abstractmethod
+    async def enable_subscription(self, subscription_id: str) -> bool:
         """Отключить подписку"""
         pass
 
@@ -284,7 +297,7 @@ class IDBManager(ABC):
         pass
 
     @abstractmethod
-    async def toggle_subscription(self, sub_id: str, uid: int) -> bool:
+    async def toggle_subscription(self, sub_id: str, toggle_aim: bool,uid: int = 0) -> bool:
         pass
 
     @abstractmethod
@@ -294,6 +307,23 @@ class IDBManager(ABC):
     @abstractmethod
     async def get_all_clients_subscriptions(self) -> list[dict[str, Any]] | None:
         """ For summary in general """
+        pass
+
+    @abstractmethod
+    async def check_last_notify_date(self, sub_id: int) -> datetime:
+        """
+
+        :param sub_uid:
+        :return:
+        """
+        pass
+
+    @abstractmethod
+    async def add_or_update_notified(self, sub_id: int):
+        """
+        Обновляет записть или добавляет её.
+        Обазательна проверка существования подписки в таблице перед вызовом функции
+        """
         pass
 
 
@@ -353,6 +383,11 @@ class IVPNManager(ABC):
     async def disable_subscription(self, subscription_id: str) -> bool:
         pass
 
+
+    @abstractmethod
+    async def enable_subscription(self, subscription_id: str) -> bool:
+        pass
+
     @abstractmethod
     async def get_user_subscription(self, user_id: int) -> dict:
         pass
@@ -373,4 +408,26 @@ class IVPNManager(ABC):
 
     @abstractmethod
     async def get_all_clients_subscriptions(self) -> dict[str, Any] | None:
+        pass
+
+    @abstractmethod
+    async def get_expired_subscriptions(self, days_threshold: int) -> list[dict[str, Any]]:
+        """
+        Возвращает подписки, которые:
+        - уже истекли
+        - или истекают в ближайшие N дней
+        :returns all expired subscriptions"""
+        pass
+
+    @abstractmethod
+    async def check_last_notify_date(self, sub_id: int) -> datetime:
+        pass
+
+    @abstractmethod
+    async def add_or_update_notified(self, sub_id: int):
+        pass
+
+    @abstractmethod
+    async def notify(self, data: list[dict]):
+        """отсылает оповещение через api"""
         pass

@@ -14,6 +14,7 @@ config = Config()
 logger = logging.getLogger("BOT Admin logic")
 logger.setLevel(logging.INFO)
 
+
 @router.message(Command("check_admins"))
 async def check_admins(message: types.Message):
     await message.answer(f"{config.ADMIN_IDS}")
@@ -134,6 +135,50 @@ async def remove_subscription(message: types.Message, backend_url: str):
 
     except Exception as e:
         await message.answer(f"❌ Ошибка при удалении подписки, чекай логи: {e}")
+
+
+@router.message(Command("disable_sub"))
+async def disable_subscription(message: types.Message, backend_url: str):
+    if message.from_user.id not in config.ADMIN_IDS:
+        await message.answer("⛔ У вас нет прав для использования этой команды.")
+        return
+
+    try:
+        args = message.text.split(maxsplit=2)
+        user_id = int(args[1].strip())
+
+        async with httpx.AsyncClient() as client:
+
+            response = (await client.put(url=f"{backend_url}/subscriptions/{user_id}/disable")).json()["status"]
+            if response:
+                await message.answer(f"⚠️ Подписка для пользователя {user_id} отключена\n\n")
+            else:
+                raise Exception("Ошибка при отключении подписки")
+
+    except Exception as e:
+        await message.answer(f"❌ Ошибка при отключении подписки, чекай логи: {e}")
+
+
+@router.message(Command("enable_sub"))
+async def enable_subscription(message: types.Message, backend_url: str):
+    if message.from_user.id not in config.ADMIN_IDS:
+        await message.answer("⛔ У вас нет прав для использования этой команды.")
+        return
+
+    try:
+        args = message.text.split(maxsplit=2)
+        user_id = int(args[1].strip())
+
+        async with httpx.AsyncClient() as client:
+
+            response = (await client.put(url=f"{backend_url}/subscriptions/{user_id}/enable")).json()["status"]
+            if response:
+                await message.answer(f"✅ Подписка для пользователя {user_id} включена\n\n")
+            else:
+                raise Exception("Ошибка при отключении подписки")
+
+    except Exception as e:
+        await message.answer(f"❌ Ошибка при отключении подписки, чекай логи: {e}")
 
 
 @router.message(Command("send_message"))

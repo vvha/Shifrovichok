@@ -319,7 +319,6 @@ class XUIServerClient(IServerClient):
                 check.append(False)
         return True if all(check) else False
 
-
     async def delete_subscription(self, uid: str) -> bool:
         try:
             for inboundId in self.inbound_ids:
