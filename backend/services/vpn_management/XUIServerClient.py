@@ -181,7 +181,7 @@ class XUIServerClient(IServerClient):
                             email="", enable=client_data["enable"], expiryTime=client_data["expiryTime"],
                             flow=client_data["flow"], id=client_data["id"], limitIp=client_data["limitIp"],
                             reset=client_data["reset"],
-                            subId=client_data["subId"], tgId=client_data["tgId"], totalGB=client_data["totalGB"],
+                            subId=client_data["subId"], tgId=int(client_data["tgId"]), totalGB=client_data["totalGB"],
                             updated_at=self._get_current_date_ts()
                         )
                     )
@@ -200,7 +200,7 @@ class XUIServerClient(IServerClient):
         pass
 
     async def renew_subscription(self, subscription_id: str, expires_at: datetime = None,
-                                 plan: SubscriptionPeriod = None) -> bool:
+                                 plan: SubscriptionPeriod = None) -> list[Subscription]:
         """Продлить подписку"""
         client_keys = await self._get_clientInfo_by_id(param=subscription_id, uid_mode=False)
         key = client_keys[0]
@@ -212,7 +212,7 @@ class XUIServerClient(IServerClient):
         else:
             newExpiry_time = int(expires_at.timestamp()*1000)
 
-        check: list[bool] = []
+        sub_arr: list[Subscription] = []
         for inbound in self.inbound_ids:
             client_data = {
                         "id": key.id,
@@ -239,11 +239,20 @@ class XUIServerClient(IServerClient):
             try:
                 response = await self.session.post(url=url, data=payload)
                 response.raise_for_status()
-                check.append(True)
+                sub_arr.append(
+                    Subscription(
+                        comment=client_data["comment"], created_at=self._get_current_date_ts(),
+                        email="", enable=client_data["enable"], expiryTime=client_data["expiryTime"],
+                        flow=client_data["flow"], id=client_data["id"], limitIp=client_data["limitIp"],
+                        reset=client_data["reset"],
+                        subId=client_data["subId"], tgId=client_data["tgId"], totalGB=client_data["totalGB"],
+                        updated_at=self._get_current_date_ts()
+                    )
+                )
                 key.expiryTime = newExpiry_time
             except httpx.HTTPStatusError as e:
-                check.append(False)
-        return all(check)
+                self.logger.error(f"Rewnew sub {key.subId} of {key.tgId} error in {self.name}: inbound {inbound}")
+        return sub_arr
 
     async def get_subscription(self, subscription_id: str) -> list[Subscription]:
         """Получить подписку по ID"""

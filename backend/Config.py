@@ -5,6 +5,14 @@ import json
 
 load_dotenv()
 
+def get_bool_env(var_name: str, default: bool = False) -> bool:
+    """Безопасное получение булевой переменной окружения"""
+    value = os.getenv(var_name)
+    if value is None:
+        return default
+
+    # Приводим к нижнему регистру и проверяем
+    return value.lower() in ('true', '1', 'yes', 'on', 'y')
 
 def create_db_url():
     return (f"postgresql+asyncpg://"
@@ -23,3 +31,4 @@ class Config:
     BOT_URL: str = str(os.getenv("BOT_URL"))
     SUB_CONV_URL: str = str(os.getenv("SUB_CONV_URL"))
     TASK_DAYS_COMPARE: int = int(os.getenv("TASK_DAYS_COMPARE"))
+    CHECK_EXPIRY_IMMEDIATELY: bool = get_bool_env("CHECK_EXPIRY_IMMEDIATELY")

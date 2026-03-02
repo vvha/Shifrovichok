@@ -68,17 +68,17 @@ class Subscription:
     """Подписка пользователя"""
 
     created_at: int
-    email: str
-    enable: bool
     expiryTime: int
-    flow: str
     id: str
     limitIp: 0
     reset: 0
     subId: str
     tgId: int
-    totalGB: float
-    updated_at: int
+    email: str = ""
+    enable: bool = True
+    flow: str = ""
+    totalGB: float = 0
+    updated_at: int = 0
     comment: str = ""
 
 
@@ -114,7 +114,7 @@ class IServerClient(ABC):
 
     @abstractmethod
     async def renew_subscription(self, subscription_id: str, expires_at: datetime = None,
-                                 plan: SubscriptionPeriod = None) -> bool:
+                                 plan: SubscriptionPeriod = None) -> list[Subscription]:
         pass
 
     @abstractmethod
@@ -148,7 +148,7 @@ class IServerPool(ABC):
 
     @abstractmethod
     async def renew_subscription(self, subId: str, expires_at: datetime = None,
-                                 plan: SubscriptionPeriod = None) -> bool:
+                                 plan: SubscriptionPeriod = None) -> Subscription | None:
         pass
 
     @abstractmethod
@@ -193,13 +193,13 @@ class ISubscriptionManager(ABC):
 
     @abstractmethod
     async def create_subscription(self, user_id: str, sub_id: str, expires_at: datetime = None,
-                                  plan: SubscriptionPeriod = None) -> dict:
+                                  plan: SubscriptionPeriod = None) -> Subscription | None:
         """Создать подписку на оптимальном сервере"""
         pass
 
     @abstractmethod
     async def renew_subscription(self, subscription_id: str, expires_at: datetime = None,
-                                 plan: SubscriptionPeriod = None) -> bool:
+                                 plan: SubscriptionPeriod = None) -> Subscription | None:
         """Продлить подписку"""
         pass
 
@@ -349,20 +349,16 @@ class IVPNManager(ABC):
 
     @abstractmethod
     async def create_subscription(self, user_id: int, sub_id: str, expires_at: datetime = None,
-                                  plan: SubscriptionPeriod = None) -> dict:
+                                  plan: SubscriptionPeriod = None) -> Subscription | None:
         """ Создаёт подписку прикрепляя её к пользователю\n
             :return:
-            subId: str
-            uid: int
-            tg_id: int
-            expires_at: datetime
-            plan: SubscriptionPeriod
+            Subscription: - data struct
         """
         pass
 
     @abstractmethod
     async def renew_subscription(self, subscription_id: str, expires_at: datetime = None,
-                                 plan: SubscriptionPeriod = None) -> datetime:
+                                 plan: SubscriptionPeriod = None) -> Subscription | None:
         """ Обновляет время подписки\n
 
             :returns \
@@ -397,8 +393,16 @@ class IVPNManager(ABC):
         """
 
         :param tg_id: int
-        :return:
-
+        :returns: id: sub.id,
+        user_id: sub.uid,
+        sub_id,
+        sub_uuid,
+        issued_at: datetime,
+        expires_at: datetime,
+        is_active,
+        is_expired,
+        updated_at
+        days_remaining
         """
         pass
 

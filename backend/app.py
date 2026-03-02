@@ -26,6 +26,7 @@ async def lifespan(app: FastAPI):
     db_url = config.DATABASE_URL
     bot_url = config.BOT_URL
     task_days_compare = config.TASK_DAYS_COMPARE
+    check_expiry_immediately = config.CHECK_EXPIRY_IMMEDIATELY
     credentials = config.SERVERS_CREDENTIALS
     # credentials = [{"server_name": "Russia", "domain": "subs.shifrovichok.ru", "port": "23295","route": "I9bOanvZi786EZpne0", "login": "moonique", "password": "M8Ab4hJk03", "inbound_ids": [2]}]
 
@@ -49,7 +50,8 @@ async def lifespan(app: FastAPI):
         kwargs={"days": task_days_compare}
     )
 
-    await ExpiringTaskHandler.check_expiring(days=task_days_compare)
+    if check_expiry_immediately:
+        await ExpiringTaskHandler.check_expiring(days=task_days_compare)
     scheduler.start()
     yield
 

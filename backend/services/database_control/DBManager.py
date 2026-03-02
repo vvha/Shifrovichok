@@ -43,6 +43,38 @@ class DBManager(IDBManager):
                 self.logger.error(f"Пользователь с telegram id: {tg_id} уже существует")
                 return await self.get_client(tg_id=tg_id)
 
+    async def get_client(self, tg_id: int = None, client_id: int = None) -> int:
+        """
+        Получить клиента по TG ID или внутреннему ID.
+
+        Args:
+            tg_id: Telegram ID пользователя
+            client_id: Внутренний ID клиента
+
+        Returns:
+            Объект Clients или None если не найден
+        """
+
+        if tg_id is None and client_id is None:
+            raise ValueError("Укажите либо tg_id, либо client_id")
+        tg_id = int(tg_id)
+        try:
+            async with self.SessionLocal() as session:
+                if tg_id:
+                    client = await session.execute(
+                        select(Clients).where(Clients.tg_id == tg_id)
+                    )
+                else:
+                    client = await session.execute(
+                        select(Clients).where(Clients.id == client_id)
+                    )
+                client = client.scalar_one()
+                return client.id
+
+        except Exception as e:
+            self.logger.error(f"Ошибка получения клиента: {e}")
+            return 0
+
     async def add_subscription(self, tg_id: int, sub_id: str, sub_uuid: str, expires_at: datetime = None,
                                plan: SubscriptionPeriod = None) -> int:
 
@@ -51,6 +83,7 @@ class DBManager(IDBManager):
             raise TypeError(Exception("plan or expiry_date is not defined"))
 
         expires_at_dt: datetime | None = None
+
         if plan:
             expires_at_dt = datetime.now(UTC) + timedelta(days=plan.days)
         else:
@@ -74,24 +107,26 @@ class DBManager(IDBManager):
     async def get_subscription(self, tg_id: int) -> Dict[str, datetime | str | int] | None:
         try:
             async with self.SessionLocal() as session:
-                stmt = (
-                    select(VPNSubscriptions)
-                    .join(Clients, VPNSubscriptions.uid == Clients.id)
-                    .where(Clients.tg_id == tg_id)
-                )
-                sub = (await session.execute(stmt)).scalar_one_or_none()
-                return {
-                    "id": sub.id,
-                    "user_id": sub.uid,
-                    "sub_id": sub.sub_id,
-                    "sub_uuid": sub.sub_uuid,
-                    "issued_at": sub.issued_at,
-                    "expires_at": sub.expires_at,
-                    "is_active": sub.is_active,
-                    "is_expired": sub.is_expired,
-                    "updated_at": sub.updated_at,
-                    "days_remaining": sub.days_remaining
-                }
+                async with session.begin():
+                    stmt = (
+                        select(VPNSubscriptions)
+                        .join(Clients, VPNSubscriptions.uid == Clients.id)
+                        .where(Clients.tg_id == tg_id)
+                    )
+                    sub = (await session.execute(stmt)).scalar_one_or_none()
+                    print(sub)
+                    return {
+                        "id": sub.id,
+                        "user_id": sub.uid,
+                        "sub_id": sub.sub_id,
+                        "sub_uuid": sub.sub_uuid,
+                        "issued_at": sub.issued_at,
+                        "expires_at": sub.expires_at,
+                        "is_active": sub.is_active,
+                        "is_expired": sub.is_expired,
+                        "updated_at": sub.updated_at,
+                        "days_remaining": sub.days_remaining
+                    }
         except Exception as e:
             self.logger.error(f"{str(e)}")
             return {}
@@ -205,7 +240,9 @@ class DBManager(IDBManager):
             stmt = (
                 select(VPNSubscriptions, Clients)
                 .join(Clients, VPNSubscriptions.uid == Clients.id)
-                .where(VPNSubscriptions.expires_at <= threshold)
+                .where(
+                    VPNSubscriptions.expires_at <= threshold,
+                    VPNSubscriptions.is_active.is_(True))
             )
 
             result = (await session.execute(stmt)).all()
@@ -226,8 +263,7 @@ class DBManager(IDBManager):
 
     async def toggle_subscription(self, sub_id: str, toggle_aim: bool, uid: int = 0) -> bool:
         try:
-            with self.SessionLocal as session:
-
+            async with self.SessionLocal() as session:
                 stmt = (
                     update(VPNSubscriptions)
                     .where(VPNSubscriptions.sub_id == sub_id)
@@ -240,39 +276,6 @@ class DBManager(IDBManager):
         except Exception as e:
             self.logger.error(f"{str(e)}")
             return False
-
-    async def get_client(self, tg_id: int = None, client_id: int = None) -> int:
-        """
-        Получить клиента по TG ID или внутреннему ID.
-
-        Args:
-            tg_id: Telegram ID пользователя
-            client_id: Внутренний ID клиента
-
-        Returns:
-            Объект Clients или None если не найден
-        """
-
-        if not tg_id and not client_id:
-            raise ValueError("Укажите либо tg_id, либо client_id")
-
-        try:
-            async with self.SessionLocal() as session:
-
-                if tg_id:
-                    client = await session.execute(
-                        select(Clients).where(Clients.tg_id == tg_id)
-                    )
-                else:
-                    client = await session.execute(
-                        select(Clients).where(Clients.id == client_id)
-                    )
-                client = client.scalar_one()
-                return client.id
-
-        except Exception as e:
-            self.logger.error(f"Ошибка получения клиента: {e}")
-            return 0
 
     async def get_all_clients_tg(self) -> list[int]:
         """

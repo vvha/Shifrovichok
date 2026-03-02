@@ -6,7 +6,7 @@ async def send_message_to_user(bot: Bot, user_id: int, text: str) -> bool:
         await bot.send_message(user_id, text, parse_mode="HTML")
         return True
     except Exception as e:
-        print(f"❌ Ошибка при отправке сообщения {user_id}: {e}")
+        # print(f"❌ Ошибка при отправке сообщения {user_id}: {e}")
         return False
 
 

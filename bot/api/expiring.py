@@ -1,7 +1,11 @@
 from fastapi import APIRouter, Request, HTTPException
 from datetime import datetime
+import logging
 from bot.api.Expired import ExpiringNotificationPayload, Client
 from bot.bot_manager import BotManager
+
+logger = logging.getLogger("BOT API")
+logger.setLevel(logging.INFO)
 
 router = APIRouter(prefix="/bot/api")
 
@@ -26,13 +30,14 @@ async def send_notify(data: ExpiringNotificationPayload, request: Request):
     err_id = list()
     for client in data.clients:
         message = (f"‼️\nСрок действия подписки закончился🥲\n"
-                   f"Продлите подписку, чтобы сохранить доступ к сервису!🛜"
+                   f"Продлите подписку, чтобы сохранить доступ к сервису!🛜\n\n"
                    f"Для этого перейдите в пункт \"Оформить подписку\" и следуйте инструкции")
         try:
             await bot.send_message(tg_id=client.client_id, text=message)
         except:
             err_id.append(client.client_id)
     if err_id:
+        logger.warning(f"Messages didnt sent to users: {err_id}")
         raise HTTPException(status_code=500, detail=f"Messages didnt sent to users: {err_id}")
     return {"status": "ok"}
 

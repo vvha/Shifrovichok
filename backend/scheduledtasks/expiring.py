@@ -20,11 +20,12 @@ class ExpiringTaskHandler:
                 await vpn_manager.add_or_update_notified(sub_id=sub["subscription_id"])
                 subs_to_notify.append(sub)
             else:
-                if datetime.now(UTC) - last_notify_date > timedelta(days=days):
+                if datetime.now(UTC) - last_notify_date > timedelta(days=1):
                     await vpn_manager.add_or_update_notified(sub_id=sub["subscription_id"])
                     subs_to_notify.append(sub)
 
         logger.info(f"subscriptions to notify: {subs_to_notify or "No subscriptions"}")
         if subs_to_notify:
             await vpn_manager.notify(data=subs_to_notify)
+
 

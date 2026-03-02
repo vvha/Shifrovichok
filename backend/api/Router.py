@@ -3,7 +3,7 @@ import uuid
 import datetime
 import logging
 from backend.api.BaseModels import SubscriptionRequest
-from backend.services.interfaces import IVPNManager
+from backend.services.interfaces import IVPNManager, Subscription
 import backend.utils.dt as dt
 
 
@@ -58,14 +58,22 @@ async def create_subscription(data: SubscriptionRequest, request: Request):
         sub_id = str(uuid.uuid4())
         vpn_manager: IVPNManager = request.app.state.vpn_manager
         expires_at: datetime = None
+        subscription: Subscription = None
         if data.expires_at is not None:
             expires_at = dt.str_iso_dt(str_datetime=data.expires_at)
         sub = await vpn_manager.get_subscription(tg_id=data.tg_id)
+        logger.info(f"sub:: {sub}")
         if sub:
-            return await update_subscription(data=data, request=request)
-        sub = await vpn_manager.create_subscription(user_id=data.tg_id, sub_id=sub_id, expires_at=expires_at,
-                                                    plan=data.period)
-        return sub
+            subscription = await vpn_manager.renew_subscription(subscription_id=sub["sub_id"], expires_at=expires_at,
+                                                                plan=data.period)
+        else:
+            subscription = await vpn_manager.create_subscription(user_id=data.tg_id, sub_id=sub_id,
+                                                                 expires_at=expires_at, plan=data.period)
+        if subscription is None:
+            logger.error(f"Ошибка создания/обновления подписки у пользователя: {data.tg_id}")
+
+        logger.info(f"Подписка пользователя: {subscription.tgId} - {subscription.subId} создана/обновлена")
+        return subscription
 
     except Exception as e:
         # vpn_manager: IVPNManager = request.app.state.vpn_manager
@@ -102,10 +110,10 @@ async def update_subscription(data: SubscriptionRequest, request: Request):
         if data.expires_at is not None:
             expires_at = dt.str_iso_dt(str_datetime=data.expires_at)
             print(expires_at)
-        expiry_date = await vpn_manager.renew_subscription(subscription_id=sub["sub_id"],
+        subscription = await vpn_manager.renew_subscription(subscription_id=sub["sub_id"],
                                                            expires_at=expires_at, plan=data.period)
-        logger.debug(expiry_date)
-        return {"expires_at": expiry_date}
+        logger.info(f"Подписка пользователя: {data.tg_id} - {sub["sub_id"]} обновлена")
+        return subscription
     except Exception as e:
         raise HTTPException(status_code=401, detail=f"{str(e)}")
 

@@ -75,14 +75,18 @@ class ServerPool(IServerPool):
             return None
 
     async def renew_subscription(self, subId: str, expires_at: datetime = None,
-                                  plan: SubscriptionPeriod = None) -> bool:
-        status: list[bool] = []
-        for name, server in self.servers.items():
-            try:
-                status.append(await server.renew_subscription(subscription_id=subId, plan=plan, expires_at=expires_at))
-            except Exception as e:
-                self.logger.error(f"Error renewing on {name}: {str(e)}")
-        return all(status)
+                                 plan: SubscriptionPeriod = None) -> Subscription | None:
+        subscriptions_array: list[Subscription] = []
+        try:
+            for name, server in self.servers.items():
+                subscriptions_array.extend(await server.renew_subscription(subscription_id=subId, plan=plan, expires_at=expires_at))
+
+            self.logger.info(f"Subscription renewed: {subscriptions_array[0]}")
+            if subscriptions_array:
+                return subscriptions_array[0]
+        except Exception as e:
+            self.logger.error(f"Error renewing on : {str(e)}")
+            return None
 
     async def remove_subscription(self, uid: str) -> bool:
         status: list[bool] = []

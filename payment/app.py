@@ -101,45 +101,6 @@ async def webhook(request: Request):
         raise HTTPException(status_code=500, detail="Some Error")
         # logging.error("Ошибка в FastApi")
 
-@app.post(config.TRIBUTE_WEBHOOK_PATH)
-async def webhook(request: Request):
-
-    try:
-        payload = await request.body()
-        tribute: IPayment = TributePayment(url=config.BACKEND_URL)
-
-        logger.info(f"{type(config.REQUIRE_AUTH)} - {config.REQUIRE_AUTH}")
-        if config.REQUIRE_AUTH:
-            signature = request.headers.get("trbt-signature", "")
-            if not verify_signature(payload, signature):
-                raise HTTPException(status_code=401, detail="Invalid signature")
-
-        data = await request.json()
-
-        payload = data["payload"]
-
-        match data["name"]:
-            case "new_subscription":
-                response = await tribute.pend_new_sub(
-                    tg_id=payload["telegram_user_id"],
-                    expires_at=payload["expires_at"],
-                )
-                return {"status": response}
-            case "renewed_subscription":
-                response = await tribute.pend_update_sub(
-                    tg_id=payload["telegram_user_id"],
-                    expires_at=payload["expires_at"],
-                )
-                return {"status": response}
-            case "cancelled_subscription":
-                response = await tribute.pend_cancel(tg_id=payload["telegram_user_id"])
-                return {"status": response}
-
-
-        # await Logic.send_message_to_user(bot, 706580215, data)
-    except:
-        raise HTTPException(status_code=500, detail="Some Error")
-
 #
 # if __name__ == "__main__":
 #     uvicorn.run(

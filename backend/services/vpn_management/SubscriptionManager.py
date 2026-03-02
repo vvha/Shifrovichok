@@ -17,33 +17,29 @@ class SubscriptionManager(ISubscriptionManager):
         self.logger.setLevel(logging.INFO)
 
     async def create_subscription(self, user_id: str, sub_id: str, expires_at: datetime = None,
-                                  plan: SubscriptionPeriod = None) -> dict:
+                                  plan: SubscriptionPeriod = None) -> Subscription | None:
         """Создать подписку на оптимальном сервере"""
         # Создаем подписку на сервере
         subscription = await self.server_pool.create_subscription(user_id=user_id, subId=sub_id,
                                                                   expires_at=expires_at, plan=plan)
         self.logger.info(f"Created subscription {sub_id} user id: {user_id}")
-        result = {
-            "subId": subscription.subId,
-            "uid": subscription.id,
-            "tg_id": subscription.tgId,
-            "expires_at": datetime.datetime.fromtimestamp(subscription.expiryTime/1000)
-        }
-        return result
+
+        return subscription
 
     async def renew_subscription(self, subscription_id: str, expires_at: datetime = None,
-                                 plan: SubscriptionPeriod = None) -> bool:
+                                 plan: SubscriptionPeriod = None) -> Subscription | None:
         """Продлить подписку"""
-        status = await self.server_pool.renew_subscription(subId=subscription_id, expires_at=expires_at, plan=plan)
+        subscription = await self.server_pool.renew_subscription(subId=subscription_id, expires_at=expires_at, plan=plan)
 
-        if status:
+        if subscription is not None:
             if plan:
                 self.logger.info(f"Подписка {subscription_id} обновлена на {plan.days} дней")
             else:
                 self.logger.info(f"Подписка {subscription_id} обновлена до {expires_at}")
         else:
-            print("ошибка")
-        return status
+            self.logger.error(f"Ошибка обновления подписки {subscription_id}")
+            return None
+        return subscription
 
     async def remove_subscription(self, subscription_id: str) -> bool:
         try:

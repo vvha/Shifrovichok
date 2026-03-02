@@ -85,9 +85,8 @@ class VPNManager(IVPNManager):
         return client_id
 
     async def create_subscription(self, user_id: int, sub_id: str, expires_at: datetime = None,
-                                  plan: SubscriptionPeriod = None) -> dict:
+                                  plan: SubscriptionPeriod = None) -> Subscription:
         """Создать подписку для пользователя"""
-        subscription: dict = {}
         status: int = 0
         self.logger.debug(f"{expires_at} {plan}")
         if not (expires_at is None or plan is None):
@@ -97,26 +96,33 @@ class VPNManager(IVPNManager):
         subscription = await self.subscription_manager.create_subscription(user_id=str(user_id), sub_id=sub_id,
                                                                            plan=plan, expires_at=expires_at)
         if subscription:
-            status = await self.db_manager.add_subscription(tg_id=user_id, sub_id=sub_id, sub_uuid=sub_id,
+            status = await self.db_manager.add_subscription(tg_id=subscription.tgId, sub_id=subscription.subId,
+                                                            sub_uuid=subscription.subId,
                                                             plan=plan, expires_at=expires_at)
-
         if subscription is None:
-            self.logger.warning(f"No subscription for client: {user_id} ")
+            self.logger.warning(f"No subscription for client: {user_id}")
+        return subscription
+
+    async def get_subscription(self, tg_id: int) -> Dict[str, Any] | None:
+        """Геттер подписки со всех серверов"""
+        subscription = await self.db_manager.get_subscription(tg_id=tg_id)
         return subscription
 
     async def renew_subscription(self, subscription_id: str, expires_at: datetime = None,
-                                 plan: SubscriptionPeriod = None) -> datetime:
+                                 plan: SubscriptionPeriod = None) -> Subscription:
         """Продлить подписку"""
-
+        db_status: bool = False
         if not (expires_at is None or plan is None):
             self.logger.error("plan or expiry_date is not defined")
             raise TypeError(Exception("plan or expiry_date is not defined"))
-        sub_status = await self.subscription_manager.renew_subscription(subscription_id=subscription_id,
-                                                                        plan=plan, expires_at=expires_at)
-        expiry_date, db_status = await self.db_manager.renew_subscription(sub_id=subscription_id,
+        subscription = await self.subscription_manager.renew_subscription(subscription_id=subscription_id,
                                                                           plan=plan, expires_at=expires_at)
+        if subscription:
+            expiry_date, db_status = await self.db_manager.renew_subscription(sub_id=subscription.subId,
+                                                                              plan=plan, expires_at=expires_at)
+
         await self.enable_subscription(subscription_id=subscription_id)
-        return expiry_date if (db_status and sub_status) else None
+        return subscription if db_status else None
 
     async def delete_subscription(self, tg_id: int) -> bool:
         sub = await self.db_manager.get_subscription(tg_id=tg_id)
@@ -140,10 +146,6 @@ class VPNManager(IVPNManager):
         """Получить все подписки пользователя со всех серверов"""
         return await self.db_manager.get_subscription_by_user_id(user_id=user_id)
 
-    async def get_subscription(self, tg_id: int) -> Dict[str, Any] | None:
-        """Геттер подписки со всех серверов"""
-        subscription = await self.db_manager.get_subscription(tg_id=tg_id)
-        return subscription
 
     async def get_all_users_id(self) -> list[int]:
         return await self.db_manager.get_all_clients_tg()
@@ -194,20 +196,22 @@ class VPNManager(IVPNManager):
         """отсылает оповещение через api"""
         payload_expires = {"clients": list()}
         payload_expired = {"clients": list()}
+        self.logger.info(f"data {data}")
         for client in data:
             client_payload = {
                 "expires_at": client["expires_at"],
                 "days_remaining": client["days_remaining"],
-                "client_id": int(client["tg_id"])
+                "client_id": client["tg_id"]
             }
             if client["days_remaining"] == 0:
                 payload_expired["clients"].append(client_payload)
             else:
                 payload_expires["clients"].append(client_payload)
-        async with httpx.AsyncClient() as client:
+        async with httpx.AsyncClient(timeout=60.0) as client:
             response = await client.post(url=f"{self._bot_url}/expires", json=payload_expires)
             response = await client.post(url=f"{self._bot_url}/expired", json=payload_expired)
-        for expired in payload_expired:
-            sub = await self.get_subscription(tg_id=int(expired["client_id"]))
+        for expired in payload_expired["clients"]:
+            self.logger.info(expired)
+            sub = await self.get_subscription(tg_id=expired["client_id"])
             await self.disable_subscription(sub["sub_id"])
 

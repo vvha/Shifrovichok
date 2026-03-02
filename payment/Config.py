@@ -16,7 +16,9 @@ def get_bool_env(var_name: str, default: bool = False) -> bool:
 class Config:
     # API Keys
     TRIBUTE_KEY = os.getenv("TRIBUTE_KEY")
-    # PLATEGA_KEY = os.getenv("PLATEGA_KEY")
+    PLATEGA_SECRET_KEY = os.getenv("PLATEGA_SECRET_KEY")
+
+    PLATEGA_MERCHANT_ID = os.getenv("PLATEGA_MERCHANT_ID")
 
     # Bot token (если есть)
     # BOT_TOKEN = os.getenv("BOT_TOKEN")
