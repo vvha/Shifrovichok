@@ -48,7 +48,7 @@ class TributePayment(IPayment):
     async def pend_cancel(self, tg_id: int) -> bool:
         async with httpx.AsyncClient() as client:
             self.logger.info(f"Pending delete subscription: {tg_id}...")
-            response = await client.delete(url=f"{self.backend_url}/subscriptions/{tg_id}")
+            response = await client.put(url=f"{self.backend_url}/subscriptions/{tg_id}/disable")
 
             if response.status_code == 200:
                 self.logger.info(f"Delete subscription success.")
