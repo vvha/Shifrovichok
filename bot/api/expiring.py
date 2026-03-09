@@ -3,6 +3,7 @@ from datetime import datetime
 import logging
 from bot.api.Expired import ExpiringNotificationPayload, Client
 from bot.bot_manager import BotManager
+import bot.utils.dt as dt_formatter
 
 logger = logging.getLogger("BOT API")
 logger.setLevel(logging.INFO)
@@ -44,20 +45,28 @@ async def send_notify(data: ExpiringNotificationPayload, request: Request):
 
 @router.post("/issued_sub")
 async def issued_sub(data: Client, request: Request):
-    bot: BotManager = get_bot(request)
-    #TODO
-    expiry_date = "N"
-    message = (f"\nПодписка успешно оформлена до {expiry_date}\n\n"
-               f"Спасибо, что выбрали меня!😊")
-    await bot.send_message(tg_id=data.client_id, text=message)
+    try:
+        bot: BotManager = get_bot(request)
+        expiry_date = dt_formatter.str_iso_dt(data.expires_at)
+        message = (f"Подписка успешно оформлена до {expiry_date.strftime("%d.%m.%Y")}\n\n"
+                   f"Спасибо, что выбрали меня!😊")
+        await bot.send_message(tg_id=data.client_id, text=message)
+    except Exception as e:
+        logger.error(f"Renew error: {e}")
+        raise HTTPException(status_code=500, detail=f"BOT API ERROR: {e}")
 
 
 @router.post("/renew")
 async def renewed_sub(data: Client, request: Request):
-    bot: BotManager = get_bot(request)
-
-    message = (f"\nПодписка успешно продлена до {5}\n\n"
-               f"Спасибо, что выбрали меня!😊")
-    await bot.send_message(tg_id=data.client_id, text=message)
+    try:
+        bot: BotManager = get_bot(request)
+        expiry_date = dt_formatter.str_iso_dt(data.expires_at)
+        message = (f"Подписка успешно продлена до {expiry_date.strftime("%d.%m.%Y")}\n\n"
+                   f"Спасибо, что выбрали меня!😊")
+        await bot.send_message(tg_id=data.client_id, text=message)
+        return {"status": "success"}
+    except Exception as e:
+        logger.error(f"Renew error: {e}")
+        raise HTTPException(status_code=500, detail=f"BOT API ERROR: {e}")
 
 

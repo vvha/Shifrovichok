@@ -109,10 +109,10 @@ async def update_subscription(data: SubscriptionRequest, request: Request):
         expires_at: datetime = None
         if data.expires_at is not None:
             expires_at = dt.str_iso_dt(str_datetime=data.expires_at)
-            print(expires_at)
+            logger.info(expires_at)
         subscription = await vpn_manager.renew_subscription(subscription_id=sub["sub_id"],
-                                                           expires_at=expires_at, plan=data.period)
-        logger.info(f"Подписка пользователя: {data.tg_id} - {sub["sub_id"]} обновлена")
+                                                            expires_at=expires_at, plan=data.period)
+        logger.info(f"Подписка пользователя: {subscription.tgId} - {subscription.subId} обновлена")
         return subscription
     except Exception as e:
         raise HTTPException(status_code=401, detail=f"{str(e)}")

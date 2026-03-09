@@ -1,5 +1,6 @@
 # services/server_client.py
 from datetime import datetime, timedelta
+import time
 from dataclasses import dataclass
 import requests
 import json
@@ -26,12 +27,16 @@ class XUIServerClient(IServerClient):
         self.logger.setLevel(logging.INFO)
         self._password = password
         self._login = login
+        self._connected = False
+        self._last_login: time.time = None
+        self._token_lifetime: int = 60*60*2
 
     async def _get_inbound(self, inbound_id) -> dict | None:
         url = f"{self.base_url}/panel/api/inbounds/get/{inbound_id}"
 
         try:
-            response = await self.session.get(url)
+            # response = await self.session.get(url)
+            response = await self._request(method="GET", url=url)
             response.raise_for_status()
             if response.status_code == 200:
 
@@ -81,38 +86,67 @@ class XUIServerClient(IServerClient):
         """Получение текущей даты в формате YYYY-MM-DD"""
         return int(datetime.now().timestamp() * 1000)
 
+    def _is_session_valid(self):
+        if not self._connected:
+            self.logger.error(f"{self.name} - No connection")
+            return False
+
+        if not self._last_login:
+            self.logger.error(f" {self.name} - No last Login")
+            return False
+
+        session_status = (time.time() - self._last_login) < self._token_lifetime
+        self.logger.info(f"{self.name} - Session status: {'Active' if session_status else 'Expired'}")
+        return session_status
+
+    async def ensure_connection(self):
+        if not self._is_session_valid():
+            await self.connect()
+
     async def connect(self) -> bool:
         url = f"{self.base_url}/login"
-        payload = {
-            'username': self._login,
-            'password': self._password,
-            'twoFactorCode': ''
-        }
-        try:
-            response = await self.session.post(url, data=payload)
-            response.raise_for_status()
-            # Получаем и сохраняем cookie
-            if response.status_code == 200:
-                self.logger.info("Авторизация успешна")
-                return True
-            else:
-                self.logger.error("Ошибка авторизации")
-                return False
 
-        except requests.exceptions.RequestException as e:
-            self.logger.error(f"Ошибка подключения: {e}")
-            return False
+        payload = {
+            "username": self._login,
+            "password": self._password,
+            "twoFactorCode": ""
+        }
+
+        response = await self.session.post(url, data=payload)
+
+        if response.status_code == 200:
+            self.logger.info("Авторизация успешна")
+            self._connected = True
+            self._last_login = time.time()
+            return True
+
+        self.logger.error("Ошибка авторизации")
+        return False
 
     async def disconnect(self):
         """Закрыть соединение"""
         if self.session:
             await self.session.aclose()
 
+    async def _request(self, method, url, **kwargs):
+
+        await self.ensure_connection()
+
+        response = await self.session.request(method, url, **kwargs)
+
+        if response.status_code in (401, 403):
+            await self.connect()
+            response = await self.session.request(method, url, **kwargs)
+
+        response.raise_for_status()
+
+        return response
+
     async def get_server_info(self) -> ServerInfo:
         """Получить информацию о сервере"""
         # TODO: Реализовать запрос к 3x-ui API
         # Примерная структура:
-        # async with self.session.get("/api/server/stats") as response:
+        # async with self.session.get("/api/server/status") as response:
         #     data = await response.json()
 
         # Заглушка для примепа
@@ -142,6 +176,8 @@ class XUIServerClient(IServerClient):
             "trojan": 3
         }
 
+        await self.ensure_connection()
+
         expiry_date = 0
 
         if expires_at is None:
@@ -150,7 +186,7 @@ class XUIServerClient(IServerClient):
             expiry_date = int(expires_at.timestamp()*1000)
 
         client_data = {
-            "id": uid,
+            "id": user_tg_id,
             "flow": flow_map.get(protocol, ""),
             "email": f"",
             "limitIp": 0,
@@ -158,7 +194,7 @@ class XUIServerClient(IServerClient):
             "expiryTime": expiry_date,
             "enable": True,
             "subId": str(sub_id),
-            "tgId": str(user_tg_id),
+            "tgId": user_tg_id,
             "comment": remark,
             "reset": 0
         }
@@ -171,7 +207,8 @@ class XUIServerClient(IServerClient):
                 "settings": (json.dumps({"clients": [client_data]}, ensure_ascii=False))
             }
             try:
-                response = await self.session.post(create_url, data=payload)
+                # response = await self.session.post(create_url, data=payload)
+                response = await self._request(method="POST", url=create_url, data=payload)
                 response.raise_for_status()
                 if response.status_code == 200:
                     result = response.json()
@@ -202,6 +239,9 @@ class XUIServerClient(IServerClient):
     async def renew_subscription(self, subscription_id: str, expires_at: datetime = None,
                                  plan: SubscriptionPeriod = None) -> list[Subscription]:
         """Продлить подписку"""
+
+        await self.ensure_connection()
+
         client_keys = await self._get_clientInfo_by_id(param=subscription_id, uid_mode=False)
         key = client_keys[0]
 
@@ -221,7 +261,7 @@ class XUIServerClient(IServerClient):
                         "limitIp": key.limitIp,
                         "totalGB": key.totalGB,
                         "expiryTime": newExpiry_time,
-                        "enable": key.enable,
+                        "enable": True,
                         "tgId": key.tgId,
                         "subId": key.subId,
                         "reset": key.reset,
@@ -237,7 +277,8 @@ class XUIServerClient(IServerClient):
                 )
             }
             try:
-                response = await self.session.post(url=url, data=payload)
+                # response = await self.session.post(url=url, data=payload)
+                response = await self._request(method="POST", url=url, data=payload)
                 response.raise_for_status()
                 sub_arr.append(
                     Subscription(
@@ -286,10 +327,10 @@ class XUIServerClient(IServerClient):
                 )
             }
             try:
-                response = await self.session.post(url=url, data=payload)
-                response.raise_for_status()
+                # response = await self.session.post(url=url, data=payload)
+                response = await self._request(method="POST", url=url, data=payload)
                 check.append(True)
-            except:
+            except Exception as e:
                 check.append(False)
         return True if all(check) else False
 
@@ -321,7 +362,8 @@ class XUIServerClient(IServerClient):
                 )
             }
             try:
-                response = await self.session.post(url=url, data=payload)
+                # response = await self.session.post(url=url, data=payload)
+                response = await self._request(method="POST", url=url, data=payload)
                 response.raise_for_status()
                 check.append(True)
             except:
@@ -332,7 +374,8 @@ class XUIServerClient(IServerClient):
         try:
             for inboundId in self.inbound_ids:
                 url = f"{self.base_url}/panel/api/inbounds/{inboundId}/delClient/{uid}"
-                response = await self.session.post(url)
+                # response = await self.session.post(url)
+                response = await self._request(method="POST", url=url)
                 response.raise_for_status()
             return True
         except Exception as e:

@@ -41,11 +41,9 @@ async def create_subscription(message: types.Message, backend_url: str):
             sub = response.json()
             if sub:
                 print(f"sub: {sub}")
-                expiry_date = datetime.fromisoformat(
-                    sub["expires_at"].replace('Z', '+00:00')
-                ).strftime("%Y.%m.%d")
-                await message.answer(f"✅ Подписка для пользователя {user_id} создана\n"
-                                     f"ссылка <code>{config.SUB_CONV_URL}{sub["subId"]}</code>\n"
+                expiry_date = datetime.fromtimestamp(float(sub["expiryTime"])/1000).strftime("%Y.%m.%d")
+                await message.answer(f"✅ Подписка для пользователя {user_id} создана\n\n"
+                                     f"Ссылка <code>{config.SUB_CONV_URL}{sub["subId"]}</code>\n\n"
                                      f"📅 подписка активна до {expiry_date}", parse_mode="HTML")
             else:
                 await message.answer(f"❌ Ошибка при создании подписки")
@@ -73,9 +71,9 @@ async def get_sub(message: types.Message, backend_url: str):
             expiry_date = datetime.fromisoformat(
                 sub["expires_at"].replace('Z', '+00:00')
             ).strftime("%Y.%m.%d")
-            await message.answer(f"✅ Подписка для пользователя {user_id} Обновлена\n"
-                                     f"ссылка <code>{Config.SUB_CONV_URL}{sub['sub_id']}</code>\n"
-                                     f"📅 подписка активна до {expiry_date}", parse_mode="HTML")
+            await message.answer(f"✅ Подписка для пользователя {user_id}\n\n"
+                                 f"ссылка <code>{Config.SUB_CONV_URL}{sub['sub_id']}</code>\n\n"
+                                 f"📅 подписка активна до {expiry_date}", parse_mode="HTML")
 
     except Exception as e:
         await message.answer(f"❌ Ошибка при получении подписки: {e}")
@@ -94,17 +92,14 @@ async def renew_subscription(message: types.Message, backend_url: str):
         async with httpx.AsyncClient() as client:
             response = await client.get(f"{backend_url}/subscriptions/{user_id}")
             sub = response.json()
-
             payload = {
                 "period": "MONTH_1",
                 "tg_id": user_id,
             }
             response = await client.put(url=f"{backend_url}/subscriptions", json=payload)
-            expiry_date_str = response.json()["expires_at"]
+            expiry_date_str = response.json()["expiryTime"]
             if expiry_date_str:
-                expiry_date = datetime.fromisoformat(
-                    expiry_date_str.replace('Z', '+00:00')
-                ).strftime("%Y.%m.%d")
+                expiry_date = datetime.fromtimestamp(float(expiry_date_str)/1000).strftime("%Y.%m.%d")
                 await message.answer(f"✅ Подписка для пользователя {user_id} обновлена\n\n"
                                      f"📅 подписка активна до {expiry_date}", parse_mode="HTML")
             else:

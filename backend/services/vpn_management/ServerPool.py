@@ -34,7 +34,7 @@ class ServerPool(IServerPool):
             url = create_url(domain=config["domain"], port=config["port"], route=config["route"])
             client = XUIServerClient(name=name, url=url, password=config["password"], login=config["login"],
                                      inbound_ids=config["inbound_ids"])
-            await client.connect()
+            # await client.connect()
 
             self.servers[name] = client
             self.logger.info(f"Added server: {name}")

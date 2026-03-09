@@ -78,6 +78,14 @@ async def webhook(request: Request):
 
         payload = data["payload"]
 
+        match payload["type"]:
+            case "trial":
+                response = await tribute.pend_new_sub(
+                    tg_id=payload["telegram_user_id"],
+                    expires_at=payload["expires_at"],
+                )
+                return {"status": response}
+
         match data["name"]:
             case "new_subscription":
                 response = await tribute.pend_new_sub(
