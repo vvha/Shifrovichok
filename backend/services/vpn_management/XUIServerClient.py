@@ -65,7 +65,7 @@ class XUIServerClient(IServerClient):
                 for client in all_clients:
                     if client[key] == param:
                         arr.append(Subscription(
-                                created_at=client["created_at"], email="", enable=client["enable"],
+                                created_at=client["created_at"], email=client["email"], enable=client["enable"],
                                 expiryTime=client["expiryTime"], flow=client.get("flow", ""), id=client["id"],
                                 limitIp=client["limitIp"], reset=client["reset"], subId=client["subId"],
                                 tgId=client["tgId"], totalGB=client["totalGB"], updated_at=client["updated_at"]
@@ -303,26 +303,25 @@ class XUIServerClient(IServerClient):
     async def disable_subscription(self, subscription_id: str) -> bool:
         """Отключить подписку"""
         client_keys = await self._get_clientInfo_by_id(param=subscription_id, uid_mode=False)
-        print(client_keys)
-        key = client_keys[0]
+        key = client_keys
         check: list[bool] = []
-        for inbound in self.inbound_ids:
+        for i in range(len(self.inbound_ids)):
             client_data = {
-                "id": key.subId,
-                "flow": key.flow,
-                "email": key.email,
-                "limitIp": key.limitIp,
-                "totalGB": key.totalGB,
-                "expiryTime": key.expiryTime,
+                "id": key[i].subId,
+                "flow": key[i].flow,
+                "email": key[i].email,
+                "limitIp": key[i].limitIp,
+                "totalGB": key[i].totalGB,
+                "expiryTime": key[i].expiryTime,
                 "enable": False,
-                "tgId": key.tgId,
-                "subId": key.subId,
-                "reset": key.reset
+                "tgId": key[i].tgId,
+                "subId": key[i].subId,
+                "reset": key[i].reset
             }
 
-            url = f"{self.base_url}/panel/api/inbounds/updateClient/{key.id}"
+            url = f"{self.base_url}/panel/api/inbounds/updateClient/{key[i].id}"
             payload = {
-                "id": inbound,
+                "id": self.inbound_ids[i],
                 "settings": json.dumps(
                     {"clients": [client_data]},
                     ensure_ascii=False
@@ -340,25 +339,25 @@ class XUIServerClient(IServerClient):
     async def enable_subscription(self, subscription_id: str) -> bool:
         """Включить подписку"""
         client_keys = await self._get_clientInfo_by_id(param=subscription_id, uid_mode=False)
-        key = client_keys[0]
+        key = client_keys
         check: list[bool] = []
-        for inbound in self.inbound_ids:
+        for i in range(len(self.inbound_ids)):
             client_data = {
-                "id": key.id,
-                "flow": key.flow,
-                "email": key.email,
-                "limitIp": key.limitIp,
-                "totalGB": key.totalGB,
-                "expiryTime": key.expiryTime,
+                "id": key[i].id,
+                "flow": key[i].flow,
+                "email": key[i].email,
+                "limitIp": key[i].limitIp,
+                "totalGB": key[i].totalGB,
+                "expiryTime": key[i].expiryTime,
                 "enable": True,
-                "tgId": key.tgId,
-                "subId": key.subId,
-                "reset": key.reset
+                "tgId": key[i].tgId,
+                "subId": key[i].subId,
+                "reset": key[i].reset
             }
 
-            url = f"{self.base_url}/panel/api/inbounds/updateClient/{key.id}"
+            url = f"{self.base_url}/panel/api/inbounds/updateClient/{key[i].id}"
             payload = {
-                "id": inbound,
+                "id": self.inbound_ids[i],
                 "settings": json.dumps(
                     {"clients": [client_data]},
                     ensure_ascii=False
