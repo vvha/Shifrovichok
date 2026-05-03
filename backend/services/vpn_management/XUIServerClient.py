@@ -1,4 +1,5 @@
 # services/server_client.py
+import uuid
 from datetime import datetime, timedelta
 import time
 from dataclasses import dataclass
@@ -65,7 +66,7 @@ class XUIServerClient(IServerClient):
                     if client[key] == param:
                         arr.append(Subscription(
                                 created_at=client["created_at"], email="", enable=client["enable"],
-                                expiryTime=client["expiryTime"], flow=client["flow"], id=client["id"],
+                                expiryTime=client["expiryTime"], flow=client.get("flow", ""), id=client["id"],
                                 limitIp=client["limitIp"], reset=client["reset"], subId=client["subId"],
                                 tgId=client["tgId"], totalGB=client["totalGB"], updated_at=client["updated_at"]
                             )
@@ -186,9 +187,9 @@ class XUIServerClient(IServerClient):
             expiry_date = int(expires_at.timestamp()*1000)
 
         client_data = {
-            "id": user_tg_id,
-            "flow": flow_map.get(protocol, ""),
-            "email": f"",
+            "id": str(sub_id),
+            "flow": flow_map.get(protocol, "vless"),
+            "email": f"{uuid.uuid4()}",
             "limitIp": 0,
             "totalGB": 0,  # Конвертируем в ГБ
             "expiryTime": expiry_date,
@@ -198,10 +199,10 @@ class XUIServerClient(IServerClient):
             "comment": remark,
             "reset": 0
         }
-
         create_url = f"{self.base_url}/panel/api/inbounds/addClient"
-        sub_arr: [Subscription] = []
+        sub_arr: list[Subscription] = list()
         for inbound in self.inbound_ids:
+            client_data["email"] = f"{uuid.uuid4()}"
             payload = {
                 "id": str(inbound),
                 "settings": (json.dumps({"clients": [client_data]}, ensure_ascii=False))
@@ -209,13 +210,13 @@ class XUIServerClient(IServerClient):
             try:
                 # response = await self.session.post(create_url, data=payload)
                 response = await self._request(method="POST", url=create_url, data=payload)
+                print(response.json())
                 response.raise_for_status()
                 if response.status_code == 200:
-                    result = response.json()
                     sub_arr.append(
                         Subscription(
                             comment=client_data["comment"], created_at=self._get_current_date_ts(),
-                            email="", enable=client_data["enable"], expiryTime=client_data["expiryTime"],
+                            email=client_data["email"], enable=client_data["enable"], expiryTime=client_data["expiryTime"],
                             flow=client_data["flow"], id=client_data["id"], limitIp=client_data["limitIp"],
                             reset=client_data["reset"],
                             subId=client_data["subId"], tgId=int(client_data["tgId"]), totalGB=client_data["totalGB"],
@@ -302,11 +303,12 @@ class XUIServerClient(IServerClient):
     async def disable_subscription(self, subscription_id: str) -> bool:
         """Отключить подписку"""
         client_keys = await self._get_clientInfo_by_id(param=subscription_id, uid_mode=False)
+        print(client_keys)
         key = client_keys[0]
         check: list[bool] = []
         for inbound in self.inbound_ids:
             client_data = {
-                "id": key.id,
+                "id": key.subId,
                 "flow": key.flow,
                 "email": key.email,
                 "limitIp": key.limitIp,
@@ -329,6 +331,7 @@ class XUIServerClient(IServerClient):
             try:
                 # response = await self.session.post(url=url, data=payload)
                 response = await self._request(method="POST", url=url, data=payload)
+                print(response.json())
                 check.append(True)
             except Exception as e:
                 check.append(False)

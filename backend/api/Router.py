@@ -16,7 +16,16 @@ logger.setLevel(logging.DEBUG)
 
 
 router = APIRouter(prefix="/backend")
-
+@router.post("/api/userlang/{user_id}")
+async def create_clients(request: Request):
+    try:
+        payload = await request.json()
+        tg_id = payload["tg_id"]
+        vpn_manager: IVPNManager = request.app.state.vpn_manager
+        lang = await vpn_manager.get_lang(tg_id)
+        return {"lang": lang}
+    except Exception as e:
+        raise HTTPException(status_code=401, detail=f"{str(e)}")
 
 @router.post("/clients")
 async def create_clients(request: Request):
