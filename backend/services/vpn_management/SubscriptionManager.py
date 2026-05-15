@@ -69,11 +69,10 @@ class SubscriptionManager(ISubscriptionManager):
         try:
             uid = await self.server_pool.get_subscription(sub_id=subscription_id)
             uid = uid[0].id
-
             status = await self.server_pool.enable_subscription(sub_id=subscription_id)
             return status
         except Exception as e:
-            self.logger.error(f"Ошибка блокироваки подписки: {str(e)}")
+            self.logger.error(f"Ошибка активации подписки: {str(e)}")
             return False
 
     async def get_user_subscriptions(self, user_id: int) -> List[Subscription]:

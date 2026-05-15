@@ -8,6 +8,9 @@ import json
 import logging
 import httpx
 
+
+from backend.api.Router import delete_subscription
+
 from backend.services.interfaces import (
     IServerClient, ServerInfo, Subscription,
     ServerStatus, SubscriptionPeriod
@@ -210,7 +213,6 @@ class XUIServerClient(IServerClient):
             try:
                 # response = await self.session.post(create_url, data=payload)
                 response = await self._request(method="POST", url=create_url, data=payload)
-                print(response.json())
                 response.raise_for_status()
                 if response.status_code == 200:
                     sub_arr.append(
@@ -244,34 +246,34 @@ class XUIServerClient(IServerClient):
         await self.ensure_connection()
 
         client_keys = await self._get_clientInfo_by_id(param=subscription_id, uid_mode=False)
-        key = client_keys[0]
-
+        key = client_keys
         newExpiry_time: int = 0
 
-        if expires_at is None:
-            newExpiry_time = self._calculate_expiry_date(plan.days, int(key.expiryTime))
-        else:
-            newExpiry_time = int(expires_at.timestamp()*1000)
-
         sub_arr: list[Subscription] = []
-        for inbound in self.inbound_ids:
-            client_data = {
-                        "id": key.id,
-                        "flow": key.flow,
-                        "email": key.email,
-                        "limitIp": key.limitIp,
-                        "totalGB": key.totalGB,
-                        "expiryTime": newExpiry_time,
-                        "enable": True,
-                        "tgId": key.tgId,
-                        "subId": key.subId,
-                        "reset": key.reset,
-                        "comment": key.comment
-                    }
+        for i in range(len(self.inbound_ids)):
 
-            url = f"{self.base_url}/panel/api/inbounds/updateClient/{key.id}"
+            if expires_at is None:
+                newExpiry_time = self._calculate_expiry_date(plan.days, int(key[i].expiryTime))
+            else:
+                newExpiry_time = int(expires_at.timestamp() * 1000)
+
+            client_data = {
+                "id": key[i].subId,
+                "flow": key[i].flow,
+                "email": key[i].email,
+                "limitIp": key[i].limitIp,
+                "totalGB": key[i].totalGB,
+                "expiryTime": newExpiry_time,
+                "enable": True,
+                "tgId": key[i].tgId,
+                "subId": key[i].subId,
+                "reset": key[i].reset,
+                "comment": ""
+            }
+
+            url = f"{self.base_url}/panel/api/inbounds/updateClient/{key[i].id}"
             payload = {
-                "id": inbound,
+                "id": self.inbound_ids[i],
                 "settings": json.dumps(
                     {"clients": [client_data]},
                     ensure_ascii=False
@@ -280,7 +282,10 @@ class XUIServerClient(IServerClient):
             try:
                 # response = await self.session.post(url=url, data=payload)
                 response = await self._request(method="POST", url=url, data=payload)
-                response.raise_for_status()
+                js_response = response.json()
+                if js_response['success'] == False:
+                    raise Exception(response.json())
+
                 sub_arr.append(
                     Subscription(
                         comment=client_data["comment"], created_at=self._get_current_date_ts(),
@@ -291,9 +296,9 @@ class XUIServerClient(IServerClient):
                         updated_at=self._get_current_date_ts()
                     )
                 )
-                key.expiryTime = newExpiry_time
-            except httpx.HTTPStatusError as e:
-                self.logger.error(f"Rewnew sub {key.subId} of {key.tgId} error in {self.name}: inbound {inbound}")
+                key[i].expiryTime = newExpiry_time
+            except Exception as e:
+                self.logger.error(f"Renew sub {key[i].subId} of {key[i].tgId} error in {self.name}: inbound {self.inbound_ids[i]} -- {e}")
         return sub_arr
 
     async def get_subscription(self, subscription_id: str) -> list[Subscription]:
@@ -330,7 +335,6 @@ class XUIServerClient(IServerClient):
             try:
                 # response = await self.session.post(url=url, data=payload)
                 response = await self._request(method="POST", url=url, data=payload)
-                print(response.json())
                 check.append(True)
             except Exception as e:
                 check.append(False)
@@ -340,6 +344,7 @@ class XUIServerClient(IServerClient):
         """Включить подписку"""
         client_keys = await self._get_clientInfo_by_id(param=subscription_id, uid_mode=False)
         key = client_keys
+        print(key)
         check: list[bool] = []
         for i in range(len(self.inbound_ids)):
             client_data = {

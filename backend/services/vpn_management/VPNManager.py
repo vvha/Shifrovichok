@@ -117,11 +117,12 @@ class VPNManager(IVPNManager):
             raise TypeError(Exception("plan or expiry_date is not defined"))
         subscription = await self.subscription_manager.renew_subscription(subscription_id=subscription_id,
                                                                           plan=plan, expires_at=expires_at)
+        print(f"subscription {subscription}")
         if subscription:
             expiry_date, db_status = await self.db_manager.renew_subscription(sub_id=subscription.subId,
                                                                               plan=plan, expires_at=expires_at)
-
         await self.enable_subscription(subscription_id=subscription_id)
+
         return subscription if db_status else None
 
     async def delete_subscription(self, tg_id: int) -> bool:

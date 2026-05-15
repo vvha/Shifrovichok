@@ -188,6 +188,7 @@ class DBManager(IDBManager):
                 res = (await session.execute(stmt)).scalar_one_or_none()
                 await session.commit()
                 # Проверяем, была ли обновлена хотя бы одна запись
+                print(res)
                 return new_expires_at, res > 0
         except Exception as e:
             self.logger.error(f"exception {e}")
