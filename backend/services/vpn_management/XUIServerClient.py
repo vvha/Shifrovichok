@@ -21,32 +21,28 @@ from backend.services.interfaces import (
 class XUIServerClient(IServerClient):
     """Конкретная реализация клиента для 3x-ui API"""
 
-    def __init__(self, name: str, password: str, login: str, url: str,
-                 inbound_ids: [int]):
+    def __init__(self, name: str, url: str, bearer: str):
         self.name = name
         self.base_url = url
-        self.inbound_ids: [int] = inbound_ids
         self.session = httpx.AsyncClient()
         self.logger = logging.getLogger(f"XUIServerClient.{name}")
         self.logger.setLevel(logging.INFO)
-        self._password = password
-        self._login = login
-        self._connected = False
-        self._last_login: time.time = None
         self._token_lifetime: int = 60*60*2
+        self.__api_secret = bearer
 
-    async def _get_inbound(self, inbound_id) -> dict | None:
-        url = f"{self.base_url}/panel/api/inbounds/get/{inbound_id}"
+    async def _get_inbounds(self) -> list | None:
+        url = f"{self.base_url}/panel/api/inbounds/options"
 
         try:
+
             # response = await self.session.get(url)
             response = await self._request(method="GET", url=url)
             response.raise_for_status()
             if response.status_code == 200:
 
-                inbound_settings = json.loads(response.json()["obj"]["settings"])
+                inbound_ids = [inbound["id"] for inbound in response.json()["obj"]]
 
-                return inbound_settings
+                return inbound_ids
             else:
                 self.logger.error(f"нет ответа от сервера {self.name}")
                 pass
@@ -60,7 +56,7 @@ class XUIServerClient(IServerClient):
             arr: list[Subscription] = []
             key = "id" if uid_mode else "subId"
             for inbound in self.inbound_ids:
-                inbound_data = await self._get_inbound(inbound)
+                inbound_data = await self._get_inbounds(inbound)
                 if inbound_data is None:
                     continue
 
@@ -116,7 +112,7 @@ class XUIServerClient(IServerClient):
             "twoFactorCode": ""
         }
 
-        response = await self.session.post(url, data=payload)
+        response = await self.session.post(url, json=payload)
 
         if response.status_code == 200:
             self.logger.info("Авторизация успешна")
@@ -134,15 +130,23 @@ class XUIServerClient(IServerClient):
 
     async def _request(self, method, url, **kwargs):
 
-        await self.ensure_connection()
+        headers = {
+            "Authorization": f"Bearer {self.__api_secret}",
+            "Accept": "application/json"
+        }
 
+        # Merge headers with any headers passed in kwargs
+        if "headers" in kwargs:
+            headers.update(kwargs["headers"])
+        kwargs["headers"] = headers
         response = await self.session.request(method, url, **kwargs)
 
+        # Retry once on auth failure (with same headers)
         if response.status_code in (401, 403):
-            await self.connect()
+            # Close the previous response
+            response.close()
+            # Retry with the same kwargs (which now include headers)
             response = await self.session.request(method, url, **kwargs)
-
-        response.raise_for_status()
 
         return response
 
@@ -166,7 +170,7 @@ class XUIServerClient(IServerClient):
 
     async def create_subscription(self, uid: str, sub_id: str, expires_at: datetime = None,
                                   plan: SubscriptionPeriod = None, user_tg_id: str = "",
-                                  protocol: str = "vless", remark: str = "") -> list[Subscription]:
+                                  protocol: str = "vless", remark: str = "") -> Subscription | None:
         """Создать подписку на сервере"""
         flow_map = {
             "vless": "",
@@ -180,8 +184,6 @@ class XUIServerClient(IServerClient):
             "trojan": 3
         }
 
-        await self.ensure_connection()
-
         expiry_date = 0
 
         if expires_at is None:
@@ -189,203 +191,186 @@ class XUIServerClient(IServerClient):
         else:
             expiry_date = int(expires_at.timestamp()*1000)
 
+        inbound_ids = await self._get_inbounds()
+
         client_data = {
             "id": str(sub_id),
             "flow": flow_map.get(protocol, "vless"),
-            "email": f"{uuid.uuid4()}",
+            "email": f"{sub_id}",
+            "subId": str(sub_id),
             "limitIp": 0,
             "totalGB": 0,  # Конвертируем в ГБ
             "expiryTime": expiry_date,
+            "tgId": int(user_tg_id),
+            "comment": "",
             "enable": True,
-            "subId": str(sub_id),
-            "tgId": user_tg_id,
-            "comment": remark,
-            "reset": 0
+            "reset": 0,
         }
-        create_url = f"{self.base_url}/panel/api/inbounds/addClient"
-        sub_arr: list[Subscription] = list()
-        for inbound in self.inbound_ids:
-            client_data["email"] = f"{uuid.uuid4()}"
-            payload = {
-                "id": str(inbound),
-                "settings": (json.dumps({"clients": [client_data]}, ensure_ascii=False))
-            }
-            try:
-                # response = await self.session.post(create_url, data=payload)
-                response = await self._request(method="POST", url=create_url, data=payload)
-                response.raise_for_status()
-                if response.status_code == 200:
-                    sub_arr.append(
-                        Subscription(
-                            comment=client_data["comment"], created_at=self._get_current_date_ts(),
-                            email=client_data["email"], enable=client_data["enable"], expiryTime=client_data["expiryTime"],
-                            flow=client_data["flow"], id=client_data["id"], limitIp=client_data["limitIp"],
-                            reset=client_data["reset"],
-                            subId=client_data["subId"], tgId=int(client_data["tgId"]), totalGB=client_data["totalGB"],
-                            updated_at=self._get_current_date_ts()
-                        )
-                    )
-                else:
-                    pass
+        create_url = f"{self.base_url}/panel/api/clients/add"
 
-            except requests.exceptions.RequestException as e:
-                self.logger.critical(f"Ошибка при создании подписки: {e}")
+        payload = {
+            "client": client_data,
+            "inboundIds": await self._get_inbounds()
+        }
+        try:
+            response = await self._request(method="POST", url=create_url, json=payload)
+            response.raise_for_status()
+            if response.json().get("success") == True:
+                sub = Subscription(
+                    comment=client_data["comment"], created_at=self._get_current_date_ts(),
+                    email=client_data["email"], enable=client_data["enable"], expiryTime=client_data["expiryTime"],
+                    flow=client_data["flow"], id=client_data["id"], limitIp=client_data["limitIp"],
+                    reset=client_data["reset"],
+                    subId=client_data["subId"], tgId=int(client_data["tgId"]), totalGB=client_data["totalGB"],
+                    updated_at=self._get_current_date_ts()
+                )
 
-        self.logger.info(f"{self.name} - subsciption is created")
-        return sub_arr
+                self.logger.info(f"{self.name} - subsciption is created")
+                return sub
+            else:
+                raise Exception(response.json())
 
-    async def update_subscription(self, uid: str, **kwargs):
+        except requests.exceptions.RequestException as e:
+            self.logger.critical(f"Ошибка при создании подписки: {e}")
+
+
+
+    async def get_subscription(self, subscription_id: str) -> Subscription | None:
+        """Получить подписку по ID"""
+        url = f"{self.base_url}/panel/api/clients/get/{subscription_id}"
+        response = await self._request(method="GET", url=url)
+        if response.json().get("success") == True:
+            payload = response.json()['obj']['client']
+            sub = Subscription(
+                created_at=payload["createdAt"],
+                expiryTime=payload["expiryTime"],
+                id=payload["id"],
+                limitIp=payload["limitIp"],
+                reset=payload["reset"],
+                subId=payload["subId"],
+                tgId=payload["tgId"],
+                email=payload["email"],
+                enable=payload["enable"],
+                flow=payload["flow"],
+                totalGB=payload["totalGB"],
+                updated_at=payload["updatedAt"],
+                comment=payload["comment"],
+            )
+            return sub
+        else:
+            return None
+
+    async def update_subscription(self, client: Subscription, payload: dict) -> bool:
         """Обновить подписку"""
 
-        pass
+        url = f"{self.base_url}/panel/api/clients/update/{client.email}"
+
+        # response = await self.session.post(url=url, json=payload)
+        response = await self._request(method="POST", url=url, json=payload)
+        js_response = response.json()
+        if js_response['success'] == False:
+            raise Exception(response.json())
+        return True
 
     async def renew_subscription(self, subscription_id: str, expires_at: datetime = None,
-                                 plan: SubscriptionPeriod = None) -> list[Subscription]:
+                                 plan: SubscriptionPeriod = None) -> bool:
         """Продлить подписку"""
 
-        await self.ensure_connection()
 
-        client_keys = await self._get_clientInfo_by_id(param=subscription_id, uid_mode=False)
-        key = client_keys
+        client: Subscription = await self.get_subscription(subscription_id)
+        
         newExpiry_time: int = 0
 
-        sub_arr: list[Subscription] = []
-        for i in range(len(self.inbound_ids)):
 
-            if expires_at is None:
-                newExpiry_time = self._calculate_expiry_date(plan.days, int(key[i].expiryTime))
-            else:
-                newExpiry_time = int(expires_at.timestamp() * 1000)
+        if expires_at is None:
+            newExpiry_time = self._calculate_expiry_date(plan.days, int(client.expiryTime))
+        else:
+            newExpiry_time = int(expires_at.timestamp() * 1000)
 
-            client_data = {
-                "id": key[i].subId,
-                "flow": key[i].flow,
-                "email": key[i].email,
-                "limitIp": key[i].limitIp,
-                "totalGB": key[i].totalGB,
-                "expiryTime": newExpiry_time,
-                "enable": True,
-                "tgId": key[i].tgId,
-                "subId": key[i].subId,
-                "reset": key[i].reset,
-                "comment": ""
-            }
+        payload = {
+            "id": client.subId,
+            "flow": client.flow,
+            "email": client.email,
+            "limitIp": client.limitIp,
+            "totalGB": client.totalGB,
+            "expiryTime": newExpiry_time,
+            "enable": True,
+            "tgId": client.tgId,
+            "subId": client.subId,
+            "reset": client.reset,
+            "comment": client.comment
+        }
 
-            url = f"{self.base_url}/panel/api/inbounds/updateClient/{key[i].id}"
-            payload = {
-                "id": self.inbound_ids[i],
-                "settings": json.dumps(
-                    {"clients": [client_data]},
-                    ensure_ascii=False
-                )
-            }
-            try:
-                # response = await self.session.post(url=url, data=payload)
-                response = await self._request(method="POST", url=url, data=payload)
-                js_response = response.json()
-                if js_response['success'] == False:
-                    raise Exception(response.json())
-
-                sub_arr.append(
-                    Subscription(
-                        comment=client_data["comment"], created_at=self._get_current_date_ts(),
-                        email="", enable=client_data["enable"], expiryTime=client_data["expiryTime"],
-                        flow=client_data["flow"], id=client_data["id"], limitIp=client_data["limitIp"],
-                        reset=client_data["reset"],
-                        subId=client_data["subId"], tgId=client_data["tgId"], totalGB=client_data["totalGB"],
-                        updated_at=self._get_current_date_ts()
-                    )
-                )
-                key[i].expiryTime = newExpiry_time
-            except Exception as e:
-                self.logger.error(f"Renew sub {key[i].subId} of {key[i].tgId} error in {self.name}: inbound {self.inbound_ids[i]} -- {e}")
-        return sub_arr
-
-    async def get_subscription(self, subscription_id: str) -> list[Subscription]:
-        """Получить подписку по ID"""
-        return await self._get_clientInfo_by_id(subscription_id, False)
+        try:
+            return await self.update_subscription(client=client, payload=payload)
+        except Exception as e:
+            self.logger.error(f"Renew sub {client.subId} of {client.tgId} error in {self.name}: \"{e.args[0].get('msg')}\"")
+            return False
 
     async def disable_subscription(self, subscription_id: str) -> bool:
         """Отключить подписку"""
-        client_keys = await self._get_clientInfo_by_id(param=subscription_id, uid_mode=False)
-        key = client_keys
-        check: list[bool] = []
-        for i in range(len(self.inbound_ids)):
-            client_data = {
-                "id": key[i].subId,
-                "flow": key[i].flow,
-                "email": key[i].email,
-                "limitIp": key[i].limitIp,
-                "totalGB": key[i].totalGB,
-                "expiryTime": key[i].expiryTime,
-                "enable": False,
-                "tgId": key[i].tgId,
-                "subId": key[i].subId,
-                "reset": key[i].reset
-            }
+        client = await self.get_subscription(subscription_id)
 
-            url = f"{self.base_url}/panel/api/inbounds/updateClient/{key[i].id}"
-            payload = {
-                "id": self.inbound_ids[i],
-                "settings": json.dumps(
-                    {"clients": [client_data]},
-                    ensure_ascii=False
-                )
-            }
-            try:
-                # response = await self.session.post(url=url, data=payload)
-                response = await self._request(method="POST", url=url, data=payload)
-                check.append(True)
-            except Exception as e:
-                check.append(False)
-        return True if all(check) else False
+        payload = {
+            "id": client.subId,
+            "flow": client.flow,
+            "email": client.email,
+            "limitIp": client.limitIp,
+            "totalGB": client.totalGB,
+            "expiryTime": client.expiryTime,
+            "enable": False,
+            "tgId": client.tgId,
+            "subId": client.subId,
+            "reset": client.reset
+        }
+
+        try:
+            return await self.update_subscription(client=client, payload=payload)
+
+        except Exception as e:
+            self.logger.error(f"Renew sub {client.subId} of {client.tgId} error in {self.name} {e}")
+            return False
 
     async def enable_subscription(self, subscription_id: str) -> bool:
         """Включить подписку"""
-        client_keys = await self._get_clientInfo_by_id(param=subscription_id, uid_mode=False)
-        key = client_keys
-        print(key)
-        check: list[bool] = []
-        for i in range(len(self.inbound_ids)):
-            client_data = {
-                "id": key[i].id,
-                "flow": key[i].flow,
-                "email": key[i].email,
-                "limitIp": key[i].limitIp,
-                "totalGB": key[i].totalGB,
-                "expiryTime": key[i].expiryTime,
-                "enable": True,
-                "tgId": key[i].tgId,
-                "subId": key[i].subId,
-                "reset": key[i].reset
-            }
+        client = await self.get_subscription(subscription_id)
 
-            url = f"{self.base_url}/panel/api/inbounds/updateClient/{key[i].id}"
-            payload = {
-                "id": self.inbound_ids[i],
-                "settings": json.dumps(
-                    {"clients": [client_data]},
-                    ensure_ascii=False
-                )
-            }
-            try:
-                # response = await self.session.post(url=url, data=payload)
-                response = await self._request(method="POST", url=url, data=payload)
-                response.raise_for_status()
-                check.append(True)
-            except:
-                check.append(False)
-        return True if all(check) else False
+        payload = {
+            "id": client.subId,
+            "flow": client.flow,
+            "email": client.email,
+            "limitIp": client.limitIp,
+            "totalGB": client.totalGB,
+            "expiryTime": client.expiryTime,
+            "enable": True,
+            "tgId": client.tgId,
+            "subId": client.subId,
+            "reset": client.reset
+        }
+
+        try:
+            return await self.update_subscription(client=client, payload=payload)
+
+        except Exception as e:
+            self.logger.error(f"Enable sub {client.subId} of {client.tgId} error in {self.name}: \"{e.args[0].get('msg')}\"")
+            return False
 
     async def delete_subscription(self, uid: str) -> bool:
         try:
-            for inboundId in self.inbound_ids:
-                url = f"{self.base_url}/panel/api/inbounds/{inboundId}/delClient/{uid}"
+            url = f"{self.base_url}/panel/api/clients/del/{uid}"
                 # response = await self.session.post(url)
-                response = await self._request(method="POST", url=url)
-                response.raise_for_status()
+            response = await self._request(method="POST", url=url)
+            response.raise_for_status()
+            if response.json().get("success") == False:
+                raise Exception(response.json())
             return True
         except Exception as e:
-            self.logger.error(f"Ошибка при удалении пользователя на сервере {self.name}{str(e)}")
+            self.logger.error(f"Ошибка при удалении пользователя на сервере {self.name} \"{e.args[0].get('msg')}\"")
             return False
 
+
+    async def get_clients(self):
+
+        url = f"{self.base_url}/panel/api/clients/list"
+        response = await self._request(method="GET", url=url)
+        return response.json()

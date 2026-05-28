@@ -27,19 +27,19 @@ class SubscriptionManager(ISubscriptionManager):
         return subscription
 
     async def renew_subscription(self, subscription_id: str, expires_at: datetime = None,
-                                 plan: SubscriptionPeriod = None) -> Subscription | None:
+                                 plan: SubscriptionPeriod = None) -> bool:
         """Продлить подписку"""
-        subscription = await self.server_pool.renew_subscription(subId=subscription_id, expires_at=expires_at, plan=plan)
+        check = await self.server_pool.renew_subscription(subId=subscription_id, expires_at=expires_at, plan=plan)
 
-        if subscription is not None:
+        if check:
             if plan:
                 self.logger.info(f"Подписка {subscription_id} обновлена на {plan.days} дней")
             else:
                 self.logger.info(f"Подписка {subscription_id} обновлена до {expires_at}")
         else:
             self.logger.error(f"Ошибка обновления подписки {subscription_id}")
-            return None
-        return subscription
+            return False
+        return check
 
     async def remove_subscription(self, subscription_id: str) -> bool:
         try:
@@ -55,10 +55,8 @@ class SubscriptionManager(ISubscriptionManager):
     async def disable_subscription(self, subscription_id: str) -> bool:
         """Отключить подписку"""
         try:
-            uid = await self.server_pool.get_subscription(sub_id=subscription_id)
-            uid = uid[0].id
-
             status = await self.server_pool.disable_subscription(sub_id=subscription_id)
+            self.logger.info(f"Подписка: \"{subscription_id}\" отключена")
             return status
         except Exception as e:
             self.logger.error(f"Ошибка блокировки подписки: {str(e)}")
@@ -67,9 +65,10 @@ class SubscriptionManager(ISubscriptionManager):
     async def enable_subscription(self, subscription_id: str) -> bool:
         """Включить подписку"""
         try:
-            uid = await self.server_pool.get_subscription(sub_id=subscription_id)
-            uid = uid[0].id
+
             status = await self.server_pool.enable_subscription(sub_id=subscription_id)
+
+            self.logger.info(f"Подписка: \"{subscription_id}\" включена")
             return status
         except Exception as e:
             self.logger.error(f"Ошибка активации подписки: {str(e)}")

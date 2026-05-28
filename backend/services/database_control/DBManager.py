@@ -1,6 +1,6 @@
 import logging
 from datetime import datetime, timedelta, UTC
-from typing import Dict
+from typing import Dict, Any
 from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import *
@@ -76,7 +76,7 @@ class DBManager(IDBManager):
             return 0
 
     async def add_subscription(self, tg_id: int, sub_id: str, sub_uuid: str, expires_at: datetime = None,
-                               plan: SubscriptionPeriod = None) -> int:
+                               plan: SubscriptionPeriod = None, auto_renew: bool = False) -> int:
 
         if expires_at is None and plan is None:
             self.logger.error("plan or expiry_date is not defined")
@@ -93,7 +93,7 @@ class DBManager(IDBManager):
                 client_id = await self.get_client(tg_id=tg_id)
                 subscription = VPNSubscriptions(
                     uid=client_id, sub_id=sub_id, sub_uuid=sub_uuid,
-                    expires_at=expires_at_dt, is_active=True
+                    expires_at=expires_at_dt, is_active=True, auto_renew=auto_renew
                     )
                 session.add(subscription)
                 await session.commit()
@@ -104,7 +104,7 @@ class DBManager(IDBManager):
             self.logger.warning(f"У данного пользователя уже есть подписка {e}")
             return 0
 
-    async def get_subscription(self, tg_id: int) -> Dict[str, datetime | str | int] | None:
+    async def get_subscription(self, tg_id: int) -> Dict[str, datetime | str | int | bool] | None:
         try:
             async with self.SessionLocal() as session:
                 async with session.begin():
@@ -114,7 +114,6 @@ class DBManager(IDBManager):
                         .where(Clients.tg_id == tg_id)
                     )
                     sub = (await session.execute(stmt)).scalar_one_or_none()
-                    print(sub)
                     return {
                         "id": sub.id,
                         "user_id": sub.uid,
@@ -234,7 +233,7 @@ class DBManager(IDBManager):
                 "days_remaining": str(sub.days_remaining)
             }
 
-    async def get_expired_subscriptions(self, days: int = 3) -> List[Dict]:
+    async def get_expired_subscriptions(self, days: int = 3) -> list[Dict]:
         threshold = datetime.now(UTC) + timedelta(days=days)
 
         async with self.SessionLocal() as session:
@@ -357,6 +356,15 @@ class DBManager(IDBManager):
             )
             result = (await session.execute(stmt)).scalar_one_or_none()
             return result.last_notify if result is not None else None
+
+    async def is_autorenew(self, sub_id: int) -> bool:
+        async with self.SessionLocal() as session:
+            stmt = (
+                select(VPNSubscriptions.auto_renew)
+                .where(VPNSubscriptions.id == sub_id)
+            )
+            result = (await session.execute(stmt)).scalar_one_or_none()
+            return True if result is not None else False
 
     async def add_or_update_notified(self, sub_id: int):
         """

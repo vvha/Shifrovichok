@@ -16,20 +16,27 @@ logging.basicConfig(
     )
 
 
+
 bot_manager = BotManager(token=os.getenv("BOT_TOKEN"))
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Основная функция запуска бота"""
 
-    # Запускаем поллинг (опрос серверов Telegram)
+    async def run_bot():
+        try:
+            await bot_manager.start()
+        except Exception:
+            logging.exception("BOT CRASHED")
+
     app.state.bot = bot_manager
-    task = asyncio.create_task(bot_manager.start())
+
+    task = asyncio.create_task(run_bot())
 
     yield
 
     task.cancel()
+
     await bot_manager.stop()
 
 app = FastAPI(lifespan=lifespan)

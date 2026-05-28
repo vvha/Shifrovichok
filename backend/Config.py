@@ -26,7 +26,8 @@ def create_db_url():
 @dataclass
 class Config:
     SERVERS_CREDENTIALS: list[dict] = field(default_factory=lambda: json.loads(os.getenv("SERVERS_CREDENTIALS", "{}")))
-    DATABASE_URL: str = create_db_url()
+    SERVERS: list[dict] = field(default_factory=lambda: json.loads(os.getenv("API_KEYS", "[]")))
+    DATABASE_URL: str = str(os.getenv("DATABASE_URL"))
     # DATABASE_URL: str = f"postgresql+asyncpg://{os.getenv('POSTGRES_USER')}:{os.getenv('POSTGRES_PASSWORD')}@localhost:{os.getenv('DB_PORT')}/{os.getenv('POSTGRES_DB')}"
     BOT_URL: str = str(os.getenv("BOT_URL"))
     SUB_CONV_URL: str = str(os.getenv("SUB_CONV_URL"))

@@ -6,7 +6,12 @@ import bot.handlers.admin as admin
 import bot.safe_funcs as safe_func
 import logging
 import os
+from aiogram.client.session.aiohttp import AiohttpSession
+from aiohttp import BasicAuth
 
+from .config import Config
+
+config = Config()
 
 class BotManager:
     def __init__(self, token: str):
@@ -14,7 +19,16 @@ class BotManager:
         self.logger = logging.getLogger("Bot")
         self.logger.setLevel(logging.INFO)
         # Инициализация бота и диспетчера с хранилищем состояний
-        self._bot = Bot(token=token)
+
+        bot_kwargs = {
+            "token": token,
+        }
+
+        if config.USE_PROXY:
+            proxy_url = "socks5://EBqhklnlmy:HCJRiTfdft@91.108.239.36:29374"
+            session = AiohttpSession(proxy=proxy_url)
+            bot_kwargs["session"] = session
+        self._bot = Bot(**bot_kwargs)
         self.storage = MemoryStorage()  # Хранилище для FSM (состояний)
         self.dp = Dispatcher(storage=self.storage)
         self.logger.info("creating dispatcher...")
@@ -27,6 +41,12 @@ class BotManager:
         self.dp.include_router(admin.router)
 
     async def start(self):
+        self.logger.info("Deleting webhook...")
+
+        await self._bot.delete_webhook(drop_pending_updates=True)
+
+        self.logger.info("Starting polling...")
+
         await self.dp.start_polling(self._bot)
 
     async def stop(self):

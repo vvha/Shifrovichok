@@ -103,13 +103,31 @@ class VPNManager(IVPNManager):
             self.logger.warning(f"No subscription for client: {user_id}")
         return subscription
 
-    async def get_subscription(self, tg_id: int) -> Dict[str, Any] | None:
+    async def get_subscription(self, tg_id: int) -> Subscription | None:
         """Геттер подписки со всех серверов"""
-        subscription = await self.db_manager.get_subscription(tg_id=tg_id)
-        return subscription
+        sub = await self.db_manager.get_subscription(tg_id=tg_id)
+        if sub:
+            sub_obj = Subscription(
+                id=sub["id"],
+                subId=sub["sub_id"],
+                tgId=tg_id,
+                created_at=sub["issued_at"],
+                expiryTime=sub["expires_at"],
+                enable=sub["is_active"],
+                updated_at=sub["updated_at"],
+                limitIp=0,
+                reset=0,
+                totalGB=0,
+                email="",
+                flow="",
+                comment=""
+            )
+            return sub_obj
+        else:
+            return None
 
     async def renew_subscription(self, subscription_id: str, expires_at: datetime = None,
-                                 plan: SubscriptionPeriod = None) -> Subscription:
+                                 plan: SubscriptionPeriod = None) -> Subscription | None:
         """Продлить подписку"""
         db_status: bool = False
         if not (expires_at is None or plan is None):
@@ -117,31 +135,36 @@ class VPNManager(IVPNManager):
             raise TypeError(Exception("plan or expiry_date is not defined"))
         subscription = await self.subscription_manager.renew_subscription(subscription_id=subscription_id,
                                                                           plan=plan, expires_at=expires_at)
-        print(f"subscription {subscription}")
         if subscription:
-            expiry_date, db_status = await self.db_manager.renew_subscription(sub_id=subscription.subId,
-                                                                              plan=plan, expires_at=expires_at)
-        await self.enable_subscription(subscription_id=subscription_id)
-
-        return subscription if db_status else None
+            expiry_date, db_status = await self.db_manager.renew_subscription(
+                sub_id=subscription_id, plan=plan, expires_at=expires_at
+            )
+            await self.enable_subscription(subscription_id=subscription_id)
+        return subscription if db_status and subscription else None
 
     async def delete_subscription(self, tg_id: int) -> bool:
         sub = await self.db_manager.get_subscription(tg_id=tg_id)
+
         self.logger.info(f"Got subscription: {sub}")
+
         db_status = await self.db_manager.remove_subscription(uid=sub["user_id"])
         vpn_status = await self.subscription_manager.remove_subscription(subscription_id=sub["sub_id"])
+
         self.logger.info(f"DB removing status: {db_status} |  Servers removing status: {vpn_status}")
+
         return all([db_status, vpn_status])
 
     async def disable_subscription(self, subscription_id: str) -> bool:
         """Отключить подписку"""
-        await self.db_manager.toggle_subscription(sub_id=subscription_id, toggle_aim=False)
-        return await self.subscription_manager.disable_subscription(subscription_id)
+        db_status = await self.db_manager.toggle_subscription(sub_id=subscription_id, toggle_aim=False)
+        sp_status = await self.subscription_manager.disable_subscription(subscription_id)
+        return db_status and sp_status
 
     async def enable_subscription(self, subscription_id: str) -> bool:
         """Включить подписку"""
-        await self.db_manager.toggle_subscription(sub_id=subscription_id, toggle_aim=True)
-        return await self.subscription_manager.enable_subscription(subscription_id)
+        db_status = await self.db_manager.toggle_subscription(sub_id=subscription_id, toggle_aim=True)
+        sp_status = await self.subscription_manager.enable_subscription(subscription_id)
+        return db_status and sp_status
 
     async def get_user_subscription(self, user_id: int) -> dict:
         """Получить все подписки пользователя со всех серверов"""
@@ -192,6 +215,9 @@ class VPNManager(IVPNManager):
     async def check_last_notify_date(self, sub_id: int) -> datetime:
         last_notify = await self.db_manager.check_last_notify_date(sub_id=sub_id)
         return last_notify if last_notify is not None else None
+
+    async def is_autorenew(self, sub_id: int) -> bool:
+        return await self.db_manager.is_autorenew(sub_id=sub_id)
 
     async def notify(self, data: list[dict]):
         """отсылает оповещение через api"""

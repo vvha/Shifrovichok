@@ -24,7 +24,7 @@ from backend.services.database_control.models import Base
 target_metadata = Base.metadata
 
 # config.set_main_option("sqlalchemy.url", "postgresql://root:M8Ab4hJk03@subs.shifrovichok.ru/VpnSubscriptionsDatabase")
-config.set_main_option("sqlalchemy.url", "postgresql://root:M8Ab4hJk03@localhost/VpnSubscriptionsDatabase")
+config.set_main_option("sqlalchemy.url", "postgresql://root:M8Ab4hJk03@germ.shifrovichok.ru/VpnSubscriptionsDatabase")
 
 # other values from the config, defined by the needs of env.py,
 # can be acquired:
@@ -44,7 +44,7 @@ def run_migrations_offline() -> None:
     script output.
 
     """
-    database_url = "postgresql://root:M8Ab4hJk03@localhost/VpnSubscriptionsDatabase"
+    database_url = "postgresql://root:M8Ab4hJk03@germ.shifrovichok.ru/VpnSubscriptionsDatabase"
     config.set_main_option("sqlalchemy.url", database_url)
     context.configure(
         url=database_url,

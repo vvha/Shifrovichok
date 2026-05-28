@@ -4,6 +4,15 @@ import os
 
 load_dotenv()
 
+def get_bool_env(var_name: str, default: bool = False) -> bool:
+    """Безопасное получение булевой переменной окружения"""
+    value = os.getenv(var_name)
+    if value is None:
+        return default
+
+    # Приводим к нижнему регистру и проверяем
+    return value.lower() in ('true', '1', 'yes', 'on', 'y')
+
 
 @dataclass
 class Config:
@@ -12,3 +21,8 @@ class Config:
         map(int, os.getenv("ADMIN_IDS", "").split(","))
     ))
     SUB_CONV_URL: str = os.getenv("SUB_CONV_URL")
+    TELEGRAM_PROXY: list[str] = field(default_factory=lambda: list(
+        map(str, os.getenv("TELEGRAM_PROXY", "").split(","))
+    ))
+
+    USE_PROXY: bool = get_bool_env("USE_PROXY_FOR_BOT")

@@ -27,9 +27,7 @@ async def lifespan(app: FastAPI):
     bot_url = config.BOT_URL
     task_days_compare = config.TASK_DAYS_COMPARE
     check_expiry_immediately = config.CHECK_EXPIRY_IMMEDIATELY
-    credentials = config.SERVERS_CREDENTIALS
-    # credentials = [{"server_name": "Russia", "domain": "subs.shifrovichok.ru", "port": "23295","route": "I9bOanvZi786EZpne0", "login": "moonique", "password": "M8Ab4hJk03", "inbound_ids": [2]}]
-
+    credentials = config.SERVERS
 
 
     print("initializing VPN Manager...")

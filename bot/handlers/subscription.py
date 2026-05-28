@@ -17,13 +17,11 @@ async def profile(callback_query: types.CallbackQuery, backend_url: str):
         try:
             response = await client.get(url=f"{backend_url}/subscriptions/{tg_id}")
             sub = response.json()
-            if "status_code" in sub:
+            if response.status_code != 200:
                 raise Exception("Subscription not found")
-            expiry_date = datetime.fromisoformat(
-                sub["expires_at"].replace('Z', '+00:00')
-            ).strftime("%Y.%m.%d")
+            expiry_date = datetime.fromisoformat(sub["expiryTime"]).strftime("%d.%m.%Y")
 
-            sub_url = f"{Config.SUB_CONV_URL}{sub['sub_id']}"
+            sub_url = f"{Config.SUB_CONV_URL}{sub['subId']}"
             await callback_query.message.delete()
             await callback_query.message.answer(
                 text=text.get_profile_text(sub_url, expiry_date),

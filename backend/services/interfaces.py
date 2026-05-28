@@ -103,18 +103,23 @@ class IServerClient(ABC):
     @abstractmethod
     async def create_subscription(self, uid: str, sub_id: str, expires_at: datetime = None,
                                   plan: SubscriptionPeriod = None, user_tg_id: str = "", protocol: str = "vless",
-                                  remark: str = "") -> list[Subscription]:
+                                  remark: str = "") -> Subscription | None:
         """Создать подписку на сервере"""
         pass
 
     @abstractmethod
-    async def update_subscription(self, uid: str, **kwargs) -> Subscription:
+    async def get_subscription(self, subscription_id: str) -> Subscription | None:
+        """Получить подписку по ID"""
+        pass
+
+    @abstractmethod
+    async def update_subscription(self, client: Subscription, payload: dict) -> bool:
         """Обновить подписку"""
         pass
 
     @abstractmethod
     async def renew_subscription(self, subscription_id: str, expires_at: datetime = None,
-                                 plan: SubscriptionPeriod = None) -> list[Subscription]:
+                                 plan: SubscriptionPeriod = None) -> bool:
         pass
 
     @abstractmethod
@@ -127,10 +132,6 @@ class IServerClient(ABC):
         """Отключить подписку"""
         pass
 
-    @abstractmethod
-    async def get_subscription(self, subscription_id: str) -> list[Subscription]:
-        """Получить подписку по ID"""
-        pass
 
     @abstractmethod
     async def delete_subscription(self, uid: str) -> bool:
@@ -147,16 +148,16 @@ class IServerPool(ABC):
         pass
 
     @abstractmethod
+    async def get_subscription(self, sub_id: str) -> Subscription:
+        pass
+
+    @abstractmethod
     async def renew_subscription(self, subId: str, expires_at: datetime = None,
                                  plan: SubscriptionPeriod = None) -> Subscription | None:
         pass
 
     @abstractmethod
     async def remove_subscription(self, uid: str) -> bool:
-        pass
-
-    @abstractmethod
-    async def get_subscription(self, sub_id: str) -> list[Subscription]:
         pass
 
     @abstractmethod
@@ -199,7 +200,7 @@ class ISubscriptionManager(ABC):
 
     @abstractmethod
     async def renew_subscription(self, subscription_id: str, expires_at: datetime = None,
-                                 plan: SubscriptionPeriod = None) -> Subscription | None:
+                                 plan: SubscriptionPeriod = None) -> bool:
         """Продлить подписку"""
         pass
 
@@ -224,7 +225,7 @@ class ISubscriptionManager(ABC):
         pass
 
     @abstractmethod
-    async def get_subscription(self, subscription_id: str) -> Optional[Subscription]:
+    async def get_subscription(self, subscription_id: str) -> Subscription:
         """Получить подписку по ID (ищет на всех серверах)"""
         pass
 
@@ -267,7 +268,7 @@ class IDBManager(ABC):
         pass
 
     @abstractmethod
-    async def get_subscription(self, tg_id: int) -> Dict[str, datetime | str | int] | None:
+    async def get_subscription(self, tg_id: int) -> Dict[str, datetime | str | int | bool] | None:
         """Вытаскиевает subscription подписки по тг id"""
         pass
 
@@ -319,6 +320,10 @@ class IDBManager(ABC):
         pass
 
     @abstractmethod
+    async def is_autorenew(self, sub_id: int) -> bool:
+        pass
+
+    @abstractmethod
     async def add_or_update_notified(self, sub_id: int):
         """
         Обновляет записть или добавляет её.
@@ -358,7 +363,7 @@ class IVPNManager(ABC):
 
     @abstractmethod
     async def renew_subscription(self, subscription_id: str, expires_at: datetime = None,
-                                 plan: SubscriptionPeriod = None) -> Subscription | None:
+                                 plan: SubscriptionPeriod = None) -> bool:
         """ Обновляет время подписки\n
 
             :returns \
@@ -389,7 +394,7 @@ class IVPNManager(ABC):
         pass
 
     @abstractmethod
-    async def get_subscription(self, tg_id: int) -> Dict[str, Any] | None:
+    async def get_subscription(self, tg_id: int) -> Subscription:
         """
 
         :param tg_id: int
@@ -425,6 +430,10 @@ class IVPNManager(ABC):
 
     @abstractmethod
     async def check_last_notify_date(self, sub_id: int) -> datetime:
+        pass
+
+    @abstractmethod
+    async def is_autorenew(self, sub_id: int) -> bool:
         pass
 
     @abstractmethod

@@ -31,9 +31,8 @@ class ServerPool(IServerPool):
         try:
             if name in self.servers:
                 raise ValueError(f"Server {name} already exists")
-            url = create_url(domain=config["domain"], port=config["port"], route=config["route"])
-            client = XUIServerClient(name=name, url=url, password=config["password"], login=config["login"],
-                                     inbound_ids=config["inbound_ids"])
+            # url = create_url(domain=config["domain"], port=config["port"], route=config["route"])
+            client = XUIServerClient(name=name, url=config["url"], bearer=config["api_token"])
             # await client.connect()
 
             self.servers[name] = client
@@ -62,12 +61,15 @@ class ServerPool(IServerPool):
         try:
             for name, server in self.servers.items():
                 try:
-                    Subscriptions_array.extend(await server.create_subscription(uid=subId, sub_id=subId,
-                                                                                expires_at=expires_at, plan=plan,
-                                                                                user_tg_id=user_id))
+                    Subscriptions_array.append(await server.create_subscription(
+                        uid=subId, sub_id=subId, expires_at=expires_at,
+                        plan=plan,user_tg_id=user_id
+                    ))
+
                     self.logger.info(f"{name} - key created")
                 except Exception as e:
                     self.logger.error(f"{str(e)}")
+                    return None
             self.logger.info(f"Subscription created: {Subscriptions_array[0]}")
             return Subscriptions_array[0]
         except Exception as e:
@@ -75,18 +77,18 @@ class ServerPool(IServerPool):
             return None
 
     async def renew_subscription(self, subId: str, expires_at: datetime = None,
-                                 plan: SubscriptionPeriod = None) -> Subscription | None:
-        subscriptions_array: list[Subscription] = []
+                                 plan: SubscriptionPeriod = None) -> bool:
+        status_array: list[bool] = []
         try:
             for name, server in self.servers.items():
-                subscriptions_array.extend(await server.renew_subscription(subscription_id=subId, plan=plan, expires_at=expires_at))
+                status_array.append(await server.renew_subscription(subscription_id=subId, plan=plan, expires_at=expires_at))
 
-            self.logger.info(f"Subscription renewed: {subscriptions_array[0]}")
-            if subscriptions_array:
-                return subscriptions_array[0]
+            self.logger.info(f"Subscription renewed: {subId}")
+            if status_array:
+                return all(status_array)
         except Exception as e:
-            self.logger.error(f"Error renewing on : {str(e)}")
-            return None
+            self.logger.error(f"Error renewing on {name}: {str(e)}")
+            return False
 
     async def remove_subscription(self, uid: str) -> bool:
         status: list[bool] = []
@@ -103,7 +105,7 @@ class ServerPool(IServerPool):
             try:
                 status.append(await server.enable_subscription(subscription_id=sub_id))
             except Exception as e:
-                self.logger.error(f"Error removing from {name}: {str(e)}")
+                self.logger.error(f"Error enabling from {name}: {str(e)}")
         return all(status)
 
     async def disable_subscription(self, sub_id: str) -> bool:
@@ -112,17 +114,18 @@ class ServerPool(IServerPool):
             try:
                 status.append(await server.disable_subscription(subscription_id=sub_id))
             except Exception as e:
-                self.logger.error(f"Error removing from {name}: {str(e)}")
+                self.logger.error(f"Error disabling from {name}: {str(e)}")
         return all(status)
 
-    async def get_subscription(self, sub_id: str) -> list[Subscription]:
+    # переработать
+    async def get_subscription(self, sub_id: str) -> Subscription:
         Subscription_list: list[Subscription] = list()
         for name, server in self.servers.items():
-            Subscription_list.extend(await server.get_subscription(sub_id))
+            Subscription_list.append(await server.get_subscription(sub_id))
         if not Subscription_list:
             self.logger.error(f"Подписка {sub_id} не найдена")
             raise Exception("Ошибка поиска подписки")
-        return Subscription_list
+        return Subscription_list[0]
 
     async def get_server(self, name: str) -> Optional[IServerClient]:
         """Получить конкретный сервер"""

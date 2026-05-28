@@ -73,8 +73,10 @@ async def create_subscription(data: SubscriptionRequest, request: Request):
         sub = await vpn_manager.get_subscription(tg_id=data.tg_id)
         logger.info(f"sub:: {sub}")
         if sub:
-            subscription = await vpn_manager.renew_subscription(subscription_id=sub["sub_id"], expires_at=expires_at,
+            status = await vpn_manager.renew_subscription(subscription_id=sub.subId, expires_at=expires_at,
                                                                 plan=data.period)
+            if status:
+                subscription = await vpn_manager.get_subscription(tg_id=data.tg_id)
         else:
             subscription = await vpn_manager.create_subscription(user_id=data.tg_id, sub_id=sub_id,
                                                                  expires_at=expires_at, plan=data.period)
@@ -99,7 +101,7 @@ async def get_subscription(tg_id: int, request: Request):
     try:
         vpn_manager: IVPNManager = request.app.state.vpn_manager
 
-        user = await vpn_manager.get_subscription(tg_id)
+        user = await vpn_manager.get_subscription(tg_id=tg_id)
         if not user:
             raise HTTPException(status_code=401, detail="Subscription not found")
         else:
@@ -119,10 +121,15 @@ async def update_subscription(data: SubscriptionRequest, request: Request):
         if data.expires_at is not None:
             expires_at = dt.str_iso_dt(str_datetime=data.expires_at)
             logger.info(expires_at)
-        subscription = await vpn_manager.renew_subscription(subscription_id=sub["sub_id"],
+        status = await vpn_manager.renew_subscription(subscription_id=sub.subId,
                                                             expires_at=expires_at, plan=data.period)
-        logger.info(f"Подписка пользователя: {subscription.tgId} - {subscription.subId} обновлена")
-        return subscription
+        if status:
+            subscription = await vpn_manager.get_subscription(tg_id=data.tg_id)
+            logger.info(f"Подписка пользователя: {data.tg_id} - {sub.subId} обновлена")
+
+            return subscription
+        else:
+            raise Exception("Ошибка обновления подписки")
     except Exception as e:
         raise HTTPException(status_code=401, detail=f"{str(e)}")
 
@@ -132,8 +139,9 @@ async def disable_subscription(tg_id: int, request: Request):
     try:
         vpn_manager: IVPNManager = request.app.state.vpn_manager
         sub = await vpn_manager.get_subscription(tg_id)
-        await vpn_manager.disable_subscription(sub["sub_id"])
-        return {"status": "disabled"}
+        if await vpn_manager.disable_subscription(sub.subId):
+            return {"status": "disabled"}
+        raise Exception(f"Ошибка блокировки подписки клиента {tg_id} - {sub.subId}")
     except Exception as e:
         raise HTTPException(status_code=401, detail=f"{str(e)}")
 
@@ -143,8 +151,9 @@ async def enable_subscription(tg_id: int, request: Request):
     try:
         vpn_manager: IVPNManager = request.app.state.vpn_manager
         sub = await vpn_manager.get_subscription(tg_id)
-        await vpn_manager.enable_subscription(sub["sub_id"])
-        return {"status": "enabled"}
+        if await vpn_manager.enable_subscription(sub.subId):
+            return {"status": "enabled"}
+        raise Exception(f"Ошибка активации подписки клиента {tg_id} - {sub.subId}")
     except Exception as e:
         raise HTTPException(status_code=401, detail=f"{str(e)}")
 

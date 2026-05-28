@@ -1,5 +1,7 @@
 from aiogram.types import InlineKeyboardMarkup, ReplyKeyboardMarkup, KeyboardButton, InlineKeyboardButton
+from .config import Config
 
+config = Config()
 
 class TEXT:
 
@@ -8,6 +10,7 @@ class TEXT:
     BUTTON_GUIDE = "📖 Инструкция по использованию"
     BUTTON_USAGE_POLICY = "📜 Политика использования"
     BUTTON_SUPPORT = "👨‍💻 Техническая поддержка"
+    BUTTON_PROXIES = "🔓 Прокси для Telegram"
 
     BUTTON_BACK = "🔙 Назад в главное меню"
 
@@ -26,7 +29,8 @@ class KeyboardManager:
                 [InlineKeyboardButton(text=TEXT.BUTTON_SUBSCRIBE, callback_data="subscribe")],
                 [InlineKeyboardButton(text=TEXT.BUTTON_GUIDE, callback_data="guide")],
                 [InlineKeyboardButton(text=TEXT.BUTTON_USAGE_POLICY, callback_data="usage_policy")],
-                [InlineKeyboardButton(text=TEXT.BUTTON_SUPPORT, callback_data="support")]
+                [InlineKeyboardButton(text=TEXT.BUTTON_SUPPORT, callback_data="support")],
+                [InlineKeyboardButton(text=TEXT.BUTTON_PROXIES, callback_data="tg_proxy")]
             ]
         )
 
@@ -81,4 +85,17 @@ class KeyboardManager:
                 [InlineKeyboardButton(text="💳 Оплатить", url="https://t.me/tribute/app?startapp=sF0H")],
                 [InlineKeyboardButton(text="⬅️ Назад в профиль", callback_data="back_to_main")]
             ]
+        )
+
+    @staticmethod
+    def telegram_proxies():
+        proxy_list = config.TELEGRAM_PROXY
+        inline_keyboard = [
+                [InlineKeyboardButton(text=f"Прокси №{i+1}", url=proxy_list[i])] for i in range(len(proxy_list))
+            ]
+        inline_keyboard.append(
+                [InlineKeyboardButton(text=TEXT.BUTTON_BACK, callback_data='back_to_main')]
+        )
+        return InlineKeyboardMarkup(
+            inline_keyboard=inline_keyboard
         )

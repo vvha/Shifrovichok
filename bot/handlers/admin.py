@@ -69,10 +69,10 @@ async def get_sub(message: types.Message, backend_url: str):
             if not sub:
                 raise Exception("подписка отсутствует")
             expiry_date = datetime.fromisoformat(
-                sub["expires_at"].replace('Z', '+00:00')
+                sub["expiryTime"].replace('Z', '+00:00')
             ).strftime("%Y.%m.%d")
             await message.answer(f"✅ Подписка для пользователя {user_id}\n\n"
-                                 f"ссылка <code>{Config.SUB_CONV_URL}{sub['sub_id']}</code>\n\n"
+                                 f"ссылка <code>{Config.SUB_CONV_URL}{sub['subId']}</code>\n\n"
                                  f"📅 подписка активна до {expiry_date}", parse_mode="HTML")
 
     except Exception as e:
@@ -99,7 +99,8 @@ async def renew_subscription(message: types.Message, backend_url: str):
             response = await client.put(url=f"{backend_url}/subscriptions", json=payload)
             expiry_date_str = response.json()["expiryTime"]
             if expiry_date_str:
-                expiry_date = datetime.fromtimestamp(float(expiry_date_str)/1000).strftime("%Y.%m.%d")
+                # expiry_date = datetime.fromtimestamp(float(expiry_date_str)/1000).strftime("%Y.%m.%d")
+                expiry_date = datetime.fromisoformat(expiry_date_str).strftime("%d.%m.%Y")
                 await message.answer(f"✅ Подписка для пользователя {user_id} обновлена\n\n"
                                      f"📅 подписка активна до {expiry_date}", parse_mode="HTML")
             else:

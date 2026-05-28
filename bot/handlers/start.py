@@ -70,6 +70,12 @@ async def support(callback_query: types.CallbackQuery):
     await callback_query.message.answer(text=text.get_support_text("@shifrsupport"), reply_markup=KBM.support(), parse_mode="HTML")
     await callback_query.answer()
 
+@router.callback_query(lambda c: c.data == "tg_proxy")
+async def tg_proxy_list(callback_query: types.CallbackQuery):
+    await callback_query.message.delete()
+    await callback_query.message.answer(text=text.TELEGRAM_PROXIES, reply_markup=KBM.telegram_proxies(), parse_mode="HTML")
+    await callback_query.answer()
+
 
 # @router.message(F.text == BTN_TEXT.BUTTON_GUIDE)
 # async def guide(message: types.Message):
