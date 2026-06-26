@@ -74,12 +74,13 @@ async def create_subscription(data: SubscriptionRequest, request: Request):
         logger.info(f"sub:: {sub}")
         if sub:
             status = await vpn_manager.renew_subscription(subscription_id=sub.subId, expires_at=expires_at,
-                                                                plan=data.period)
+                                                                plan=data.period, auto_renew=data.auto_renew)
             if status:
                 subscription = await vpn_manager.get_subscription(tg_id=data.tg_id)
         else:
             subscription = await vpn_manager.create_subscription(user_id=data.tg_id, sub_id=sub_id,
-                                                                 expires_at=expires_at, plan=data.period)
+                                                                 expires_at=expires_at, plan=data.period,
+                                                                 auto_renew=data.auto_renew)
         if subscription is None:
             logger.error(f"Ошибка создания/обновления подписки у пользователя: {data.tg_id}")
 
@@ -122,7 +123,8 @@ async def update_subscription(data: SubscriptionRequest, request: Request):
             expires_at = dt.str_iso_dt(str_datetime=data.expires_at)
             logger.info(expires_at)
         status = await vpn_manager.renew_subscription(subscription_id=sub.subId,
-                                                            expires_at=expires_at, plan=data.period)
+                                                            expires_at=expires_at, plan=data.period,
+                                                            auto_renew=data.auto_renew)
         if status:
             subscription = await vpn_manager.get_subscription(tg_id=data.tg_id)
             logger.info(f"Подписка пользователя: {data.tg_id} - {sub.subId} обновлена")

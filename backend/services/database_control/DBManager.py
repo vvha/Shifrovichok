@@ -124,14 +124,15 @@ class DBManager(IDBManager):
                         "is_active": sub.is_active,
                         "is_expired": sub.is_expired,
                         "updated_at": sub.updated_at,
-                        "days_remaining": sub.days_remaining
+                        "days_remaining": sub.days_remaining,
+                        "auto_renew": sub.auto_renew
                     }
         except Exception as e:
             self.logger.error(f"{str(e)}")
             return {}
 
     async def renew_subscription(self, sub_id: str, expires_at: datetime = None,
-                                 plan: SubscriptionPeriod = None) -> tuple[datetime | None, bool] | bool:
+                                 plan: SubscriptionPeriod = None, auto_renew: bool= False) -> tuple[datetime | None, bool] | bool:
         """
         Продлить подписку пользователя.
         Если подписка уже истекла, новая дата отсчитывается от текущего времени.
@@ -180,14 +181,14 @@ class DBManager(IDBManager):
                     .values(
                         expires_at=new_expires_at,
                         is_active=True,
-                        updated_at=now  # Обновляем поле updated_at
+                        updated_at=now,  # Обновляем поле updated_at
+                        auto_renew=auto_renew
                     )
                     .returning(VPNSubscriptions.id)
                 )
                 res = (await session.execute(stmt)).scalar_one_or_none()
                 await session.commit()
                 # Проверяем, была ли обновлена хотя бы одна запись
-                print(res)
                 return new_expires_at, res > 0
         except Exception as e:
             self.logger.error(f"exception {e}")

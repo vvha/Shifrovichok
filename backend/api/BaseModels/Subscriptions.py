@@ -7,4 +7,5 @@ class SubscriptionRequest(BaseModel):
     period: SubscriptionPeriod = None
     expires_at: str = None
     tg_id: int
+    auto_renew: bool = False
 

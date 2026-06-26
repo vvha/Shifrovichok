@@ -7,6 +7,8 @@ TEXT_START = '''*Привет!*👋 \n
 TEXT_PROFILE = '''📌 *Профиль*'''
 
 TEXT_SUBSCRIBE = '💳 Выберите способ оплаты:'
+TEXT_SELECT_PERIOD = '📅 Выберите срок подписки:'
+TEXT_SELECT_METHOD = '💳 Выберите способ оплаты:'
 
 TEXT_USAGE_POLICY = '''<b>Правила использования</b> 🌐
 

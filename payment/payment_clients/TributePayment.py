@@ -18,6 +18,7 @@ class TributePayment(IPayment):
             payload = {
                 "expires_at": expires_at,
                 "tg_id": tg_id,
+                "auto_renew": True,
             }
 
             self.logger.info(f"Pending new subscription: {payload}")
@@ -34,6 +35,7 @@ class TributePayment(IPayment):
             payload = {
                 "expires_at": expires_at,
                 "tg_id": tg_id,
+                "auto_renew": True,
             }
 
             self.logger.info(f"Pending renew subscription: {payload}")

@@ -25,7 +25,7 @@ class BotManager:
         }
 
         if config.USE_PROXY:
-            proxy_url = "socks5://EBqhklnlmy:HCJRiTfdft@91.108.239.36:29374"
+            proxy_url = config.TELEGRAM_PROXY
             session = AiohttpSession(proxy=proxy_url)
             bot_kwargs["session"] = session
         self._bot = Bot(**bot_kwargs)
@@ -34,6 +34,7 @@ class BotManager:
         self.logger.info("creating dispatcher...")
 
         self.dp["backend_url"] = str(os.getenv("BACKEND_URL"))
+        self.dp["payment_url"] = str(os.getenv("PAYMENT_URL", ""))
         # dp["backend_url"] = "http://localhost:5000/backend"
 
         self.dp.include_router(start.router)

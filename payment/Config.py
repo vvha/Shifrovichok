@@ -25,10 +25,15 @@ class Config:
     BACKEND_URL = str(os.getenv("BACKEND_URL"))
     REQUIRE_AUTH = get_bool_env("REQUIRE_AUTH", default=False)
 
+    # Platega payment settings
+    PLATEGA_AMOUNT = float(os.getenv("PLATEGA_AMOUNT", "299"))
+    PLATEGA_CURRENCY = os.getenv("PLATEGA_CURRENCY", "RUB")
+    PLATEGA_RETURN_URL = os.getenv("PLATEGA_RETURN_URL", "")
+    PLATEGA_FAILED_URL = os.getenv("PLATEGA_FAILED_URL", "")
 
     # Webhook paths
     TRIBUTE_WEBHOOK_PATH = "/tribute"
-    PLATEGA_WEBHOOK_PATH = "/webhook/platega"
+    PLATEGA_WEBHOOK_PATH = "/platega"
 
     @classmethod
     def validate(cls):

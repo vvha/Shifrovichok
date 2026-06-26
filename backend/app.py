@@ -42,7 +42,7 @@ async def lifespan(app: FastAPI):
     scheduler.add_job(
         ExpiringTaskHandler.check_expiring,
         trigger="cron",
-        hour=12,
+        hour=1,
         minute=0,
         timezone="Europe/Moscow",
         kwargs={"days": task_days_compare}

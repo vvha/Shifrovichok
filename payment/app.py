@@ -1,3 +1,4 @@
+import asyncio
 import hmac
 import hashlib
 import logging
@@ -5,9 +6,13 @@ import sys
 from logging.handlers import RotatingFileHandler
 
 from fastapi import FastAPI, Request, HTTPException
+from pydantic import BaseModel
 
 from .Config import Config
-from payment.payment_clients import IPayment, TributePayment
+from payment.payment_clients import IPayment, TributePayment, PlategaPayment
+from platega.callback import PlategaCallback
+from platega.platega import Platega
+from platega.exceptions import PlategaAPIError
 
 
 def verify_signature(payload: bytes, signature: str) -> bool:
@@ -56,8 +61,54 @@ def setup_logging():
     logger.addHandler(file_handler)
 
 
+class CreatePaymentRequest(BaseModel):
+    tg_id: int
+    uid: int = 0
+    period: str
+    sum: float
+    method: int = Platega.METHOD_SBP_QR | Platega.METHOD_CARDS_RUB | Platega.METHOD_CRYPTO
+
+
+@app.post("/payment/create_payment")
+async def create_payment(data: CreatePaymentRequest):
+    try:
+        platega_client = Platega(
+            merchant_id=config.PLATEGA_MERCHANT_ID,
+            secret=config.PLATEGA_SECRET_KEY,
+        )
+        loop = asyncio.get_event_loop()
+        result = await loop.run_in_executor(
+            None,
+            lambda: platega_client.create_payment(
+                amount=data.sum,
+                currency=config.PLATEGA_CURRENCY,
+                payment_method=data.method,
+                description="VPN подписка",
+                return_url=config.PLATEGA_RETURN_URL or None,
+                failed_url=config.PLATEGA_FAILED_URL or None,
+                payload=f"{data.tg_id}:{data.period}",
+            ),
+        )
+
+        logger.info(
+            f"Platega payment created: tg_id={data.tg_id} period={data.period} "
+            f"transaction={result.get('transactionId')}"
+        )
+        return {
+            "payment_url": result["redirect"],
+            "transaction_id": result["transactionId"],
+        }
+
+    except PlategaAPIError as e:
+        logger.error(f"Platega API error: {e} (http_code={e.http_code})")
+        raise HTTPException(status_code=502, detail=f"Payment provider error: {e}")
+    except Exception as e:
+        logger.error(f"create_payment error: {e}")
+        raise HTTPException(status_code=500, detail="Some Error")
+
+
 @app.post(config.TRIBUTE_WEBHOOK_PATH)
-async def webhook(request: Request):
+async def tribute_webhook(request: Request):
 
     try:
         payload = await request.body()
@@ -108,6 +159,48 @@ async def webhook(request: Request):
     except:
         raise HTTPException(status_code=500, detail="Some Error")
         # logging.error("Ошибка в FastApi")
+
+@app.post(config.PLATEGA_WEBHOOK_PATH)
+async def platega_webhook(request: Request):
+    body = await request.body()
+    body_str = body.decode("utf-8")
+
+    callback = PlategaCallback(
+        merchant_id=config.PLATEGA_MERCHANT_ID,
+        secret=config.PLATEGA_SECRET_KEY,
+    )
+    if not callback.validate_raw(headers=dict(request.headers), body=body_str):
+        logger.error(f"Platega validation failed: {callback.get_validation_error()}")
+        raise HTTPException(status_code=401, detail="Invalid callback")
+
+    tg_id_raw = callback.get_custom_payload()
+    if tg_id_raw is None:
+        logger.warning(f"Platega callback has no payload, status={callback.get_status()}")
+        return {"status": "ok"}
+
+    try:
+        parts = tg_id_raw.split(":", 1)
+        tg_id = int(parts[0])
+        plan = parts[1] if len(parts) > 1 else None
+        platega: IPayment = PlategaPayment(url=config.BACKEND_URL)
+
+        if callback.is_success():
+            logger.info(f"Platega CONFIRMED for tg_id={tg_id} plan={plan}")
+            response = await platega.pend_new_sub(tg_id=tg_id, plan=plan)
+        elif callback.is_canceled() or callback.is_chargeback():
+            logger.info(f"Platega CANCELED/CHARGEBACKED for tg_id={tg_id}")
+            response = await platega.pend_cancel(tg_id=tg_id)
+        else:
+            logger.warning(f"Platega unhandled status: {callback.get_status()} for tg_id={tg_id}")
+            return {"status": "ok"}
+
+        logger.info(f"Platega {callback.get_status()} tg_id={tg_id} result={response}")
+        return {"status": "ok"}
+
+    except Exception as e:
+        logger.error(f"Platega webhook processing error: {e}")
+        return {"status": "ok"}
+
 
 #
 # if __name__ == "__main__":

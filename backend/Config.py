@@ -14,7 +14,7 @@ def get_bool_env(var_name: str, default: bool = False) -> bool:
     # Приводим к нижнему регистру и проверяем
     return value.lower() in ('true', '1', 'yes', 'on', 'y')
 
-def create_db_url():
+def create_db_url() -> str:
     return (f"postgresql+asyncpg://"
             f"{os.getenv('POSTGRES_USER')}:"
             f"{os.getenv('POSTGRES_PASSWORD')}"
@@ -27,7 +27,7 @@ def create_db_url():
 class Config:
     SERVERS_CREDENTIALS: list[dict] = field(default_factory=lambda: json.loads(os.getenv("SERVERS_CREDENTIALS", "{}")))
     SERVERS: list[dict] = field(default_factory=lambda: json.loads(os.getenv("API_KEYS", "[]")))
-    DATABASE_URL: str = str(os.getenv("DATABASE_URL"))
+    DATABASE_URL: str = str(create_db_url())
     # DATABASE_URL: str = f"postgresql+asyncpg://{os.getenv('POSTGRES_USER')}:{os.getenv('POSTGRES_PASSWORD')}@localhost:{os.getenv('DB_PORT')}/{os.getenv('POSTGRES_DB')}"
     BOT_URL: str = str(os.getenv("BOT_URL"))
     SUB_CONV_URL: str = str(os.getenv("SUB_CONV_URL"))

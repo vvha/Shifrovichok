@@ -4,6 +4,9 @@ from sqlalchemy import engine_from_config
 from sqlalchemy import pool
 
 from alembic import context
+import os
+from dotenv import load_dotenv
+load_dotenv()
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
@@ -24,7 +27,9 @@ from backend.services.database_control.models import Base
 target_metadata = Base.metadata
 
 # config.set_main_option("sqlalchemy.url", "postgresql://root:M8Ab4hJk03@subs.shifrovichok.ru/VpnSubscriptionsDatabase")
-config.set_main_option("sqlalchemy.url", "postgresql://root:M8Ab4hJk03@germ.shifrovichok.ru/VpnSubscriptionsDatabase")
+DB_URL = os.getenv("DB_URL")
+DB_PORT = os.getenv("DB_PORT")
+config.set_main_option("sqlalchemy.url", f"postgresql://root:M8Ab4hJk03@{DB_URL}:{DB_PORT}/VpnSubscriptionsDatabase")
 
 # other values from the config, defined by the needs of env.py,
 # can be acquired:
@@ -44,7 +49,7 @@ def run_migrations_offline() -> None:
     script output.
 
     """
-    database_url = "postgresql://root:M8Ab4hJk03@germ.shifrovichok.ru/VpnSubscriptionsDatabase"
+    database_url = f"postgresql://root:M8Ab4hJk03@{DB_URL}:{DB_PORT}/VpnSubscriptionsDatabase"
     config.set_main_option("sqlalchemy.url", database_url)
     context.configure(
         url=database_url,

@@ -65,22 +65,27 @@ class ServerInfo:
 
 @dataclass
 class Subscription:
-    """Подписка пользователя"""
+    """Подписка пользователя
+        created_at: datetime.timestamp
+        expiryTime: datetime.timestamp
+        updated_at: datetime.timestamp
+    """
 
     created_at: int
     expiryTime: int
     id: str
-    limitIp: 0
-    reset: 0
     subId: str
     tgId: int
+    password: str = ""
+    auth: str = ""
+    limitIp: int = 0
+    reset: int = 0
     email: str = ""
     enable: bool = True
     flow: str = ""
     totalGB: float = 0
     updated_at: int = 0
     comment: str = ""
-
 
 # ========== ИНТЕРФЕЙСЫ ==========
 
@@ -113,7 +118,7 @@ class IServerClient(ABC):
         pass
 
     @abstractmethod
-    async def update_subscription(self, client: Subscription, payload: dict) -> bool:
+    async def update_subscription(self, client: Subscription, payload: dict, url: str) -> bool:
         """Обновить подписку"""
         pass
 
@@ -263,7 +268,7 @@ class IDBManager(ABC):
 
     @abstractmethod
     async def add_subscription(self, tg_id: int, sub_id: str, sub_uuid: str, expires_at: datetime = None,
-                               plan: SubscriptionPeriod = None) -> int:
+                               plan: SubscriptionPeriod = None, auto_renew: bool = False) -> int:
         """Добавляет подписку и возвращает subscription.id"""
         pass
 
@@ -274,7 +279,8 @@ class IDBManager(ABC):
 
     @abstractmethod
     async def renew_subscription(self, sub_id: str, expires_at: datetime = None,
-                                 plan: SubscriptionPeriod = None) -> tuple[datetime | None, bool]:
+                                 plan: SubscriptionPeriod = None,
+                                 auto_renew: bool = False) -> tuple[datetime | None, bool]:
         """Продлевает все подписки пользователя"""
         pass
 
@@ -354,7 +360,8 @@ class IVPNManager(ABC):
 
     @abstractmethod
     async def create_subscription(self, user_id: int, sub_id: str, expires_at: datetime = None,
-                                  plan: SubscriptionPeriod = None) -> Subscription | None:
+                                  plan: SubscriptionPeriod = None,
+                                  auto_renew: bool = False) -> Subscription | None:
         """ Создаёт подписку прикрепляя её к пользователю\n
             :return:
             Subscription: - data struct
@@ -363,7 +370,8 @@ class IVPNManager(ABC):
 
     @abstractmethod
     async def renew_subscription(self, subscription_id: str, expires_at: datetime = None,
-                                 plan: SubscriptionPeriod = None) -> bool:
+                                 plan: SubscriptionPeriod = None,
+                                 auto_renew: bool = False) -> bool:
         """ Обновляет время подписки\n
 
             :returns \

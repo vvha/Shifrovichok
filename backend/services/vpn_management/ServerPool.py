@@ -82,7 +82,6 @@ class ServerPool(IServerPool):
         try:
             for name, server in self.servers.items():
                 status_array.append(await server.renew_subscription(subscription_id=subId, plan=plan, expires_at=expires_at))
-
             self.logger.info(f"Subscription renewed: {subId}")
             if status_array:
                 return all(status_array)

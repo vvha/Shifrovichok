@@ -33,7 +33,7 @@ class VPNSubscriptions(Base):
     )
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     is_active: Mapped[bool] = mapped_column(nullable=False, default=True)
-    auto_renew: Mapped[bool] = mapped_column(nullable=False, default=False,         server_default="false")
+    auto_renew: Mapped[bool] = mapped_column(nullable=False, default=False, server_default="false")
 
     def __repr__(self):
         return f"<VPNSubscription(id={self.id}, uid={self.uid}, sub_uuid={self.sub_uuid[:8]}..., active={self.is_active})>"

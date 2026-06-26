@@ -82,8 +82,30 @@ class KeyboardManager:
     def payment_tribute():
         return InlineKeyboardMarkup(
             inline_keyboard=[
-                [InlineKeyboardButton(text="💳 Оплатить", url="https://t.me/tribute/app?startapp=sF0H")],
-                [InlineKeyboardButton(text="⬅️ Назад в профиль", callback_data="back_to_main")]
+                [InlineKeyboardButton(text="💳 Оформить через Tribute", url="https://t.me/tribute/app?startapp=sF0H")],
+                [InlineKeyboardButton(text="🏦 СБП", callback_data="periods")],
+                [InlineKeyboardButton(text=TEXT.BUTTON_BACK, callback_data="back_to_main")]
+            ]
+        )
+
+    @staticmethod
+    def period_keyboard():
+        return InlineKeyboardMarkup(
+            inline_keyboard=[
+                [InlineKeyboardButton(text="1 месяц — 179 ₽", callback_data="period_1")],
+                [InlineKeyboardButton(text="3 месяца — 499 ₽", callback_data="period_3")],
+                [InlineKeyboardButton(text="6 месяцев — 999 ₽", callback_data="period_6")],
+                [InlineKeyboardButton(text="⬅️ Назад", callback_data="subscribe")],
+            ]
+        )
+
+    @staticmethod
+    def method_keyboard(period: str):
+        return InlineKeyboardMarkup(
+            inline_keyboard=[
+                # [InlineKeyboardButton(text="💳 Банковская карта", callback_data=f"platega_card_{period}")],
+                [InlineKeyboardButton(text="📲 СБП / QR-код (Platega)", callback_data=f"platega_sbp_{period}")],
+                [InlineKeyboardButton(text="⬅️ Назад", callback_data="periods")],
             ]
         )
 

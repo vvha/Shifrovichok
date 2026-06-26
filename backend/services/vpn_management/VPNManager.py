@@ -85,7 +85,7 @@ class VPNManager(IVPNManager):
         return client_id
 
     async def create_subscription(self, user_id: int, sub_id: str, expires_at: datetime = None,
-                                  plan: SubscriptionPeriod = None) -> Subscription:
+                                  plan: SubscriptionPeriod = None, auto_renew: bool = False) -> Subscription:
         """Создать подписку для пользователя"""
         status: int = 0
         self.logger.debug(f"{expires_at} {plan}")
@@ -98,7 +98,7 @@ class VPNManager(IVPNManager):
         if subscription:
             status = await self.db_manager.add_subscription(tg_id=subscription.tgId, sub_id=subscription.subId,
                                                             sub_uuid=subscription.subId,
-                                                            plan=plan, expires_at=expires_at)
+                                                            plan=plan, expires_at=expires_at, auto_renew=auto_renew)
         if subscription is None:
             self.logger.warning(f"No subscription for client: {user_id}")
         return subscription
@@ -127,7 +127,7 @@ class VPNManager(IVPNManager):
             return None
 
     async def renew_subscription(self, subscription_id: str, expires_at: datetime = None,
-                                 plan: SubscriptionPeriod = None) -> Subscription | None:
+                                 plan: SubscriptionPeriod = None, auto_renew: bool = False) -> Subscription | None:
         """Продлить подписку"""
         db_status: bool = False
         if not (expires_at is None or plan is None):
@@ -137,9 +137,8 @@ class VPNManager(IVPNManager):
                                                                           plan=plan, expires_at=expires_at)
         if subscription:
             expiry_date, db_status = await self.db_manager.renew_subscription(
-                sub_id=subscription_id, plan=plan, expires_at=expires_at
+                sub_id=subscription_id, plan=plan, expires_at=expires_at, auto_renew=auto_renew
             )
-            await self.enable_subscription(subscription_id=subscription_id)
         return subscription if db_status and subscription else None
 
     async def delete_subscription(self, tg_id: int) -> bool:

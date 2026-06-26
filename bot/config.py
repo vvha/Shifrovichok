@@ -26,3 +26,4 @@ class Config:
     ))
 
     USE_PROXY: bool = get_bool_env("USE_PROXY_FOR_BOT")
+    PAYMENT_URL: str = os.getenv("PAYMENT_URL", "")
