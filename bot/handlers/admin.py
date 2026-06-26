@@ -1,16 +1,18 @@
-import uuid
+import logging
+from datetime import datetime
 
 from aiogram.types import BufferedInputFile
-
 from bot.safe_funcs import *
 from aiogram import Router, types
 from aiogram.filters import Command
-from bot.services.vpn_management.interfaces import IVPNManager, SubscriptionPeriod
 from bot.config import Config
-from bot.services.DocumentController import DocumentController
+from bot.DocumentController import DocumentController
+import httpx
 
 router = Router()
 config = Config()
+logger = logging.getLogger("BOT Admin logic")
+logger.setLevel(logging.INFO)
 
 
 @router.message(Command("check_admins"))
@@ -19,29 +21,38 @@ async def check_admins(message: types.Message):
 
 
 @router.message(Command("create_sub"))
-async def create_subscription(message: types.Message, vpn_manager: IVPNManager):
+async def create_subscription(message: types.Message, backend_url: str):
+
     if message.from_user.id not in config.ADMIN_IDS:
         await message.answer("⛔ У вас нет прав для использования этой команды.")
         return
 
-
     args = message.text.split(maxsplit=2)
     user_id = int(args[1].strip())
-    sub_id = str(uuid.uuid4())
-    print(f"trigger {user_id}, {sub_id}")
-    sub = await vpn_manager.create_subscription(user_id=user_id, sub_id=sub_id, plan=SubscriptionPeriod.MONTH_1)
-    if sub:
-        expiry_date = sub["expires_at"].strftime("%Y.%m.%d")
-        await message.answer(f"✅ Подписка для пользователя {user_id} создана\n"
-                             f"ссылка <code>{Config.SUB_CONV_URL}{sub_id}</code>\n"
-                             f"📅 подписка активна до {expiry_date}", parse_mode="HTML")
-    else:
-        await message.answer(f"❌ Ошибка при создании подписки")
 
+    # sub = await vpn_manager.create_subscription(user_id=user_id, sub_id=sub_id, plan=SubscriptionPeriod.MONTH_1)
+    async with httpx.AsyncClient() as client:
+        try:
+            data = {
+                "tg_id": user_id,
+                "period": "MONTH_1"
+            }
+            response = await client.post(url=f"{backend_url}/subscriptions", json=data)
+            sub = response.json()
+            if sub:
+                print(f"sub: {sub}")
+                expiry_date = datetime.fromtimestamp(float(sub["expiryTime"])/1000).strftime("%Y.%m.%d")
+                await message.answer(f"✅ Подписка для пользователя {user_id} создана\n\n"
+                                     f"Ссылка <code>{config.SUB_CONV_URL}{sub["subId"]}</code>\n\n"
+                                     f"📅 подписка активна до {expiry_date}", parse_mode="HTML")
+            else:
+                await message.answer(f"❌ Ошибка при создании подписки")
+        except Exception as e:
+            print(f"BOT: {str(e)}")
 
 
 @router.message(Command("get_sub"))
-async def get_sub(message: types.Message, vpn_manager: IVPNManager):
+async def get_sub(message: types.Message, backend_url: str):
     if message.from_user.id not in config.ADMIN_IDS:
         await message.answer("⛔ У вас нет прав для использования этой команды.")
         return
@@ -49,12 +60,19 @@ async def get_sub(message: types.Message, vpn_manager: IVPNManager):
     try:
         args = message.text.split(maxsplit=2)
         user_id = int(args[1].strip())
-        sub = await vpn_manager.get_subscription(user_id)
-        if not sub:
-            raise Exception("подписка отсутствует")
-        expiry_date = sub["expires_at"].strftime("%Y.%m.%d")
-        await message.answer(f"✅ Подписка для пользователя {user_id} Обновлена\n"
-                                 f"ссылка <code>{Config.SUB_CONV_URL}{sub['sub_id']}</code>\n"
+        # sub = await vpn_manager.get_subscription(user_id)
+
+        async with httpx.AsyncClient() as client:
+            response = await client.get(f"{backend_url}/subscriptions/{user_id}")
+            sub = response.json()
+            logger.info(sub)
+            if not sub:
+                raise Exception("подписка отсутствует")
+            expiry_date = datetime.fromisoformat(
+                sub["expiryTime"].replace('Z', '+00:00')
+            ).strftime("%Y.%m.%d")
+            await message.answer(f"✅ Подписка для пользователя {user_id}\n\n"
+                                 f"ссылка <code>{Config.SUB_CONV_URL}{sub['subId']}</code>\n\n"
                                  f"📅 подписка активна до {expiry_date}", parse_mode="HTML")
 
     except Exception as e:
@@ -62,7 +80,7 @@ async def get_sub(message: types.Message, vpn_manager: IVPNManager):
 
 
 @router.message(Command("renew_sub"))
-async def renew_subscription(message: types.Message, vpn_manager: IVPNManager):
+async def renew_subscription(message: types.Message, backend_url: str):
     if message.from_user.id not in config.ADMIN_IDS:
         await message.answer("⛔ У вас нет прав для использования этой команды.")
         return
@@ -70,18 +88,93 @@ async def renew_subscription(message: types.Message, vpn_manager: IVPNManager):
     try:
         args = message.text.split(maxsplit=2)
         user_id = int(args[1].strip())
-        sub = await vpn_manager.get_subscription(user_id)
-        expiry_date = await vpn_manager.renew_subscription(subscription_id=sub['sub_id'], plan=SubscriptionPeriod.MONTH_1)
-        if expiry_date:
-            expiry_date = expiry_date.strftime("%Y.%m.%d")
-            await message.answer(f"✅ Подписка для пользователя {user_id} Обновлена\n"
-                                 f"ссылка <code>{Config.SUB_CONV_URL}{sub['sub_id']}</code>\n"
-                                 f"📅 подписка активна до {expiry_date}", parse_mode="HTML")
-        else:
-            raise Exception("Ошибка при выдаче даты истечения из БД")
+
+        async with httpx.AsyncClient() as client:
+            response = await client.get(f"{backend_url}/subscriptions/{user_id}")
+            sub = response.json()
+            payload = {
+                "period": "MONTH_1",
+                "tg_id": user_id,
+            }
+            response = await client.put(url=f"{backend_url}/subscriptions", json=payload)
+            expiry_date_str = response.json()["expiryTime"]
+            if expiry_date_str:
+                # expiry_date = datetime.fromtimestamp(float(expiry_date_str)/1000).strftime("%Y.%m.%d")
+                expiry_date = datetime.fromisoformat(expiry_date_str).strftime("%d.%m.%Y")
+                await message.answer(f"✅ Подписка для пользователя {user_id} обновлена\n\n"
+                                     f"📅 подписка активна до {expiry_date}", parse_mode="HTML")
+            else:
+                raise Exception("Ошибка при выдаче даты истечения из БД")
+
 
     except Exception as e:
-        await message.answer(f"❌ Ошибка при создании подписки, чекай логи: {e}")
+        await message.answer(f"❌ Ошибка при продлении подписки, чекай логи: {e}")
+
+@router.message(Command("remove_sub"))
+async def remove_subscription(message: types.Message, backend_url: str):
+    if message.from_user.id not in config.ADMIN_IDS:
+        await message.answer("⛔ У вас нет прав для использования этой команды.")
+        return
+
+    try:
+        args = message.text.split(maxsplit=2)
+        user_id = int(args[1].strip())
+
+        async with httpx.AsyncClient() as client:
+
+            response = (await client.delete(url=f"{backend_url}/subscriptions/{user_id}")).json()["status"]
+            if response:
+                await message.answer(f"✅ Подписка для пользователя {user_id} удалена\n\n")
+            else:
+                raise Exception("Ошибка при удалении даты истечения из БД")
+
+
+    except Exception as e:
+        await message.answer(f"❌ Ошибка при удалении подписки, чекай логи: {e}")
+
+
+@router.message(Command("disable_sub"))
+async def disable_subscription(message: types.Message, backend_url: str):
+    if message.from_user.id not in config.ADMIN_IDS:
+        await message.answer("⛔ У вас нет прав для использования этой команды.")
+        return
+
+    try:
+        args = message.text.split(maxsplit=2)
+        user_id = int(args[1].strip())
+
+        async with httpx.AsyncClient() as client:
+
+            response = (await client.put(url=f"{backend_url}/subscriptions/{user_id}/disable")).json()["status"]
+            if response:
+                await message.answer(f"⚠️ Подписка для пользователя {user_id} отключена\n\n")
+            else:
+                raise Exception("Ошибка при отключении подписки")
+
+    except Exception as e:
+        await message.answer(f"❌ Ошибка при отключении подписки, чекай логи: {e}")
+
+
+@router.message(Command("enable_sub"))
+async def enable_subscription(message: types.Message, backend_url: str):
+    if message.from_user.id not in config.ADMIN_IDS:
+        await message.answer("⛔ У вас нет прав для использования этой команды.")
+        return
+
+    try:
+        args = message.text.split(maxsplit=2)
+        user_id = int(args[1].strip())
+
+        async with httpx.AsyncClient() as client:
+
+            response = (await client.put(url=f"{backend_url}/subscriptions/{user_id}/enable")).json()["status"]
+            if response:
+                await message.answer(f"✅ Подписка для пользователя {user_id} включена\n\n")
+            else:
+                raise Exception("Ошибка при отключении подписки")
+
+    except Exception as e:
+        await message.answer(f"❌ Ошибка при отключении подписки, чекай логи: {e}")
 
 
 @router.message(Command("send_message"))
@@ -106,12 +199,15 @@ async def send_message_cmd(message: types.Message):
 
 
 @router.message(Command("massMail"))
-async def mass_mail(message: types.Message, vpn_manager: IVPNManager):
+async def mass_mail(message: types.Message, backend_url: str):
     if message.from_user.id not in config.ADMIN_IDS:
         await message.answer("⛔ У вас нет прав для использования этой команды.")
         return
 
-    users = await vpn_manager.get_all_users_id()
+    # users = await vpn_manager.get_all_users_id()
+    # TODO: create get req for all sub
+    response = await httpx.AsyncClient().get(f"{backend_url}/clients")
+    clients = (response.json())["clients"]
     text = message.text.removeprefix("/massMail").strip()
     if not text:
         await message.answer("❌ Используйте: /massMail <сообщение>")
@@ -119,24 +215,28 @@ async def mass_mail(message: types.Message, vpn_manager: IVPNManager):
 
     try:
 
-        await mass_mailing(message.bot, users, text)
+        await mass_mailing(message.bot, clients, text)
         await message.answer("✅ Сообщения были разосланы!")
     except Exception as e:
         await message.answer("❌ Ошибка рассылки сообщений")
         print(f"Возникла ошибка {str(e)}")
 
+
 @router.message(Command("summary"))
-async def get_summary(message: types.Message, vpn_manager: IVPNManager):
+async def get_summary(message: types.Message, backend_url: str):
 
     if message.from_user.id not in config.ADMIN_IDS:
         await message.answer("⛔ У вас нет прав для использования этой команды.")
         return
+    async with httpx.AsyncClient() as client:
 
-    data = await vpn_manager.get_all_clients_subscriptions()
-    summary = await DocumentController.create_summary(data)
+        response = await client.get(f"{backend_url}/summary")
 
-    await message.answer_document(
-        BufferedInputFile(summary.read(), filename="summary.xlsx"),
-        caption="📊 Отчёт по ключам VPN (ключи + пользователи)"
-    )
+        data = response.json()
+        summary = await DocumentController.create_summary(data)
+
+        await message.answer_document(
+            BufferedInputFile(summary.read(), filename="summary.xlsx"),
+            caption="📊 Отчёт по ключам VPN (ключи + пользователи)"
+        )
     

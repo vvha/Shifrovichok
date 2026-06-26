@@ -1,0 +1,13 @@
+from datetime import datetime
+from typing import List
+from pydantic import BaseModel
+
+
+class Client(BaseModel):
+    expires_at: str
+    days_remaining: int
+    client_id: int
+
+
+class ExpiringNotificationPayload(BaseModel):
+    clients: List[Client]

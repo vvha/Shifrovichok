@@ -1,10 +1,12 @@
 from logging.config import fileConfig
-from bot.models import Base
 
 from sqlalchemy import engine_from_config
 from sqlalchemy import pool
 
 from alembic import context
+import os
+from dotenv import load_dotenv
+load_dotenv()
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
@@ -19,12 +21,21 @@ if config.config_file_name is not None:
 # for 'autogenerate' support
 # from myapp import mymodel
 # target_metadata = mymodel.Base.metadata
+
+from backend.services.database_control.models import Clients, VPNSubscriptions, Notifications
+from backend.services.database_control.models import Base
 target_metadata = Base.metadata
+
+# config.set_main_option("sqlalchemy.url", "postgresql://root:M8Ab4hJk03@subs.shifrovichok.ru/VpnSubscriptionsDatabase")
+DB_URL = os.getenv("DB_URL")
+DB_PORT = os.getenv("DB_PORT")
+config.set_main_option("sqlalchemy.url", f"postgresql://root:M8Ab4hJk03@{DB_URL}:{DB_PORT}/VpnSubscriptionsDatabase")
 
 # other values from the config, defined by the needs of env.py,
 # can be acquired:
 # my_important_option = config.get_main_option("my_important_option")
 # ... etc.
+
 
 def run_migrations_offline() -> None:
     """Run migrations in 'offline' mode.
@@ -38,9 +49,10 @@ def run_migrations_offline() -> None:
     script output.
 
     """
-    url = config.get_main_option("sqlalchemy.url", "sqlite:///temp_migration.db")
+    database_url = f"postgresql://root:M8Ab4hJk03@{DB_URL}:{DB_PORT}/VpnSubscriptionsDatabase"
+    config.set_main_option("sqlalchemy.url", database_url)
     context.configure(
-        url=url,
+        url=database_url,
         target_metadata=target_metadata,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},

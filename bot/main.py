@@ -1,56 +1,52 @@
-import requests
-from aiogram import Bot, Dispatcher
-from aiogram.fsm.storage.memory import MemoryStorage
-import handlers.start as start
-import handlers.subscription as subscription
-import handlers.admin as admin
+import logging
 import asyncio
-import json
-from config import Config
-from dotenv import load_dotenv
-from bot.services.vpn_management.VPNManager import VPNManager
 import os
+from fastapi import FastAPI
+from contextlib import asynccontextmanager
+from dotenv import load_dotenv
+from bot.bot_manager import BotManager
+from bot.api.expiring import router
+
+load_dotenv()
+
+logging.basicConfig(
+        level=logging.INFO,
+        format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
+        datefmt='%Y-%m-%d %H:%M:%S'
+    )
 
 
-def create_db_url():
-    return (f"postgresql+asyncpg://"
-            f"{os.getenv('POSTGRES_USER')}:"
-            f"{os.getenv('POSTGRES_PASSWORD')}"
-            f"@{os.getenv('DB_URL')}:"
-            f"{os.getenv('DB_PORT')}/"
-            f"{os.getenv('POSTGRES_DB')}")
+
+bot_manager = BotManager(token=os.getenv("BOT_TOKEN"))
 
 
-async def main():
-    """Основная функция запуска бота"""
+@asynccontextmanager
+async def lifespan(app: FastAPI):
 
-    load_dotenv()
+    async def run_bot():
+        try:
+            await bot_manager.start()
+        except Exception:
+            logging.exception("BOT CRASHED")
 
-    servers_credentials = os.getenv("SERVERS_CREDENTIALS", "[]")
-    servers_credentials = json.loads(servers_credentials)
-    vpn_manager = VPNManager(config=servers_credentials, db_url=create_db_url())
-    await vpn_manager.init()
-    # Инициализация бота и диспетчера с хранилищем состояний
-    bot = Bot(token=os.getenv("BOT_TOKEN"))
-    storage = MemoryStorage()  # Хранилище для FSM (состояний)
+    app.state.bot = bot_manager
 
-    dp = Dispatcher(storage=storage)
-    dp["vpn_manager"] = vpn_manager
-    dp.include_router(start.router)
-    dp.include_router(subscription.router)
-    dp.include_router(admin.router)
+    task = asyncio.create_task(run_bot())
 
-    # Запускаем поллинг (опрос серверов Telegram)
-    await dp.start_polling(bot)
+    yield
 
-    # Закрываем сессию бота при завершении
-    await bot.session.close()
+    task.cancel()
 
+    await bot_manager.stop()
 
-if __name__ == '__main__':
-    try:
-        asyncio.run(main())
-    except KeyboardInterrupt:
-        print('Бот выключен')
-    except Exception as e:
-        print(f'Произошла ошибка: {e}')
+app = FastAPI(lifespan=lifespan)
+
+app.include_router(router)
+
+# if __name__ == '__main__':
+#     try:
+#         asyncio.run(main())
+#     except KeyboardInterrupt:
+#         print('Бот выключен')
+#     except Exception as e:
+#         print(f'Произошла ошибка: {e}')
