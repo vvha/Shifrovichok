@@ -51,6 +51,8 @@ async def issued_sub(data: Client, request: Request):
         message = (f"Подписка успешно оформлена до {expiry_date.strftime("%d.%m.%Y")}\n\n"
                    f"Спасибо, что выбрали меня!😊")
         await bot.send_message(tg_id=data.client_id, text=message)
+        admin_text = f"Подписка пользователя {data.client_id} оформлена до {expiry_date.strftime("%d.%m.%Y")}"
+        await bot.send_message_to_admin(text=admin_text)
     except Exception as e:
         logger.error(f"Renew error: {e}")
         raise HTTPException(status_code=500, detail=f"BOT API ERROR: {e}")
@@ -64,9 +66,9 @@ async def renewed_sub(data: Client, request: Request):
         message = (f"Подписка успешно продлена до {expiry_date.strftime("%d.%m.%Y")}\n\n"
                    f"Спасибо, что выбрали меня!😊")
         await bot.send_message(tg_id=data.client_id, text=message)
+        admin_text = f"Подписка пользователя {data.client_id} продлена до {expiry_date.strftime("%d.%m.%Y")}"
+        await bot.send_message_to_admin(text=admin_text)
         return {"status": "success"}
     except Exception as e:
         logger.error(f"Renew error: {e}")
         raise HTTPException(status_code=500, detail=f"BOT API ERROR: {e}")
-
-

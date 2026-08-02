@@ -18,7 +18,6 @@ class ExpiringTaskHandler:
         # Получаем список подписок,
         # истекающих через указанное количество дней
         subs = await vpn_manager.get_expired_subscriptions(days_threshold=days)
-
         # Список подписок, по которым нужно отправить уведомление
         subs_to_notify = list()
 
@@ -26,6 +25,7 @@ class ExpiringTaskHandler:
         for sub in subs:
             # если подписка с автоплатежом, то скипаем оповещения
             if await vpn_manager.is_autorenew(sub_id=sub["subscription_id"]):
+                print(sub["subscription_id"])
                 continue
             # Проверяем дату последнего уведомления
             last_notify_date = await vpn_manager.check_last_notify_date(sub_id=sub["subscription_id"])

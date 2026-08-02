@@ -4,11 +4,11 @@ from abc import ABC, abstractmethod
 class IPayment(ABC):
 
     @abstractmethod
-    async def pend_new_sub(self, tg_id: int, expires_at: str = None, plan: str = None) -> bool:
+    async def pend_new_sub(self, tg_id: int, expires_at: str = None, plan: str = None) -> dict:
         pass
 
     @abstractmethod
-    async def pend_update_sub(self, tg_id: int, expires_at: str = None, plan: str = None) -> bool:
+    async def pend_update_sub(self, tg_id: int, expires_at: str = None, plan: str = None) -> dict:
         pass
 
     @abstractmethod

@@ -17,9 +17,11 @@ class Config:
     # API Keys
     TRIBUTE_KEY = os.getenv("TRIBUTE_KEY")
     PLATEGA_SECRET_KEY = os.getenv("PLATEGA_SECRET_KEY")
+    BACKEND_X_SECRET_KEY: str = str(os.getenv("BACKEND_X_SECRET_KEY"))
 
     PLATEGA_MERCHANT_ID = os.getenv("PLATEGA_MERCHANT_ID")
 
+    BOT_URL = os.getenv("BOT_URL")
     # Bot token (если есть)
     # BOT_TOKEN = os.getenv("BOT_TOKEN")
     BACKEND_URL = str(os.getenv("BACKEND_URL"))

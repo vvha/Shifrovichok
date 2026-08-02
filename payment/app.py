@@ -5,6 +5,7 @@ import logging
 import sys
 from logging.handlers import RotatingFileHandler
 
+import httpx
 from fastapi import FastAPI, Request, HTTPException
 from pydantic import BaseModel
 
@@ -112,7 +113,7 @@ async def tribute_webhook(request: Request):
 
     try:
         payload = await request.body()
-        tribute: IPayment = TributePayment(url=config.BACKEND_URL)
+        tribute: IPayment = TributePayment(url=config.BACKEND_URL, secret_token=config.BACKEND_X_SECRET_KEY)
 
         logger.info(f"{type(config.REQUIRE_AUTH)} - {config.REQUIRE_AUTH}")
 
@@ -131,7 +132,7 @@ async def tribute_webhook(request: Request):
 
         match payload["type"]:
             case "trial":
-                response = await tribute.pend_new_sub(
+                response = await tribute.pend_trial(
                     tg_id=payload["telegram_user_id"],
                     expires_at=payload["expires_at"],
                 )
@@ -143,12 +144,28 @@ async def tribute_webhook(request: Request):
                     tg_id=payload["telegram_user_id"],
                     expires_at=payload["expires_at"],
                 )
+                if response:
+                    async with httpx.AsyncClient(timeout=60.0) as client:
+                        bot_payload = {
+                            "client_id": int(payload["telegram_user_id"]),
+                            "expires_at": payload["expires_at"]
+                        }
+                        await client.post(url=f"{config.BOT_URL}/issued_sub", json=bot_payload)
                 return {"status": response}
             case "renewed_subscription":
                 response = await tribute.pend_update_sub(
                     tg_id=payload["telegram_user_id"],
                     expires_at=payload["expires_at"],
                 )
+                if response:
+                    async with httpx.AsyncClient(timeout=60.0) as client:
+                        bot_payload = {
+                            "client_id": payload["telegram_user_id"],
+                            "expires_at": payload["expires_at"]
+                        }
+                        print(bot_payload)
+                        await client.post(url=f"{config.BOT_URL}/renew", json=bot_payload)
+
                 return {"status": response}
             case "cancelled_subscription":
                 response = await tribute.pend_cancel(tg_id=payload["telegram_user_id"])
@@ -182,24 +199,31 @@ async def platega_webhook(request: Request):
         parts = tg_id_raw.split(":", 1)
         tg_id = int(parts[0])
         plan = parts[1] if len(parts) > 1 else None
-        platega: IPayment = PlategaPayment(url=config.BACKEND_URL)
+        platega: IPayment = PlategaPayment(url=config.BACKEND_URL, secret_token=config.BACKEND_X_SECRET_KEY)
 
         if callback.is_success():
             logger.info(f"Platega CONFIRMED for tg_id={tg_id} plan={plan}")
             response = await platega.pend_new_sub(tg_id=tg_id, plan=plan)
+            if response:
+                async with httpx.AsyncClient(timeout=60.0) as client:
+                    bot_payload = {
+                        "client_id": tg_id,
+                        "expires_at": response.get("expiryTime")
+                    }
+                    await client.post(url=f"{config.BOT_URL}/renew", json=bot_payload)
         elif callback.is_canceled() or callback.is_chargeback():
             logger.info(f"Platega CANCELED/CHARGEBACKED for tg_id={tg_id}")
             response = await platega.pend_cancel(tg_id=tg_id)
         else:
             logger.warning(f"Platega unhandled status: {callback.get_status()} for tg_id={tg_id}")
-            return {"status": "ok"}
+            return HTTPException(status_code=404, detail="Unhandled")
 
         logger.info(f"Platega {callback.get_status()} tg_id={tg_id} result={response}")
         return {"status": "ok"}
 
     except Exception as e:
         logger.error(f"Platega webhook processing error: {e}")
-        return {"status": "ok"}
+        return HTTPException(status_code=500, detail=f"Platega webhook processing error: {e}")
 
 
 #

@@ -1,21 +1,40 @@
-from fastapi import Request, HTTPException, APIRouter
+from fastapi import Request, HTTPException, APIRouter, Depends
+from fastapi.security import APIKeyHeader
+
 import uuid
 import datetime
 import logging
+
+from backend.Config import Config
 from backend.api.BaseModels import SubscriptionRequest
-from backend.services.interfaces import IVPNManager, Subscription
+from backend.services.interfaces import IVPNManager, Subscription, SubscriptionPeriod
 import backend.utils.dt as dt
 
 
 def get_vpn_manager(request: Request) -> IVPNManager:
     return request.app.state.vpn_manager
 
-
 logger = logging.getLogger("Backend Router")
 logger.setLevel(logging.DEBUG)
 
+config = Config()
+api_key = APIKeyHeader(name="X-Secret-Token")
 
-router = APIRouter(prefix="/backend")
+
+def verify_secret(token: str = Depends(api_key)):
+    print(token, config.X_SECRET_KEY)
+    if token != config.X_SECRET_KEY:
+        raise HTTPException(status_code=401)
+
+router = APIRouter(
+    prefix="/backend",
+    dependencies=[Depends(verify_secret)]
+    )
+
+public_router = APIRouter(
+    prefix="/public_backend"
+    )
+
 @router.post("/api/userlang/{user_id}")
 async def create_clients(request: Request):
     try:
@@ -33,8 +52,9 @@ async def create_clients(request: Request):
         payload = await request.json()
         tg_id = payload["tg_id"]
         vpn_manager: IVPNManager = request.app.state.vpn_manager
-        await vpn_manager.add_client(tg_id)
-        return {"status": "ok"}
+        client_id, is_created = await vpn_manager.add_client(tg_id)
+
+        return {"status": "ok", "is_created": is_created}
     except Exception as e:
         raise HTTPException(status_code=401, detail=f"{str(e)}")
 
@@ -122,9 +142,11 @@ async def update_subscription(data: SubscriptionRequest, request: Request):
         if data.expires_at is not None:
             expires_at = dt.str_iso_dt(str_datetime=data.expires_at)
             logger.info(expires_at)
-        status = await vpn_manager.renew_subscription(subscription_id=sub.subId,
-                                                            expires_at=expires_at, plan=data.period,
-                                                            auto_renew=data.auto_renew)
+        status = await vpn_manager.renew_subscription(
+            subscription_id=sub.subId,
+            expires_at=expires_at, plan=data.period,
+            auto_renew=data.auto_renew
+        )
         if status:
             subscription = await vpn_manager.get_subscription(tg_id=data.tg_id)
             logger.info(f"Подписка пользователя: {data.tg_id} - {sub.subId} обновлена")
@@ -173,9 +195,6 @@ async def delete_subscription(tg_id: int, request: Request):
     else:
         return HTTPException(status_code=500, detail=f"Subscription not found")
 
-
-
-
 # # =================== TIMEDEPENDENCE ROUTES =======================
 #
 #
@@ -196,5 +215,18 @@ async def get_summary(request: Request):
         vpn_manager: IVPNManager = request.app.state.vpn_manager
         summary = await vpn_manager.get_all_clients_subscriptions()
         return summary
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"{str(e)}")
+
+@public_router.get("/subscriptions/{sub_id}/converter_data")
+
+async def get_converter_data(sub_id:str, request: Request):
+    try:
+        vpn_manager: IVPNManager = request.app.state.vpn_manager
+        sub = await vpn_manager.get_subscription(sub_id=sub_id)
+        return {
+            "subscription-userinfo": f"expire={int(sub.expiryTime.timestamp())}",
+            "is_active": sub.enable
+        }
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"{str(e)}")

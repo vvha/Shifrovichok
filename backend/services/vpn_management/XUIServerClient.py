@@ -7,9 +7,6 @@ import requests
 import json
 import logging
 import httpx
-from httpx import Response
-
-from backend.api.Router import delete_subscription
 
 from backend.services.interfaces import (
     IServerClient, ServerInfo, Subscription,
@@ -39,7 +36,6 @@ class XUIServerClient(IServerClient):
             response = await self._request(method="GET", url=url)
             response.raise_for_status()
             if response.status_code == 200:
-
                 inbound_ids = [inbound["id"] for inbound in response.json()["obj"]]
 
                 return inbound_ids
@@ -113,15 +109,13 @@ class XUIServerClient(IServerClient):
         if "headers" in kwargs:
             headers.update(kwargs["headers"])
         kwargs["headers"] = headers
-        response = await self.session.request(method, url, **kwargs)
-
         # Retry once on auth failure (with same headers)
+        response = await self.session.request(method, url,  **kwargs)
         if response.status_code in (401, 403):
             # Close the previous response
             response.close()
             # Retry with the same kwargs (which now include headers)
             response = await self.session.request(method, url, **kwargs)
-
         return response
 
     async def get_server_info(self) -> ServerInfo:
@@ -146,7 +140,8 @@ class XUIServerClient(IServerClient):
                                   plan: SubscriptionPeriod = None, user_tg_id: str = "",
                                   protocol: str = "vless", remark: str = "") -> Subscription | None:
         exclude_inbounds_mixed_vps_names = {
-            "Russia LTE VK": 7,
+            # "Russia LTE VK": 7,
+            "Russia 1": 4
         }
 
         """Создать подписку на сервере"""
@@ -191,7 +186,7 @@ class XUIServerClient(IServerClient):
 
         payload = {
             "client": client_data,
-            "inboundIds": await self._get_inbounds()
+            "inboundIds": inbound_ids
         }
         try:
             response = await self._request(method="POST", url=create_url, json=payload)
@@ -259,7 +254,7 @@ class XUIServerClient(IServerClient):
             self.logger.error(f"error of getting subscription on {self.name}: {e}")
 
 
-    async def update_subscription(self, client: Subscription, payload: dict, url: str) -> bool:
+    async def update_subscription(self, payload: dict, url: str, client: Subscription = None) -> bool:
         """
         Обновить подписку
         param: url: добавочный роут к base_url
@@ -371,6 +366,64 @@ class XUIServerClient(IServerClient):
             self.logger.error(f"Ошибка при удалении пользователя на сервере {self.name} \"{e.args[0].get('msg')}\"")
             return False
 
+    
+    async def attach(self, uid: str, inbounds: list[int] = None) -> bool:
+        try:
+            url = f"/panel/api/clients/{uid}/attach"
+            if not inbounds:
+                inbounds = self._get_inbounds()
+            payload = {
+                "inboundIds": inbounds
+            }
+            return await self.update_subscription(url=url, payload=payload)
+
+        except Exception as e:
+            self.logger.error(f"Error attaching {uid} on {inbounds} in {self.name} \"{e.args[0].get('msg')}\"")
+            return False
+    
+    async def attach_bulk(self, uidAr: list[str], inbounds: list[int] = None) -> bool:
+        try:
+            url = f"/panel/api/clients/bulkAttach"
+            payload = {
+                "emails": uidAr,
+                "inboundIds": inbounds
+            }
+            return await self.update_subscription(url=url, payload=payload)
+
+        except Exception as e:
+            self.logger.error(f"Error attaching clients on {inbounds} in {self.name} \"{e.args}\"")
+            return False
+    
+    async def detach(self, uid: str, inbounds: list[int] = None) -> bool:
+        try:
+            url = f"/panel/api/clients/{uid}/detach"
+            if not inbounds:
+                inbounds = self._get_inbounds()
+            payload = {
+                "inboundIds": inbounds
+            }
+            return await self.update_subscription(url=url, payload=payload)
+
+        except Exception as e:
+            self.logger.error(f"Error detaching {uid} on {inbounds} in {self.name} \"{e.args[0].get('msg')}\"")
+            return False
+
+    async def detach_bulk(self, uidAr: list[str], inbounds: list[int] = None) -> bool:
+        try:
+            url = f"/panel/api/clients/bulkDetach"
+            if not inbounds:
+                inbounds = self._get_inbounds()
+            payload = {
+                "emails": uidAr,
+                "inboundIds": inbounds
+            }
+            return await self.update_subscription(url=url, payload=payload)
+
+        except Exception as e:
+            self.logger.error(f"Error detaching clients on {inbounds} in {self.name} \"{e.args[0].get('msg')}\"")
+            return False
+
+# =============== SELF METHOD ======================
     async def get_clients(self):
 
         url = f"{self.base_url}/panel/api/clients/list"

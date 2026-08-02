@@ -4,8 +4,8 @@ from pydantic import BaseModel
 
 
 class Client(BaseModel):
-    expires_at: str
-    days_remaining: int
+    expires_at: str = ""
+    days_remaining: int = 0
     client_id: int
 
 

@@ -74,11 +74,13 @@ class VPNManager(IVPNManager):
 
     # ========== УПРАВЛЕНИЕ ПОДПИСКАМИ ==========
 
-    async def add_client(self, tg_id):
+    async def add_client(self, tg_id) -> tuple[int, bool]:
         client_id = await self.db_manager.get_client(tg_id=tg_id)
+        is_created = False
         if client_id == 0:
             client_id = await self.db_manager.add_client(tg_id=tg_id)
-        return client_id
+            is_created = True
+        return client_id, is_created
 
     async def get_client(self, tg_id: int) -> int:
         client_id = await self.db_manager.get_client(tg_id=tg_id)
@@ -103,9 +105,15 @@ class VPNManager(IVPNManager):
             self.logger.warning(f"No subscription for client: {user_id}")
         return subscription
 
-    async def get_subscription(self, tg_id: int) -> Subscription | None:
-        """Геттер подписки со всех серверов"""
-        sub = await self.db_manager.get_subscription(tg_id=tg_id)
+    async def get_subscription(self, tg_id: int = 0, sub_id:str = "") -> Subscription | None:
+        """Геттер подписки со всех серверов
+        :param sub_id:
+        """
+        sub = {}
+        if tg_id == 0:
+            sub = await self.db_manager.get_subscription(sub_id=sub_id)
+        else:
+            sub = await self.db_manager.get_subscription(tg_id=tg_id)
         if sub:
             sub_obj = Subscription(
                 id=sub["id"],
@@ -239,5 +247,8 @@ class VPNManager(IVPNManager):
         for expired in payload_expired["clients"]:
             self.logger.info(expired)
             sub = await self.get_subscription(tg_id=expired["client_id"])
-            await self.disable_subscription(sub["sub_id"])
+            await self.disable_subscription(sub.subId)
 
+    async def toggle_autorenew(self, sub_id: int, state: bool) -> bool:
+        res = await self.db_manager.toggle_autorenew(sub_id=sub_id, state=state)
+        return res

@@ -10,6 +10,7 @@ from aiogram.client.session.aiohttp import AiohttpSession
 from aiohttp import BasicAuth
 
 from .config import Config
+from .utils import HTTPClient
 
 config = Config()
 
@@ -33,8 +34,12 @@ class BotManager:
         self.dp = Dispatcher(storage=self.storage)
         self.logger.info("creating dispatcher...")
 
-        self.dp["backend_url"] = str(os.getenv("BACKEND_URL"))
-        self.dp["payment_url"] = str(os.getenv("PAYMENT_URL", ""))
+        self.dp["backend_url"] = config.BACKEND_URL
+        self.dp["payment_url"] = config.PAYMENT_URL
+        self.dp["backend_client"] = HTTPClient(
+            base_url=config.BACKEND_URL,
+            secret_token=config.BACKEND_X_SECRET_KEY
+        )
         # dp["backend_url"] = "http://localhost:5000/backend"
 
         self.dp.include_router(start.router)
@@ -58,3 +63,12 @@ class BotManager:
 
     async def send_message(self, tg_id: int, text: str):
         await safe_func.send_message_to_user(bot=self._bot, user_id=tg_id, text=text)
+
+    async def send_message_to_admin(self, text: str):
+        for admin_id in config.ADMIN_IDS:
+            try:
+                await safe_func.send_message_to_user(bot=self._bot, user_id=admin_id, text=text)
+            except Exception as e:
+                self.logger.error(e)
+                return False
+        return True

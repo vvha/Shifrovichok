@@ -1,5 +1,9 @@
 .env
-
+.gitignore
 .idea/
-
+platega-sdk-python/
 bot/gg.py
+doc
+manual.py
+
+init.sql

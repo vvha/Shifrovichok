@@ -126,9 +126,15 @@ class ServerPool(IServerPool):
             raise Exception("Ошибка поиска подписки")
         return Subscription_list[0]
 
-    async def get_server(self, name: str) -> Optional[IServerClient]:
+    def get_server(self, name: str) -> Optional[IServerClient]:
         """Получить конкретный сервер"""
-        return self.servers.get(name)
+        try:
+            server = self.servers.get(name)
+            if server is None:
+                raise KeyError(f"No server with name {name}")
+        except KeyError as e:
+            self.logger.error(str(e))
+            return None
 
     async def get_all_servers(self) -> List[IServerClient]:
         """Получить все серверы"""
@@ -138,3 +144,4 @@ class ServerPool(IServerPool):
         """Обновить статистику серверов если нужно"""
         # TODO: Реализовать кэширование и обновление статистики
         pass
+

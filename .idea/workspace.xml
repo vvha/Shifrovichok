@@ -5,10 +5,59 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="eef03703-7514-4fc1-86a5-a3e478e9ff81" name="Changes" comment="">
+      <change beforePath="$PROJECT_DIR$/.env" beforeDir="false" afterPath="$PROJECT_DIR$/.env" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.gitignore" beforeDir="false" afterPath="$PROJECT_DIR$/.gitignore" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/Shifrovichok.iml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/Shifrovichok.iml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/inspectionProfiles/Project_Default.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/inspectionProfiles/Project_Default.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/misc.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/misc.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/bot/gg.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/gg.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/bot/services/DBManager.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/services/DBManager.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/api/main.py" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/api/routes/tribute.py" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/api/schemas.py" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/api/services/payments.py" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/Config.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/Config.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/api/Router.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/api/Router.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/app.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/app.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/scheduledtasks/expiring.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/scheduledtasks/expiring.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/services/database_control/DBManager.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/services/database_control/DBManager.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/services/interfaces.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/services/interfaces.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/services/vpn_management/ServerPool.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/services/vpn_management/ServerPool.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/services/vpn_management/SubscriptionManager.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/services/vpn_management/SubscriptionManager.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/services/vpn_management/VPNManager.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/services/vpn_management/VPNManager.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/services/vpn_management/XUIServerClient.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/services/vpn_management/XUIServerClient.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/bot/api/Expired.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/api/Expired.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/bot/api/expiring.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/api/expiring.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/bot/bot_manager.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/bot_manager.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/bot/cat.jpg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/bot/config.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/config.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/bot/gg.py" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/bot/handlers/admin.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/handlers/admin.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/bot/handlers/start.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/handlers/start.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/bot/handlers/subscription.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/handlers/subscription.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/bot/keyboards.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/keyboards.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/bot/services/DBManager.py" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/bot/services/DocumentController.py" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/bot/services/vpn_management/HealthChecker.py" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/bot/services/vpn_management/ServerPool.py" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/bot/services/vpn_management/SubscriptionManager.py" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/bot/services/vpn_management/VPNBotService.py" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/bot/services/vpn_management/VPNManager.py" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/bot/services/vpn_management/XUIServerClient.py" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/bot/services/vpn_management/factories.py" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/bot/services/vpn_management/interfaces.py" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/bot/texts.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/texts.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/bot/utils/__init__.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/utils/__init__.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/docker-compose.yml" beforeDir="false" afterPath="$PROJECT_DIR$/docker-compose.yml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/init.sql" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/payment/Config.py" beforeDir="false" afterPath="$PROJECT_DIR$/payment/Config.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/payment/app.py" beforeDir="false" afterPath="$PROJECT_DIR$/payment/app.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/payment/payment_clients/IPayment.py" beforeDir="false" afterPath="$PROJECT_DIR$/payment/payment_clients/IPayment.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/payment/payment_clients/PlategaPayment.py" beforeDir="false" afterPath="$PROJECT_DIR$/payment/payment_clients/PlategaPayment.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/payment/payment_clients/TributePayment.py" beforeDir="false" afterPath="$PROJECT_DIR$/payment/payment_clients/TributePayment.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/payment/utils/__init__.py" beforeDir="false" afterPath="$PROJECT_DIR$/payment/utils/__init__.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/sqldump.sql" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/sqldump1.sql" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/test.py" beforeDir="false" afterPath="$PROJECT_DIR$/test.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -32,7 +81,7 @@
   &quot;associatedIndex&quot;: 0
 }</component>
   <component name="ProjectId" id="397C2XQeTsGyi6KoV3t35g2xBgd" />
-  <component name="ProjectLevelVcsManager" settingsEditedManually="true">
+  <component name="ProjectLevelVcsManager">
     <ConfirmationsSetting value="1" id="Add" />
   </component>
   <component name="ProjectViewState">
@@ -50,15 +99,26 @@
     &quot;Python.main.executor&quot;: &quot;Run&quot;,
     &quot;Python.models.executor&quot;: &quot;Run&quot;,
     &quot;Python.subscription.executor&quot;: &quot;Run&quot;,
+    &quot;Python.test.executor&quot;: &quot;Run&quot;,
     &quot;RunOnceActivity.OpenProjectViewOnStart&quot;: &quot;true&quot;,
     &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.TerminalTabsStorage.copyFrom.TerminalArrangementManager.252&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.git.unshallow&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.typescript.service.memoryLimit.init&quot;: &quot;true&quot;,
+    &quot;ai.playground.ignore.import.keys.banner.in.settings&quot;: &quot;true&quot;,
     &quot;git-widget-placeholder&quot;: &quot;master&quot;,
-    &quot;last_opened_file_path&quot;: &quot;E:/projects/shifrovichok_Vless/Shifrovichok&quot;,
-    &quot;settings.editor.selected.configurable&quot;: &quot;configurable.group.tools&quot;
+    &quot;ignore.virus.scanning.warn.message&quot;: &quot;true&quot;,
+    &quot;last_opened_file_path&quot;: &quot;E:/projects/Shifrovichok&quot;,
+    &quot;nodejs_package_manager_path&quot;: &quot;npm&quot;,
+    &quot;settings.editor.selected.configurable&quot;: &quot;configurable.group.tools&quot;,
+    &quot;vue.rearranger.settings.migration&quot;: &quot;true&quot;
   }
 }</component>
   <component name="RecentsManager">
     <key name="CopyFile.RECENT_KEYS">
+      <recent name="E:\projects\Shifrovichok" />
+      <recent name="E:\projects\Shifrovichok\bot\utils" />
+      <recent name="E:\projects\Shifrovichok\payment\utils" />
       <recent name="E:\projects\shifrovichok_Vless\Shifrovichok" />
       <recent name="E:\projects\shifrovichok_Vless\Shifrovichok\bot" />
     </key>
@@ -70,7 +130,7 @@
       <recent name="E:\projects\shifrovichok_Vless\Shifrovichok\bot\services" />
     </key>
   </component>
-  <component name="RunManager" selected="Python.gg">
+  <component name="RunManager" selected="Python.test">
     <configuration name="DBManager" type="PythonConfigurationType" factoryName="Python" temporary="true" nameIsGenerated="true">
       <module name="Shifrovichok" />
       <option name="ENV_FILES" value="" />
@@ -95,7 +155,7 @@
       <option name="INPUT_FILE" value="" />
       <method v="2" />
     </configuration>
-    <configuration name="VPNManager" type="PythonConfigurationType" factoryName="Python" temporary="true" nameIsGenerated="true">
+    <configuration name="XUIServerClient" type="PythonConfigurationType" factoryName="Python" temporary="true" nameIsGenerated="true">
       <module name="Shifrovichok" />
       <option name="ENV_FILES" value="" />
       <option name="INTERPRETER_OPTIONS" value="" />
@@ -104,13 +164,13 @@
         <env name="PYTHONUNBUFFERED" value="1" />
       </envs>
       <option name="SDK_HOME" value="" />
-      <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$/bot/services/vpn_management" />
+      <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$/backend/services/vpn_management" />
       <option name="IS_MODULE_SDK" value="true" />
       <option name="ADD_CONTENT_ROOTS" value="true" />
       <option name="ADD_SOURCE_ROOTS" value="true" />
       <EXTENSION ID="PythonCoverageRunConfigurationExtension" runner="coverage.py" />
       <option name="RUN_TOOL" value="" />
-      <option name="SCRIPT_NAME" value="$PROJECT_DIR$/bot/services/vpn_management/VPNManager.py" />
+      <option name="SCRIPT_NAME" value="$PROJECT_DIR$/backend/services/vpn_management/XUIServerClient.py" />
       <option name="PARAMETERS" value="" />
       <option name="SHOW_COMMAND_LINE" value="false" />
       <option name="EMULATE_TERMINAL" value="false" />
@@ -143,30 +203,6 @@
       <option name="INPUT_FILE" value="" />
       <method v="2" />
     </configuration>
-    <configuration name="interfaces" type="PythonConfigurationType" factoryName="Python" temporary="true" nameIsGenerated="true">
-      <module name="Shifrovichok" />
-      <option name="ENV_FILES" value="" />
-      <option name="INTERPRETER_OPTIONS" value="" />
-      <option name="PARENT_ENVS" value="true" />
-      <envs>
-        <env name="PYTHONUNBUFFERED" value="1" />
-      </envs>
-      <option name="SDK_HOME" value="" />
-      <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$/bot/services/vpn_management" />
-      <option name="IS_MODULE_SDK" value="true" />
-      <option name="ADD_CONTENT_ROOTS" value="true" />
-      <option name="ADD_SOURCE_ROOTS" value="true" />
-      <EXTENSION ID="PythonCoverageRunConfigurationExtension" runner="coverage.py" />
-      <option name="RUN_TOOL" value="" />
-      <option name="SCRIPT_NAME" value="$PROJECT_DIR$/bot/services/vpn_management/interfaces.py" />
-      <option name="PARAMETERS" value="" />
-      <option name="SHOW_COMMAND_LINE" value="false" />
-      <option name="EMULATE_TERMINAL" value="false" />
-      <option name="MODULE_MODE" value="false" />
-      <option name="REDIRECT_INPUT" value="false" />
-      <option name="INPUT_FILE" value="" />
-      <method v="2" />
-    </configuration>
     <configuration name="main" type="PythonConfigurationType" factoryName="Python" temporary="true" nameIsGenerated="true">
       <module name="Shifrovichok" />
       <option name="ENV_FILES" value="" />
@@ -191,20 +227,45 @@
       <option name="INPUT_FILE" value="" />
       <method v="2" />
     </configuration>
+    <configuration name="test" type="PythonConfigurationType" factoryName="Python" temporary="true" nameIsGenerated="true">
+      <module name="Shifrovichok" />
+      <option name="ENV_FILES" value="" />
+      <option name="INTERPRETER_OPTIONS" value="" />
+      <option name="PARENT_ENVS" value="true" />
+      <envs>
+        <env name="PYTHONUNBUFFERED" value="1" />
+      </envs>
+      <option name="SDK_HOME" value="" />
+      <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$" />
+      <option name="IS_MODULE_SDK" value="true" />
+      <option name="ADD_CONTENT_ROOTS" value="true" />
+      <option name="ADD_SOURCE_ROOTS" value="true" />
+      <EXTENSION ID="PythonCoverageRunConfigurationExtension" runner="coverage.py" />
+      <option name="RUN_TOOL" value="" />
+      <option name="SCRIPT_NAME" value="$PROJECT_DIR$/test.py" />
+      <option name="PARAMETERS" value="" />
+      <option name="SHOW_COMMAND_LINE" value="false" />
+      <option name="EMULATE_TERMINAL" value="false" />
+      <option name="MODULE_MODE" value="false" />
+      <option name="REDIRECT_INPUT" value="false" />
+      <option name="INPUT_FILE" value="" />
+      <method v="2" />
+    </configuration>
     <recent_temporary>
       <list>
+        <item itemvalue="Python.test" />
+        <item itemvalue="Python.XUIServerClient" />
         <item itemvalue="Python.gg" />
         <item itemvalue="Python.main" />
         <item itemvalue="Python.DBManager" />
-        <item itemvalue="Python.interfaces" />
-        <item itemvalue="Python.VPNManager" />
       </list>
     </recent_temporary>
   </component>
   <component name="SharedIndexes">
     <attachedChunks>
       <set>
-        <option value="bundled-python-sdk-50da183f06c8-d3b881c8e49f-com.jetbrains.pycharm.community.sharedIndexes.bundled-PC-233.13135.95" />
+        <option value="bundled-js-predefined-d6986cc7102b-9b0f141eb926-JavaScript-PY-253.31033.139" />
+        <option value="bundled-python-sdk-2653e85de345-6d6dccd035ac-com.jetbrains.pycharm.pro.sharedIndexes.bundled-PY-253.31033.139" />
       </set>
     </attachedChunks>
   </component>
@@ -216,8 +277,24 @@
       <option name="number" value="Default" />
       <option name="presentableId" value="Default" />
       <updated>1770037515241</updated>
+      <workItem from="1782488677140" duration="4337000" />
+      <workItem from="1782547750371" duration="3640000" />
+      <workItem from="1782585159319" duration="1201000" />
+      <workItem from="1783090324048" duration="1261000" />
+      <workItem from="1783171296032" duration="576000" />
+      <workItem from="1783532837117" duration="166000" />
+      <workItem from="1785052755615" duration="12740000" />
+      <workItem from="1785066474332" duration="10263000" />
+      <workItem from="1785092909081" duration="887000" />
+      <workItem from="1785346817423" duration="3602000" />
+      <workItem from="1785409114828" duration="17090000" />
+      <workItem from="1785498586356" duration="1472000" />
+      <workItem from="1785527857028" duration="1003000" />
     </task>
     <servers />
+  </component>
+  <component name="TypeScriptGeneratedFilesManager">
+    <option name="version" value="3" />
   </component>
   <component name="UnknownFeatures">
     <option featureType="com.intellij.fileTypeFactory" implementationName=".env" />
@@ -227,10 +304,26 @@
       <map>
         <entry key="MAIN">
           <value>
-            <State />
+            <State>
+              <option name="FILTERS">
+                <map>
+                  <entry key="branch">
+                    <value>
+                      <list>
+                        <option value="master" />
+                      </list>
+                    </value>
+                  </entry>
+                </map>
+              </option>
+            </State>
           </value>
         </entry>
       </map>
     </option>
+  </component>
+  <component name="com.intellij.coverage.CoverageDataManagerImpl">
+    <SUITE FILE_PATH="coverage/Shifrovichok$test.coverage" NAME="test Coverage Results" MODIFIED="1785500309724" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$" />
+    <SUITE FILE_PATH="coverage/Shifrovichok$XUIServerClient.coverage" NAME="XUIServerClient Coverage Results" MODIFIED="1785061153231" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$/backend/services/vpn_management" />
   </component>
 </project>

@@ -66,13 +66,13 @@ class ServerInfo:
 @dataclass
 class Subscription:
     """Подписка пользователя
-        created_at: datetime.timestamp
-        expiryTime: datetime.timestamp
-        updated_at: datetime.timestamp
+        created_at: datetime.datetime
+        expiryTime: datetime.datetime
+        updated_at: str
     """
 
-    created_at: int
-    expiryTime: int
+    created_at: str
+    expiryTime: str | datetime
     id: str
     subId: str
     tgId: int
@@ -118,7 +118,7 @@ class IServerClient(ABC):
         pass
 
     @abstractmethod
-    async def update_subscription(self, client: Subscription, payload: dict, url: str) -> bool:
+    async def update_subscription(self, payload: dict, url: str, client: Subscription = None) -> bool:
         """Обновить подписку"""
         pass
 
@@ -140,6 +140,22 @@ class IServerClient(ABC):
 
     @abstractmethod
     async def delete_subscription(self, uid: str) -> bool:
+        pass
+
+    @abstractmethod
+    async def attach(self, uid: str, inbounds: list[int]) -> bool:
+        pass
+
+    @abstractmethod
+    async def attach_bulk(self, uidAr: list[str], inbounds: list[int]) -> bool:
+        pass
+
+    @abstractmethod
+    async def detach(self, uid: str, inbounds: list[int]) -> bool:
+        pass
+
+    @abstractmethod
+    async def detach_bulk(self, uidAr: list[str], inbounds: list[int]) -> bool:
         pass
 
 
@@ -184,7 +200,7 @@ class IServerPool(ABC):
         pass
 
     @abstractmethod
-    async def get_server(self, name: str) -> Optional[IServerClient]:
+    def get_server(self, name: str) -> IServerClient:
         """Получить конкретный сервер"""
         pass
 
@@ -234,6 +250,22 @@ class ISubscriptionManager(ABC):
         """Получить подписку по ID (ищет на всех серверах)"""
         pass
 
+    @abstractmethod
+    async def attach(self, uid: str, inbounds: list[int], server_name:str) -> bool:
+        pass
+
+    @abstractmethod
+    async def attach_bulk(self, uidAr: list[str], inbounds: list[int], server_name:str) -> bool:
+        pass
+
+    @abstractmethod
+    async def detach(self, uid: str, inbounds: list[int], server_name:str) -> bool:
+        pass
+
+    @abstractmethod
+    async def detach_bulk(self, uidAr: list[str], inbounds: list[int], server_name:str) -> bool:
+        pass
+
 
 class IHealthChecker(ABC):
     """Интерфейс для проверки здоровья серверов"""
@@ -273,8 +305,10 @@ class IDBManager(ABC):
         pass
 
     @abstractmethod
-    async def get_subscription(self, tg_id: int) -> Dict[str, datetime | str | int | bool] | None:
-        """Вытаскиевает subscription подписки по тг id"""
+    async def get_subscription(self, tg_id: int = 0, sub_id: str = "") -> Dict[str, datetime | str | int | bool] | None:
+        """Вытаскиевает subscription подписки по тг id
+        :param sub_id:
+        """
         pass
 
     @abstractmethod
@@ -330,6 +364,10 @@ class IDBManager(ABC):
         pass
 
     @abstractmethod
+    async def toggle_autorenew(self, sub_id: int, state: bool) -> bool:
+        pass
+
+    @abstractmethod
     async def add_or_update_notified(self, sub_id: int):
         """
         Обновляет записть или добавляет её.
@@ -350,7 +388,7 @@ class IVPNManager(ABC):
         pass
 
     @abstractmethod
-    async def add_client(self, tg_id: int) -> int:
+    async def add_client(self, tg_id: int) -> tuple[int, bool]:
         """ Возвращает id клиента в БД"""
         pass
 
@@ -402,9 +440,10 @@ class IVPNManager(ABC):
         pass
 
     @abstractmethod
-    async def get_subscription(self, tg_id: int) -> Subscription:
+    async def get_subscription(self, tg_id: int = 0, sub_id: str = "") -> Subscription:
         """
 
+        :param sub_id:
         :param tg_id: int
         :returns: id: sub.id,
         user_id: sub.uid,
@@ -441,6 +480,10 @@ class IVPNManager(ABC):
         pass
 
     @abstractmethod
+    async def toggle_autorenew(self, sub_id: int, state: bool) -> bool:
+        pass
+
+    @abstractmethod
     async def is_autorenew(self, sub_id: int) -> bool:
         pass
 
@@ -452,3 +495,5 @@ class IVPNManager(ABC):
     async def notify(self, data: list[dict]):
         """отсылает оповещение через api"""
         pass
+
+    

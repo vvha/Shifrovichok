@@ -3,14 +3,15 @@ from aiogram import Router, types
 from bot.keyboards import KeyboardManager as KBM
 import bot.texts as text
 from bot.config import Config
+from bot.utils import HTTPClient
 from datetime import datetime
 
 router = Router()
 
 PERIOD_CONFIG = {
-    "1": {"price": 179.0, "plan": "MONTH_1", "label": "1 месяц — 179 ₽"},
-    "3": {"price": 499.0, "plan": "MONTH_3", "label": "3 месяца — 499 ₽"},
-    "6": {"price": 999.0, "plan": "MONTH_6", "label": "6 месяцев — 999 ₽"},
+    "1": {"price": 179, "plan": "MONTH_1", "label": "1 месяц — 179 ₽"},
+    "3": {"price": 499, "plan": "MONTH_3", "label": "3 месяца — 499 ₽"},
+    "6": {"price": 999, "plan": "MONTH_6", "label": "6 месяцев — 999 ₽"},
 }
 
 METHODS = {
@@ -44,12 +45,11 @@ async def _call_payment_api(
 
 
 @router.callback_query(lambda c: c.data == "my_subscription")
-async def profile(callback_query: types.CallbackQuery, backend_url: str):
+async def profile(callback_query: types.CallbackQuery, backend_client: HTTPClient):
     tg_id = callback_query.from_user.id
-
-    async with (httpx.AsyncClient() as client):
+    async with backend_client:
         try:
-            response = await client.get(url=f"{backend_url}/subscriptions/{tg_id}")
+            response = await backend_client.get(url=f"/subscriptions/{tg_id}")
             sub = response.json()
             if response.status_code != 200:
                 raise Exception("Subscription not found")
@@ -70,7 +70,7 @@ async def profile(callback_query: types.CallbackQuery, backend_url: str):
 async def pay_for_sub(callback_query: types.CallbackQuery):
     await callback_query.message.delete()
     await callback_query.message.answer(
-        text=text.TEXT_SUBSCRIBE, reply_markup=KBM.payment_tribute(), parse_mode="HTML"
+        text=text.TEXT_SUBSCRIBE, reply_markup=KBM.payment_kb(), parse_mode="HTML"
     )
     await callback_query.answer()
 

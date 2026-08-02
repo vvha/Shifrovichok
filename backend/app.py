@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 import logging
 from backend.services.vpn_management.VPNManager import VPNManager
-from backend.api.Router import router
+from backend.api.Router import router, public_router
 from backend.scheduledtasks.expiring import ExpiringTaskHandler
 
 # Настройка базового логирования
@@ -58,3 +58,4 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(lifespan=lifespan)
 app.include_router(router)
+app.include_router(public_router)

@@ -1,7 +1,7 @@
 import logging
 from datetime import datetime, timedelta, UTC
 from typing import Dict, Any
-from sqlalchemy import select, update
+from sqlalchemy import select, update, or_
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import *
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
@@ -104,14 +104,19 @@ class DBManager(IDBManager):
             self.logger.warning(f"У данного пользователя уже есть подписка {e}")
             return 0
 
-    async def get_subscription(self, tg_id: int) -> Dict[str, datetime | str | int | bool] | None:
+    async def get_subscription(self, tg_id: int = 0, sub_id="") -> Dict[str, datetime | str | int | bool] | None:
         try:
             async with self.SessionLocal() as session:
                 async with session.begin():
                     stmt = (
                         select(VPNSubscriptions)
                         .join(Clients, VPNSubscriptions.uid == Clients.id)
-                        .where(Clients.tg_id == tg_id)
+                        .where(
+                            or_(
+                                Clients.tg_id == tg_id,
+                                VPNSubscriptions.sub_id == sub_id
+                            )
+                        )
                     )
                     sub = (await session.execute(stmt)).scalar_one_or_none()
                     return {
@@ -365,7 +370,22 @@ class DBManager(IDBManager):
                 .where(VPNSubscriptions.id == sub_id)
             )
             result = (await session.execute(stmt)).scalar_one_or_none()
-            return True if result is not None else False
+            return bool(result)
+
+    async def toggle_autorenew(self, sub_id: int, state: bool) -> bool:
+        try:
+            async with self.SessionLocal() as session:
+                stmt = (
+                    update(VPNSubscriptions)
+                    .where(VPNSubscriptions.id == sub_id)
+                    .values(auto_renew=state)
+                )
+                result = await session.execute(stmt)
+                await session.commit()
+            return True
+        except Exception as e:
+            self.logger.error(f"{str(e)}")
+            return False
 
     async def add_or_update_notified(self, sub_id: int):
         """
@@ -401,313 +421,7 @@ class DBManager(IDBManager):
             await session.execute(stmt)
             await session.commit()
 
-    # async def create_subscription(
-    #         self,
-    #         tg_id: int,
-    #         sub_uuid: str,
-    #         sub_id: str,
-    #         expires_at: datetime,
-    #         is_active: bool = True
-    # ) -> Optional[VPNSubscriptions]:
-    #     """
-    #     Создать VPN подписку для клиента.
-    #
-    #     Args:
-    #         tg_id: Telegram ID пользователя
-    #         sub_uuid: UUID подписки
-    #         sub_id: ID подписки
-    #         expires_at: Дата истечения
-    #         is_active: Активна ли подписка
-    #
-    #     Returns:
-    #         Объект VPNSubscriptions или None при ошибке
-    #     """
-    #     try:
-    #         async with self.get_session() as session:
-    #             # Получаем или создаем клиента
-    #             client = session.query(Clients).filter(Clients.tg_id == tg_id).first()
-    #             if not client:
-    #                 client = Clients(tg_id=tg_id)
-    #                 session.add(client)
-    #                 session.flush()
-    #                 self.logger.info(f"Создан новый клиент для подписки: tg_id={tg_id}")
-    #
-    #             # Проверяем, нет ли уже активной подписки
-    #             existing = session.query(VPNSubscriptions) \
-    #                 .filter(VPNSubscriptions.uid == client.id) \
-    #                 .first()
-    #
-    #             if existing:
-    #                 # Обновляем существующую подписку
-    #                 existing.sub_uuid = sub_uuid
-    #                 existing.sub_id = sub_id
-    #                 existing.issued_at = datetime.utcnow()
-    #                 existing.expires_at = expires_at
-    #                 existing.is_active = is_active
-    #
-    #                 subscription = existing
-    #                 self.logger.info(f"Обновлена подписка: id={subscription.id}, client_id={client.id}")
-    #             else:
-    #                 # Создаем новую подписку
-    #                 subscription = VPNSubscriptions(
-    #                     uid=client.id,
-    #                     sub_uuid=sub_uuid,
-    #                     sub_id=sub_id,
-    #                     expires_at=expires_at,
-    #                     is_active=is_active
-    #                 )
-    #                 session.add(subscription)
-    #                 session.flush()
-    #
-    #                 self.logger.info(f"Создана новая подписка: id={subscription.id}, client_id={client.id}")
-    #
-    #             return subscription
-    #
-    #     except IntegrityError as e:
-    #         self.logger.error(f"Ошибка целостности при создании подписки: {e}")
-    #         # Проверяем, какое уникальное ограничение нарушено
-    #         if "sub_uuid" in str(e):
-    #             self.logger.error(f"Подписка с sub_uuid={sub_uuid} уже существует")
-    #         elif "sub_id" in str(e):
-    #             self.logger.error(f"Подписка с sub_id={sub_id} уже существует")
-    #         return None
-    #     except Exception as e:
-    #         self.logger.error(f"Неизвестная ошибка при создании подписки: {e}")
-    #         return None
 
-    # async def get_subscriptions_with_clients(
-    #         self,
-    #         active_only: bool = True,
-    #         limit: int = 100,
-    #         offset: int = 0
-    # ) -> List[VPNSubscriptions]:
-    #     """
-    #     Получить все подписки с клиентами (LEFT JOIN).
-    #
-    #     Args:
-    #         active_only: Только активные подписки
-    #         limit: Максимальное количество записей
-    #         offset: Смещение
-    #
-    #     Returns:
-    #         Список подписок с загруженными клиентами
-    #     """
-    #     try:
-    #         async with self.get_session() as session:
-    #             query = session.query(VPNSubscriptions) \
-    #                 .options(joinedload(VPNSubscriptions.client)) \
-    #                 .order_by(VPNSubscriptions.expires_at.desc())
-    #
-    #             if active_only:
-    #                 query = query.filter(VPNSubscriptions.is_active == True)
-    #
-    #             subscriptions = query.offset(offset).limit(limit).all()
-    #             return subscriptions
-    #
-    #     except Exception as e:
-    #         self.logger.error(f"Ошибка получения подписок с клиентами: {e}")
-    #         return []
-    #
-    # async def update_subscription(
-    #         self,
-    #         subscription_id: int,
-    #         **kwargs
-    # ) -> bool:
-    #     """
-    #     Обновить данные подписки.
-    #
-    #     Args:
-    #         subscription_id: ID подписки
-    #         **kwargs: Поля для обновления
-    #
-    #     Returns:
-    #         True если успешно, False если ошибка
-    #     """
-    #     allowed_fields = {'sub_uuid', 'sub_id', 'expires_at', 'is_active'}
-    #
-    #     # Фильтруем только разрешенные поля
-    #     update_data = {k: v for k, v in kwargs.items() if k in allowed_fields}
-    #
-    #     if not update_data:
-    #         self.logger.warning("Нет полей для обновления")
-    #         return False
-    #
-    #     try:
-    #         async with self.get_session() as session:
-    #             subscription = session.query(VPNSubscriptions) \
-    #                 .filter(VPNSubscriptions.id == subscription_id) \
-    #                 .first()
-    #
-    #             if not subscription:
-    #                 self.logger.error(f"Подписка с id={subscription_id} не найдена")
-    #                 return False
-    #
-    #             # Обновляем поля
-    #             for field, value in update_data.items():
-    #                 setattr(subscription, field, value)
-    #
-    #             session.add(subscription)
-    #             self.logger.info(f"Обновлена подписка id={subscription_id}: {update_data}")
-    #             return True
-    #
-    #     except IntegrityError as e:
-    #         self.logger.error(f"Ошибка целостности при обновлении подписки: {e}")
-    #         return False
-    #     except Exception as e:
-    #         self.logger.error(f"Неизвестная ошибка при обновлении подписки: {e}")
-    #         return False
-    #
-    # async def deactivate_subscription(self, subscription_id: int) -> bool:
-    #     """
-    #     Деактивировать подписку.
-    #
-    #     Args:
-    #         subscription_id: ID подписки
-    #
-    #     Returns:
-    #         True если успешно
-    #     """
-    #     return self.update_subscription(
-    #         subscription_id=subscription_id,
-    #         is_active=False
-    #     )
-    #
-    # async def remove_subscription(self, subscription_id: int) -> bool:
-    #     """
-    #     Удалить подписку.
-    #
-    #     Args:
-    #         subscription_id: ID подписки
-    #
-    #     Returns:
-    #         True если успешно
-    #     """
-    #     try:
-    #         async with self.get_session() as session:
-    #             subscription = session.query(VPNSubscriptions) \
-    #                 .filter(VPNSubscriptions.id == subscription_id) \
-    #                 .first()
-    #
-    #             if not subscription:
-    #                 self.logger.warning(f"Подписка с id={subscription_id} не найдена")
-    #                 return False
-    #
-    #             session.delete(subscription)
-    #             self.logger.info(f"Удалена подписка id={subscription_id}")
-    #             return True
-    #
-    #     except Exception as e:
-    #         self.logger.error(f"Ошибка удаления подписки: {e}")
-    #         return False
-    #
-
-    #
-    # async def get_active_subscriptions_count(self) -> int:
-    #     """
-    #     Получить количество активных подписок.
-    #
-    #     Returns:
-    #         Количество активных подписок
-    #     """
-    #     try:
-    #         async with self.get_session() as session:
-    #             count = session.query(VPNSubscriptions) \
-    #                 .filter(VPNSubscriptions.is_active == True) \
-    #                 .count()
-    #             return count
-    #
-    #     except Exception as e:
-    #         self.logger.error(f"Ошибка получения количества подписок: {e}")
-    #         return 0
-    #
-    # async def get_client_with_subscriptions(self, tg_id: int) -> Optional[Dict[str, Any]]:
-    #     """
-    #     Получить клиента со всеми его подписками.
-    #
-    #     Args:
-    #         tg_id: Telegram ID пользователя
-    #
-    #     Returns:
-    #         Словарь с данными клиента и подписками
-    #     """
-    #     try:
-    #         async with self.get_session() as session:
-    #             client = session.query(Clients) \
-    #                 .options(joinedload(Clients.subscriptions)) \
-    #                 .filter(Clients.tg_id == tg_id) \
-    #                 .first()
-    #
-    #             if not client:
-    #                 return None
-    #
-    #             result = {
-    #                 'client': {
-    #                     'id': client.id,
-    #                     'tg_id': client.tg_id,
-    #                     'created_at': client.created_at
-    #                 },
-    #                 'subscriptions': [
-    #                     {
-    #                         'id': sub.id,
-    #                         'sub_uuid': sub.sub_uuid,
-    #                         'sub_id': sub.sub_id,
-    #                         'issued_at': sub.issued_at,
-    #                         'expires_at': sub.expires_at,
-    #                         'is_active': sub.is_active,
-    #                         'is_expired': sub.is_expired,
-    #                         'days_remaining': sub.days_remaining
-    #                     }
-    #                     for sub in client.subscriptions
-    #                 ]
-    #             }
-    #
-    #             return result
-    #
-    #     except Exception as e:
-    #         self.logger.error(f"Ошибка получения клиента с подписками: {e}")
-    #         return None
-
-    # async def execute_raw_sql(self, sql: str, params: dict = None) -> List[Dict[str, Any]]:
-    #     """
-    #     Выполнить сырой SQL запрос.
-    #
-    #     Args:
-    #         sql: SQL запрос
-    #         params: Параметры запроса
-    #
-    #     Returns:
-    #         Список словарей с результатами
-    #     """
-    #     try:
-    #         async with self.SessionLocal() as session:
-    #             result = session.execute(str(sql), params or {})
-    #
-    #             # Если это SELECT, возвращаем результаты
-    #             if sql.strip().upper().startswith('SELECT'):
-    #                 columns = result.keys()
-    #                 return [dict(zip(columns, row)) for row in result.fetchall()]
-    #             else:
-    #                 return []
-    #
-    #     except Exception as e:
-    #         self.logger.error(f"Ошибка выполнения SQL: {e}")
-    #         return []
-    #
-    # async def health_check(self) -> bool:
-    #     """
-    #     Проверить доступность БД.
-    #
-    #     Returns:
-    #         True если БД доступна
-    #     """
-    #     try:
-    #         async with self.get_session() as session:
-    #             # Простой запрос для проверки
-    #             session.execute(text("SELECT 1"))
-    #             return True
-    #     except Exception as e:
-    #         self.logger.error(f"Ошибка health check: {e}")
-    #       return False
 
 
 # # 3. Утилиты для работы с датами

@@ -44,7 +44,7 @@ class SubscriptionManager(ISubscriptionManager):
     async def remove_subscription(self, subscription_id: str) -> bool:
         try:
             uid = await self.server_pool.get_subscription(sub_id=subscription_id)
-            uid = uid[0].id
+            uid = uid.id
             """Удалить подписку"""
             status = await self.server_pool.remove_subscription(uid=uid)
             return status
@@ -99,3 +99,54 @@ class SubscriptionManager(ISubscriptionManager):
         #         self.logger.error(f"Error searching subscription on {server.name}: {e}")
 
         pass
+
+    
+    async def attach(self, uid: str, inbounds: list[int], server_name: str) -> bool:
+        server = self.server_pool.get_server(server_name)
+        if server:
+            status = await server.attach(uid=uid, inbounds=inbounds)
+            if status:
+                return True
+            else:
+                return False
+        else:
+            self.logger.error(f"Attaching {uid} to {inbounds} on {server_name} failed!")
+            return False
+    
+    async def attach_bulk(self, uidAr: list[str], inbounds: list[int], server_name: str) -> bool:
+        server = self.server_pool.get_server(server_name)
+        if server:
+            status = await server.attach_bulk(uidAr=uidAr, inbounds=inbounds)
+            if status:
+                return True
+            else:
+                return False
+        else:
+            self.logger.error(f"Attaching {uidAr} to {inbounds} on {server_name} failed!")
+            return False
+
+    
+    async def detach(self, uid: str, inbounds: list[int], server_name: str) -> bool:
+        server = self.server_pool.get_server(server_name)
+        if server:
+            status = await server.detach(uid=uid, inbounds=inbounds)
+            if status:
+                return True
+            else:
+                return False
+        else:
+            self.logger.error(f"Detaching {uid} to {inbounds} on {server_name} failed!")
+            return False
+
+    
+    async def detach_bulk(self, uidAr: list[str], inbounds: list[int], server_name: str) -> bool:
+        server = self.server_pool.get_server(server_name)
+        if server:
+            status = await server.detach_bulk(uidAr=uidAr, inbounds=inbounds)
+            if status:
+                return True
+            else:
+                return False
+        else:
+            self.logger.error(f"Detaching {uidAr} to {inbounds} on {server_name} failed!")
+            return False

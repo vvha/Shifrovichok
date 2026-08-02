@@ -2,20 +2,26 @@ from aiogram import Router, types
 from aiogram.filters import CommandStart
 from bot.keyboards import KeyboardManager as KBM
 import bot.texts as text
+from bot.utils import HTTPClient
 import httpx
+
 router = Router()
 
 
 @router.message(CommandStart())
-async def cmd_start(message: types.Message, backend_url: str):
-    async with httpx.AsyncClient() as client:
+async def cmd_start(message: types.Message, backend_client: HTTPClient):
+    async with backend_client:
         tg_id = message.from_user.id
-        response = await client.post(url=f"{backend_url}/clients", json={"tg_id": tg_id})
-    await message.answer(
-        text.TEXT_START,
-        reply_markup=KBM.main_keyboard(),
-        parse_mode="Markdown"
-    )
+        response = await backend_client.post(url=f"/clients", json={"tg_id": tg_id})
+        is_created = response.json().get("is_created")
+        if is_created:
+            response = await backend_client.post(url=f"/subscriptions", json={"tg_id": tg_id, "period": "DAYS_3"})
+
+        await message.answer(
+            text.TEXT_NEW_CLIENT if is_created else text.TEXT_START,
+            reply_markup=KBM.main_keyboard(),
+            parse_mode="HTML"
+        )
 
 
 @router.callback_query(lambda c: c.data == "guide")
@@ -53,7 +59,7 @@ async def back_to_main(callback_query: types.CallbackQuery):
     await callback_query.message.answer(
         text.TEXT_START,
         reply_markup=KBM.main_keyboard(),
-        parse_mode="Markdown"
+        parse_mode="HTML"
     )
 
 

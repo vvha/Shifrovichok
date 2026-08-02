@@ -79,10 +79,10 @@ class KeyboardManager:
         return KeyboardManager.back_keyboard()
 
     @staticmethod
-    def payment_tribute():
+    def payment_kb():
         return InlineKeyboardMarkup(
             inline_keyboard=[
-                [InlineKeyboardButton(text="💳 Оформить через Tribute", url="https://t.me/tribute/app?startapp=sF0H")],
+                # [InlineKeyboardButton(text="💳 Оформить через Tribute", url="https://t.me/tribute/app?startapp=sF0H")],
                 [InlineKeyboardButton(text="🏦 СБП", callback_data="periods")],
                 [InlineKeyboardButton(text=TEXT.BUTTON_BACK, callback_data="back_to_main")]
             ]

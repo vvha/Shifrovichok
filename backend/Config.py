@@ -33,3 +33,4 @@ class Config:
     SUB_CONV_URL: str = str(os.getenv("SUB_CONV_URL"))
     TASK_DAYS_COMPARE: int = int(os.getenv("TASK_DAYS_COMPARE"))
     CHECK_EXPIRY_IMMEDIATELY: bool = get_bool_env("CHECK_EXPIRY_IMMEDIATELY")
+    X_SECRET_KEY: str = str(os.getenv("BACKEND_X_SECRET_KEY"))
