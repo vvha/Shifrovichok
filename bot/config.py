@@ -25,6 +25,7 @@ class Config:
         map(str, os.getenv("TELEGRAM_PROXY", "").split(","))
     ))
 
+    TELEGRAM_PROXY_FOR_BOT: str = os.getenv("TELEGRAM_PROXY_FOR_BOT")
     USE_PROXY: bool = get_bool_env("USE_PROXY_FOR_BOT")
     PAYMENT_URL: str = os.getenv("PAYMENT_URL", "")
     BACKEND_URL: str = os.getenv("BACKEND_URL", "")

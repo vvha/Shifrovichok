@@ -53,26 +53,24 @@ async def profile(callback_query: types.CallbackQuery, backend_client: HTTPClien
             sub = response.json()
             if response.status_code != 200:
                 raise Exception("Subscription not found")
-            expiry_date = datetime.fromisoformat(sub["expiryTime"]).strftime("%d.%m.%Y")
+
+            expiry_datetime = datetime.fromisoformat(sub["expiryTime"])
+
+            if expiry_datetime.tzinfo is not None:
+                expiry_datetime = expiry_datetime.replace(tzinfo=None)
+
+            expiry_date = expiry_datetime.strftime("%d.%m.%Y %H:%M")
+            days_left = (expiry_datetime - datetime.now()).days
 
             sub_url = f"{Config.SUB_CONV_URL}{sub['subId']}"
-            await callback_query.message.delete()
-            await callback_query.message.answer(
-                text=text.get_profile_text(sub_url, expiry_date),
-                reply_markup=KBM.profile(), parse_mode="HTML"
+            is_active = sub["enable"]
+            await callback_query.message.edit_text(
+                text=text.get_profile_text(is_active, sub_url, expiry_date, days_left),
+                reply_markup=KBM.profile(sub_url), parse_mode="HTML"
             )
         except Exception as e:
             print(str(e))
-            await pay_for_sub(callback_query)
-
-
-@router.callback_query(lambda c: c.data == "subscribe")
-async def pay_for_sub(callback_query: types.CallbackQuery):
-    await callback_query.message.delete()
-    await callback_query.message.answer(
-        text=text.TEXT_SUBSCRIBE, reply_markup=KBM.payment_kb(), parse_mode="HTML"
-    )
-    await callback_query.answer()
+            await select_period(callback_query)
 
 
 @router.callback_query(lambda c: c.data == "periods")
@@ -132,27 +130,28 @@ async def card_pay(callback_query: types.CallbackQuery, payment_url: str):
 async def sbp_pay(callback_query: types.CallbackQuery, payment_url: str):
     period = callback_query.data.split("_")[-1]
     tg_id = callback_query.from_user.id
-    await callback_query.answer()
-
-    url = await _call_payment_api(
-        tg_id=tg_id,
-        period=period,
-        method=METHODS["sbp"],
-        payment_url=payment_url,
-    )
-
-    if url:
-        await callback_query.message.edit_text(
-            text="Для оплаты перейдите по ссылке ниже:",
-            reply_markup=types.InlineKeyboardMarkup(
-                inline_keyboard=[
-                    [types.InlineKeyboardButton(text="📲 Оплатить через СБП или QR", url=url)],
-                    [types.InlineKeyboardButton(text="⬅️ Назад", callback_data="periods")],
-                ]
-            ),
+    await callback_query.answer(text="создание ссылки на оплату... ⏳", show_alert=False)
+    try:
+        url = await _call_payment_api(
+            tg_id=tg_id,
+            period=period,
+            method=METHODS["sbp"],
+            payment_url=payment_url,
         )
-    else:
-        await callback_query.message.answer(
+        if url:
+            await callback_query.message.edit_text(
+                text="Для оплаты перейдите по ссылке ниже:",
+                reply_markup=types.InlineKeyboardMarkup(
+                    inline_keyboard=[
+                        [types.InlineKeyboardButton(text="📲 Оплатить через СБП или QR", url=url)],
+                        [types.InlineKeyboardButton(text="⬅️ Назад", callback_data="periods")],
+                    ]
+                ),
+            )
+        else:
+            raise Exception()
+    except Exception as e:
+        await callback_query.message.edit_text(
             text="Не удалось создать ссылку для оплаты. Попробуйте позже.",
             reply_markup=KBM.back_keyboard(),
         )

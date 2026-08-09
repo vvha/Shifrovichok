@@ -26,7 +26,7 @@ class BotManager:
         }
 
         if config.USE_PROXY:
-            proxy_url = config.TELEGRAM_PROXY
+            proxy_url = config.TELEGRAM_PROXY_FOR_BOT
             session = AiohttpSession(proxy=proxy_url)
             bot_kwargs["session"] = session
         self._bot = Bot(**bot_kwargs)

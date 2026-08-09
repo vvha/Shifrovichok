@@ -141,7 +141,7 @@ class XUIServerClient(IServerClient):
                                   protocol: str = "vless", remark: str = "") -> Subscription | None:
         exclude_inbounds_mixed_vps_names = {
             # "Russia LTE VK": 7,
-            "Russia 1": 4
+            "Russia 2": []
         }
 
         """Создать подписку на сервере"""
@@ -163,11 +163,15 @@ class XUIServerClient(IServerClient):
             expiry_date = self._calculate_expiry_date(plan.days)
         else:
             expiry_date = int(expires_at.timestamp()*1000)
+        tenGB = 10737418240
+        traffic_limit = 0
 
         inbound_ids = await self._get_inbounds()
         # если сервера с прокси, то убираем id инбаунда с ним
         if self.name in exclude_inbounds_mixed_vps_names.keys():
-            inbound_ids.pop(inbound_ids.index(exclude_inbounds_mixed_vps_names[self.name]))
+            traffic_limit = tenGB
+            for inboundId in exclude_inbounds_mixed_vps_names[self.name]:
+                inbound_ids.pop(inbound_ids.index(inboundId))
 
         client_data = {
             "id": str(sub_id),
@@ -175,7 +179,7 @@ class XUIServerClient(IServerClient):
             "email": f"{sub_id}",
             "subId": str(sub_id),
             "limitIp": 0,
-            "totalGB": 0,  # Конвертируем в ГБ
+            "totalGB": traffic_limit,  # Конвертируем в ГБ
             "expiryTime": expiry_date,
             "tgId": int(user_tg_id),
             "comment": "",
@@ -293,13 +297,16 @@ class XUIServerClient(IServerClient):
             "enable": True,
             "tgId": client.tgId,
             "subId": client.subId,
-            "reset": client.reset,
+            "reset": 1,
             "comment": client.comment
         }
 
         try:
-            return await self.update_subscription(client=client, payload=payload,
+            renew_response = await self.update_subscription(client=client, payload=payload,
                                                   url=f"/panel/api/clients/update/{client.email}")
+            await self.update_subscription(payload=payload, url=f"/panel/api/clients/resetTraffic/{client.email}")
+            return renew_response
+
         except Exception as e:
             self.logger.error(f"Renew sub {client.subId} of {client.tgId} error in {self.name}: \"{e}\"")
             return False

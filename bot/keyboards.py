@@ -1,18 +1,23 @@
-from aiogram.types import InlineKeyboardMarkup, ReplyKeyboardMarkup, KeyboardButton, InlineKeyboardButton
+from aiogram.types import InlineKeyboardMarkup, ReplyKeyboardMarkup, KeyboardButton, InlineKeyboardButton, WebAppInfo
 from .config import Config
 
 config = Config()
 
 class TEXT:
 
-    BUTTON_SUBSCIPTION = "🔑 Моя подписка"
-    BUTTON_SUBSCRIBE = "💳 Оформить подписку"
+    BUTTON_SUBSCIPTION = "🔐Моя подписка"
+    BUTTON_SUBSCRIBE = "💳 Оформить/продлить подписку"
+
+    BUTTON_INFO = "ℹ️ Информация"
     BUTTON_GUIDE = "📖 Инструкция по использованию"
-    BUTTON_USAGE_POLICY = "📜 Политика использования"
-    BUTTON_SUPPORT = "👨‍💻 Техническая поддержка"
+    BUTTON_USAGE_POLICY = "📄 Правила и документы"
+    BUTTON_SUPPORT = "👨‍💻 Тех. Поддержка"
+
     BUTTON_PROXIES = "🔓 Прокси для Telegram"
 
     BUTTON_BACK = "🔙 Назад в главное меню"
+
+    BUTTON_PREVIOUS = "↩️ Назад"
 
     BUTTON_GUIDE_PHONE = "Телефон (Android/iOS) 📱"
     BUTTON_GUIDE_PC = "Компьютер (Windows) 💻"
@@ -26,13 +31,22 @@ class KeyboardManager:
         return InlineKeyboardMarkup(
             inline_keyboard=[
                 [InlineKeyboardButton(text=TEXT.BUTTON_SUBSCIPTION, callback_data="my_subscription")],
-                [InlineKeyboardButton(text=TEXT.BUTTON_SUBSCRIBE, callback_data="subscribe")],
-                [InlineKeyboardButton(text=TEXT.BUTTON_GUIDE, callback_data="guide")],
-                [InlineKeyboardButton(text=TEXT.BUTTON_USAGE_POLICY, callback_data="usage_policy")],
-                [InlineKeyboardButton(text=TEXT.BUTTON_SUPPORT, callback_data="support")],
+                [InlineKeyboardButton(text=TEXT.BUTTON_INFO, callback_data="info")],
                 [InlineKeyboardButton(text=TEXT.BUTTON_PROXIES, callback_data="tg_proxy")]
             ]
         )
+
+    @staticmethod
+    def info():
+        return InlineKeyboardMarkup(
+            inline_keyboard=[
+                [InlineKeyboardButton(text=TEXT.BUTTON_GUIDE, callback_data="guide")],
+                [InlineKeyboardButton(text=TEXT.BUTTON_USAGE_POLICY, callback_data="usage_policy")],
+                [InlineKeyboardButton(text=TEXT.BUTTON_SUPPORT, callback_data="support")],
+                [InlineKeyboardButton(text=TEXT.BUTTON_BACK, callback_data='back_to_main')]
+            ]
+        )
+
 
     @staticmethod
     def guide():
@@ -41,7 +55,7 @@ class KeyboardManager:
                 [InlineKeyboardButton(text=TEXT.BUTTON_GUIDE_PHONE, callback_data='phone_guide')],
                 [InlineKeyboardButton(text=TEXT.BUTTON_GUIDE_PC, callback_data='pc_guide')],
                 [InlineKeyboardButton(text=TEXT.BUTTON_GUIDE_TV, callback_data='tv_guide')],
-                [InlineKeyboardButton(text=TEXT.BUTTON_BACK, callback_data='back_to_main')]
+                [InlineKeyboardButton(text=TEXT.BUTTON_PREVIOUS, callback_data='info')]
             ]
         )
 
@@ -66,27 +80,39 @@ class KeyboardManager:
         return InlineKeyboardMarkup(
             inline_keyboard=[
                 [InlineKeyboardButton(text="Перейти в чат с поддрежкой", url="https://t.me/shifrsupport")],
-                [InlineKeyboardButton(text=TEXT.BUTTON_BACK, callback_data="back_to_main")]
+                [InlineKeyboardButton(text=TEXT.BUTTON_PREVIOUS, callback_data="info")]
             ]
         )
 
     @staticmethod
-    def profile():
-        return KeyboardManager.back_keyboard()
+    def usage_policy():
+        return InlineKeyboardMarkup(
+            inline_keyboard=[
+                [InlineKeyboardButton(text="🔒 Политика конфиденциальности", url="https://telegra.ph/Usloviya-ispolzovaniya-servisa-ShifrovichokVPN-08-08")],
+                [InlineKeyboardButton(text="📄 Пользовательское соглашение", url="https://telegra.ph/Soglasie-na-obrabotku-personalnyh-dannyh-ShifrovichokVPN-08-08-3")],
+                [InlineKeyboardButton(text=TEXT.BUTTON_PREVIOUS, callback_data="info")]
+            ]
+        )
+
+    @staticmethod
+    def profile(sub_url: str = ""):
+
+        kb = InlineKeyboardMarkup(
+            inline_keyboard=[
+                [InlineKeyboardButton(text=TEXT.BUTTON_SUBSCRIBE, callback_data="periods")],
+                [InlineKeyboardButton(text=TEXT.BUTTON_BACK, callback_data='back_to_main')]
+
+            ]
+        )
+        # if sub_url:
+        #     happ_sub_url = "happ://add/" + sub_url
+        #     kb.inline_keyboard.append([InlineKeyboardButton(text="вставить в Happ", url=happ_sub_url))])
+        return kb
 
     @staticmethod
     def technical_placeholder():
         return KeyboardManager.back_keyboard()
 
-    @staticmethod
-    def payment_kb():
-        return InlineKeyboardMarkup(
-            inline_keyboard=[
-                # [InlineKeyboardButton(text="💳 Оформить через Tribute", url="https://t.me/tribute/app?startapp=sF0H")],
-                [InlineKeyboardButton(text="🏦 СБП", callback_data="periods")],
-                [InlineKeyboardButton(text=TEXT.BUTTON_BACK, callback_data="back_to_main")]
-            ]
-        )
 
     @staticmethod
     def period_keyboard():
@@ -95,7 +121,7 @@ class KeyboardManager:
                 [InlineKeyboardButton(text="1 месяц — 179 ₽", callback_data="period_1")],
                 [InlineKeyboardButton(text="3 месяца — 499 ₽", callback_data="period_3")],
                 [InlineKeyboardButton(text="6 месяцев — 999 ₽", callback_data="period_6")],
-                [InlineKeyboardButton(text="⬅️ Назад", callback_data="subscribe")],
+                [InlineKeyboardButton(text="⬅️ Назад", callback_data="my_subscription")],
             ]
         )
 

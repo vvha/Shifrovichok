@@ -12,9 +12,14 @@ class Clients(Base):
     __tablename__ = "clients"
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    # uid: Mapped[int] = mapped_column(String, unique=True, nullable=False)
     tg_id: Mapped[int] = mapped_column(BigInteger, nullable=False, unique=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(UTC))
-
+    # tg_user_name: Mapped[str] = mapped_column(String, nullable=False, unique=False)
+    # login: Mapped[str] = mapped_column(String, nullable=True, unique=True)
+    # email: Mapped[str] = mapped_column(String, nullable=False, unique=True)
+    # password: Mapped[str] = mapped_column(String, nullable=False, unique=False)
+    # role: Mapped[str] = mapped_column(String, nullable=False, unique=False, default= "new")
 
 
 class VPNSubscriptions(Base):
@@ -67,3 +72,16 @@ class Notifications(Base):
                                                   default=lambda: datetime.now(UTC), onupdate=lambda: datetime.now(UTC))
     sub_id: Mapped[int] = mapped_column(ForeignKey("vpn_subscriptions.id", ondelete="CASCADE"),
                                         nullable=False, unique=True)
+
+
+class Paymnente(Base):
+
+    __tablename__ = "payments"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    date: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    amount: Mapped[float] = mapped_column(Integer, nullable=False)
+    payment_system: Mapped[str] = mapped_column(nullable=False)
+    returned_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    is_returned: Mapped[bool] = mapped_column(nullable=False, default=False)
+

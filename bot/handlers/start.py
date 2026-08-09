@@ -3,7 +3,6 @@ from aiogram.filters import CommandStart
 from bot.keyboards import KeyboardManager as KBM
 import bot.texts as text
 from bot.utils import HTTPClient
-import httpx
 
 router = Router()
 
@@ -24,8 +23,14 @@ async def cmd_start(message: types.Message, backend_client: HTTPClient):
         )
 
 
+@router.callback_query(lambda c: c.data == "info")
+async def info_callback(callback_query: types.CallbackQuery):
+    await callback_query.message.delete()
+    await callback_query.message.answer(text=text.TEXT_INFO, reply_markup=KBM.info(), parse_mode="Markdown")
+    await callback_query.answer()
+
 @router.callback_query(lambda c: c.data == "guide")
-async def about_callback(callback_query: types.CallbackQuery):
+async def guide_callback(callback_query: types.CallbackQuery):
     await callback_query.message.delete()
     await callback_query.message.answer(text=text.GUIDE_MAIN, reply_markup=KBM.guide(), parse_mode="Markdown")
     await callback_query.answer()
@@ -66,7 +71,7 @@ async def back_to_main(callback_query: types.CallbackQuery):
 @router.callback_query(lambda c: c.data == "usage_policy")
 async def usage_policy(callback_query: types.CallbackQuery):
     await callback_query.message.delete()
-    await callback_query.message.answer(text=text.TEXT_USAGE_POLICY, reply_markup=KBM.back_keyboard(), parse_mode="HTML")
+    await callback_query.message.answer(text=text.TEXT_USAGE_POLICY, reply_markup=KBM.usage_policy(), parse_mode="HTML")
     await callback_query.answer()
 
 
