@@ -24,8 +24,6 @@ class PlategaPayment(IPayment):
 
             self.logger.info(f"Pending new subscription: {payload}")
             response = await client.post(url=f"{self.backend_url}/subscriptions", json=payload)
-            print(client.base_url)
-            print(client.secret_token)
             if response.status_code == 200:
                 self.logger.info(f"Renew subscription success.")
             if response.status_code == 200:
@@ -64,5 +62,9 @@ class PlategaPayment(IPayment):
             #     self.logger.error(f"Disable subscription error. {response.status_code}")
             #     return False
 
+
     async def pend_trial(self, tg_id: int, period: str = None, plan: str = None) -> bool:
         return False
+
+    async def pend_adding_traffic(self, tg_id, totalBG):
+        pass

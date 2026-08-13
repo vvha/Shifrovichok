@@ -63,14 +63,15 @@ def setup_logging():
 
 
 class CreatePaymentRequest(BaseModel):
+    transaction_id: int
     tg_id: int
-    uid: int = 0
+    type: str
     period: str
     sum: float
     method: int = Platega.METHOD_SBP_QR | Platega.METHOD_CARDS_RUB | Platega.METHOD_CRYPTO
 
 
-@app.post("/payment/create_payment")
+@app.post("/create_payment")
 async def create_payment(data: CreatePaymentRequest):
     try:
         platega_client = Platega(

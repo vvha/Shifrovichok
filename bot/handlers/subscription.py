@@ -36,7 +36,7 @@ async def _call_payment_api(
     }
     async with httpx.AsyncClient() as client:
         response = await client.post(
-            url=f"{payment_url}/webhook/payment/create_payment",
+            url=f"{payment_url}/webhook/platega/create_payment",
             json=payload,
         )
     if response.status_code == 200:

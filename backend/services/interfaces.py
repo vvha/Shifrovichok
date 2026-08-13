@@ -1,6 +1,6 @@
 from typing import List, Dict, Any, Optional
 from datetime import datetime
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 from abc import ABC, abstractmethod
 
@@ -63,42 +63,137 @@ class ServerInfo:
     last_check: datetime
 
 
+def default_factory(param):
+    pass
+
+
 @dataclass
 class Subscription:
-    """Подписка пользователя
-        created_at: datetime.datetime
-        expiryTime: datetime.datetime
-        updated_at: str
-    """
-
-    created_at: str
-    expiryTime: str | datetime
-    id: str
-    subId: str
-    tgId: int
+    email: str
+    id: int = 0
+    subId: str = ""
+    uuid: str = ""
     password: str = ""
     auth: str = ""
-    limitIp: int = 0
-    reset: int = 0
-    email: str = ""
-    enable: bool = True
     flow: str = ""
-    totalGB: float = 0
-    updated_at: int = 0
+    security: str = ""
+    privateKey: str = ""
+    publicKey: str = ""
+    allowedIPs: list[str] = field(default_factory=list)
+    preSharedKey: str = ""
+    keepAlive: int = 0
+    secret: str = ""
+    adTag: str = ""
+    limitIp: int = 0
+    totalGB: int = 0
+    expiryTime: int = 0
+    enable: bool = True
+    tgId: int = 0
+    group: str = ""
     comment: str = ""
+    reset: int = 0
+    createdAt: int = 0
+    updatedAt: int = 0
+    reverse: Any = None
+
+    externalLinks: list = None
+    inboundIds: list[int] = None
+    usedTraffic: int = 0
+
+    def __post_init__(self):
+        if self.externalLinks is None:
+            self.externalLinks = []
+
+        if self.inboundIds is None:
+            self.inboundIds = []
+
+    def to_xui(self) -> dict:
+        return {
+            "email": self.email,
+            "subId": self.subId,
+            "uuid": self.uuid,
+            "password": self.password,
+            "auth": self.auth,
+            "flow": self.flow,
+            "security": self.security,
+            "privateKey": self.privateKey,
+            "publicKey": self.publicKey,
+            "allowedIPs": self.allowedIPs,
+            "preSharedKey": self.preSharedKey,
+            "keepAlive": self.keepAlive,
+            "secret": self.secret,
+            "adTag": self.adTag,
+            "limitIp": self.limitIp,
+            "totalGB": self.totalGB,
+            "expiryTime": self.expiryTime,
+            "enable": self.enable,
+            "tgId": self.tgId,
+            "group": self.group,
+            "comment": self.comment,
+            "reset": self.reset,
+            "createdAt": self.createdAt,
+            "updatedAt": self.updatedAt,
+            "reverse": self.reverse,
+        }
+
+    @classmethod
+    def from_xui(cls, data: dict) -> "Subscription":
+        client = data["client"].copy()
+        client.pop("id", None)
+        res = cls(
+            **client,
+            externalLinks=data.get("externalLinks", []),
+            inboundIds=data.get("inboundIds", []),
+            usedTraffic=data.get("usedTraffic", 0),
+        )
+        allowedIPs = data.get("allowedIPs", [])
+        res.allowedIPs = allowedIPs if allowedIPs else []
+        return res
+
+
+@dataclass
+class SubscriptionUpdate:
+    email: str
+    subId: str | None = None
+    uuid: str | None = None
+
+    password: str | None = None
+    auth: str | None = None
+    flow: str | None = None
+    security: str | None = None
+
+    privateKey: str | None = None
+    publicKey: str | None = None
+    allowedIPs: list[str] | None = None
+    preSharedKey: str | None = None
+
+    keepAlive: int | None = None
+    secret: str | None = None
+    adTag: str | None = None
+    limitIp: int | None = None
+
+    totalGB: int | None = None
+    expiryTime: int | None = None
+    enable: bool | None = None
+    tgId: int | None = None
+
+    group: str | None = None
+    comment: str | None = None
+    reset: int | None = None
+
+    reverse: Any = None
+
+    externalLinks: list[Any] | None = None
+    inboundIds: list[int] | None = None
+
+
+    usedTraffic: int | None = None
 
 # ========== ИНТЕРФЕЙСЫ ==========
 
 class IServerClient(ABC):
     """Интерфейс клиента для работы с 3x-ui API"""
 
-    @abstractmethod
-    async def connect(self) -> bool:
-        pass
-
-    @abstractmethod
-    async def disconnect(self):
-        pass
 
     @abstractmethod
     async def get_server_info(self) -> ServerInfo:
@@ -113,12 +208,12 @@ class IServerClient(ABC):
         pass
 
     @abstractmethod
-    async def get_subscription(self, subscription_id: str) -> Subscription | None:
+    async def get_subscription(self, subscription_id: str = "", tg_id=0) -> Subscription | None:
         """Получить подписку по ID"""
         pass
 
     @abstractmethod
-    async def update_subscription(self, payload: dict, url: str, client: Subscription = None) -> bool:
+    async def update_subscription(self, url: str, new_subscription: Subscription | SubscriptionUpdate, patch: bool = True) -> bool:
         """Обновить подписку"""
         pass
 
@@ -139,7 +234,7 @@ class IServerClient(ABC):
 
 
     @abstractmethod
-    async def delete_subscription(self, uid: str) -> bool:
+    async def delete_subscription(self, subscription_id: str) -> bool:
         pass
 
     @abstractmethod
@@ -173,8 +268,8 @@ class IServerPool(ABC):
         pass
 
     @abstractmethod
-    async def renew_subscription(self, subId: str, expires_at: datetime = None,
-                                 plan: SubscriptionPeriod = None) -> Subscription | None:
+    async def renew_subscription(self, subId: str, expires_at: datetime | None = None,
+                                 plan: SubscriptionPeriod | None = None) -> bool:
         pass
 
     @abstractmethod
@@ -249,6 +344,11 @@ class ISubscriptionManager(ABC):
     async def get_subscription(self, subscription_id: str) -> Subscription:
         """Получить подписку по ID (ищет на всех серверах)"""
         pass
+
+    @abstractmethod
+    async def change_traffic(self, uid: str, add_gb: int) -> bool:
+        pass
+
 
     @abstractmethod
     async def attach(self, uid: str, inbounds: list[int], server_name:str) -> bool:
@@ -447,7 +547,7 @@ class IVPNManager(ABC):
         :param tg_id: int
         :returns: id: sub.id,
         user_id: sub.uid,
-        sub_id,
+        subId,
         sub_uuid,
         issued_at: datetime,
         expires_at: datetime,
@@ -495,5 +595,6 @@ class IVPNManager(ABC):
     async def notify(self, data: list[dict]):
         """отсылает оповещение через api"""
         pass
+
 
     

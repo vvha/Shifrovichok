@@ -42,8 +42,8 @@ class KeyboardManager:
             inline_keyboard=[
                 [InlineKeyboardButton(text=TEXT.BUTTON_GUIDE, callback_data="guide")],
                 [InlineKeyboardButton(text=TEXT.BUTTON_USAGE_POLICY, callback_data="usage_policy")],
-                [InlineKeyboardButton(text=TEXT.BUTTON_SUPPORT, callback_data="support")],
-                [InlineKeyboardButton(text=TEXT.BUTTON_BACK, callback_data='back_to_main')]
+                [InlineKeyboardButton(text="🧑‍💻Тех. Поддержка", url="https://t.me/shifrsupport")],
+                [InlineKeyboardButton(text=TEXT.BUTTON_PREVIOUS, callback_data='back_to_main')]
             ]
         )
 
@@ -75,14 +75,14 @@ class KeyboardManager:
             ]
         )
 
-    @staticmethod
-    def support():
-        return InlineKeyboardMarkup(
-            inline_keyboard=[
-                [InlineKeyboardButton(text="Перейти в чат с поддрежкой", url="https://t.me/shifrsupport")],
-                [InlineKeyboardButton(text=TEXT.BUTTON_PREVIOUS, callback_data="info")]
-            ]
-        )
+    # @staticmethod
+    # def support():
+    #     return InlineKeyboardMarkup(
+    #         inline_keyboard=[
+    #             [InlineKeyboardButton(text="Перейти в чат с поддрежкой", url="https://t.me/shifrsupport")],
+    #             [InlineKeyboardButton(text=TEXT.BUTTON_PREVIOUS, callback_data="info")]
+    #         ]
+    #     )
 
     @staticmethod
     def usage_policy():
@@ -100,7 +100,7 @@ class KeyboardManager:
         kb = InlineKeyboardMarkup(
             inline_keyboard=[
                 [InlineKeyboardButton(text=TEXT.BUTTON_SUBSCRIBE, callback_data="periods")],
-                [InlineKeyboardButton(text=TEXT.BUTTON_BACK, callback_data='back_to_main')]
+                [InlineKeyboardButton(text=TEXT.BUTTON_PREVIOUS, callback_data='back_to_main')]
 
             ]
         )

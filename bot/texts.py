@@ -153,7 +153,6 @@ def get_profile_text(is_active: bool,  sub_link: str, expiry_date: str, days_lef
 
 <i>⚠️ Не передавайте ссылку другим — она предоставляет доступ к вашей подписке.</i>
 
-Спасибо, что пользуетесь нашим сервисом 💙
 """
 
 PAYMENT_PLACEHOLDER = """<b>💳 Оформление подписки</b>
@@ -175,10 +174,10 @@ PAYMENT_PLACEHOLDER = """<b>💳 Оформление подписки</b>
 Спасибо за понимание 💙
 """
 
-def get_support_text(SUPPORT_USERNAME: str):
-    return f'''<b>🆘 Служба поддержки</b>\n
-    Нажмите кнопку ниже, чтобы перейти в чат с поддержкой.\n
-    Или скопируйте username: <code>{SUPPORT_USERNAME}</code>'''
+# def get_support_text(SUPPORT_USERNAME: str):
+#     return f'''<b>🆘 Служба поддержки</b>\n
+#     Нажмите кнопку ниже, чтобы перейти в чат с поддержкой.\n
+#     Или скопируйте username: <code>{SUPPORT_USERNAME}</code>'''
 
 
 TELEGRAM_PROXIES = """
@@ -199,6 +198,7 @@ TELEGRAM_PROXIES = """
 """
 
 
-TEXT_INFO = ''' ℹ️ *Информация*
+TEXT_INFO = ''' ℹ️ *Полезная информация*
+Всё, что может понадобиться при использовании Шифровичка, находится здесь: инструкции, документы и помощь технической поддержки.
     
 '''

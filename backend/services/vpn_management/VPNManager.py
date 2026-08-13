@@ -46,9 +46,6 @@ class VPNManager(IVPNManager):
     def db_manager(self) -> IDBManager:
         return self._services["db_manager"]
 
-    @property
-    def health_checker(self) -> IHealthChecker:
-        return self._services["health_checker"]
 
     # ========== УПРАВЛЕНИЕ СЕРВЕРАМИ ==========
 
@@ -97,10 +94,10 @@ class VPNManager(IVPNManager):
 
         subscription = await self.subscription_manager.create_subscription(user_id=str(user_id), sub_id=sub_id,
                                                                            plan=plan, expires_at=expires_at)
-        if subscription:
+        if not subscription:
             status = await self.db_manager.add_subscription(tg_id=subscription.tgId, sub_id=subscription.subId,
-                                                            sub_uuid=subscription.subId,
-                                                            plan=plan, expires_at=expires_at, auto_renew=auto_renew)
+                                                        sub_uuid=subscription.subId,
+                                                        plan=plan, expires_at=expires_at, auto_renew=auto_renew)
         if subscription is None:
             self.logger.warning(f"No subscription for client: {user_id}")
         return subscription
@@ -115,20 +112,16 @@ class VPNManager(IVPNManager):
         else:
             sub = await self.db_manager.get_subscription(tg_id=tg_id)
         if sub:
+            # Он возвращает createdAt, updatedAt и expiryTime в datetime.datetime!!!!!!!
             sub_obj = Subscription(
                 id=sub["id"],
+                email=sub["sub_id"],
                 subId=sub["sub_id"],
                 tgId=tg_id,
-                created_at=sub["issued_at"],
+                createdAt=sub["issued_at"],
                 expiryTime=sub["expires_at"],
                 enable=sub["is_active"],
-                updated_at=sub["updated_at"],
-                limitIp=0,
-                reset=0,
-                totalGB=0,
-                email="",
-                flow="",
-                comment=""
+                updatedAt=sub["updated_at"]
             )
             return sub_obj
         else:

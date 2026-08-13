@@ -25,8 +25,7 @@ async def cmd_start(message: types.Message, backend_client: HTTPClient):
 
 @router.callback_query(lambda c: c.data == "info")
 async def info_callback(callback_query: types.CallbackQuery):
-    await callback_query.message.delete()
-    await callback_query.message.answer(text=text.TEXT_INFO, reply_markup=KBM.info(), parse_mode="Markdown")
+    await callback_query.message.edit_text(text=text.TEXT_INFO, reply_markup=KBM.info(), parse_mode="Markdown")
     await callback_query.answer()
 
 @router.callback_query(lambda c: c.data == "guide")
@@ -75,11 +74,11 @@ async def usage_policy(callback_query: types.CallbackQuery):
     await callback_query.answer()
 
 
-@router.callback_query(lambda c: c.data == "support")
-async def support(callback_query: types.CallbackQuery):
-    await callback_query.message.delete()
-    await callback_query.message.answer(text=text.get_support_text("@shifrsupport"), reply_markup=KBM.support(), parse_mode="HTML")
-    await callback_query.answer()
+# @router.callback_query(lambda c: c.data == "support")
+# async def support(callback_query: types.CallbackQuery):
+#     await callback_query.message.delete()
+#     await callback_query.message.answer(text=text.get_support_text("@shifrsupport"), reply_markup=KBM.support(), parse_mode="HTML")
+#     await callback_query.answer()
 
 @router.callback_query(lambda c: c.data == "tg_proxy")
 async def tg_proxy_list(callback_query: types.CallbackQuery):

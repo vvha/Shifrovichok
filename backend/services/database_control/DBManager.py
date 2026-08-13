@@ -119,6 +119,7 @@ class DBManager(IDBManager):
                         )
                     )
                     sub = (await session.execute(stmt)).scalar_one_or_none()
+
                     return {
                         "id": sub.id,
                         "user_id": sub.uid,

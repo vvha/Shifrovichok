@@ -1,5 +1,5 @@
 import logging
-import datetime
+from datetime import datetime
 from typing import Dict, List, Optional, Any
 from backend.services.interfaces import IServerPool, IServerClient, ServerInfo
 from backend.services.vpn_management.XUIServerClient import XUIServerClient, SubscriptionPeriod, Subscription
@@ -45,7 +45,6 @@ class ServerPool(IServerPool):
         """Удалить сервер из пула"""
         try:
             if name in self.servers:
-                await self.servers[name].disconnect()
                 del self.servers[name]
                 self.logger.info(f"Removed server: {name}")
                 return True
@@ -79,21 +78,24 @@ class ServerPool(IServerPool):
     async def renew_subscription(self, subId: str, expires_at: datetime = None,
                                  plan: SubscriptionPeriod = None) -> bool:
         status_array: list[bool] = []
+        cur_serv_name: str = ""
         try:
             for name, server in self.servers.items():
+                cur_serv_name = name
                 status_array.append(await server.renew_subscription(subscription_id=subId, plan=plan, expires_at=expires_at))
             self.logger.info(f"Subscription renewed: {subId}")
-            if status_array:
-                return all(status_array)
+
+            return all(status_array) if status_array else False
+
         except Exception as e:
-            self.logger.error(f"Error renewing on {name}: {str(e)}")
+            self.logger.error(f"Error renewing on {cur_serv_name}: {str(e)}")
             return False
 
     async def remove_subscription(self, uid: str) -> bool:
         status: list[bool] = []
         for name, server in self.servers.items():
             try:
-                status.append(await server.delete_subscription(uid=uid))
+                status.append(await server.delete_subscription(subscription_id=uid))
             except Exception as e:
                 self.logger.error(f"Error removing from {name}: {str(e)}")
         return all(status)
