@@ -1,13 +1,16 @@
 import logging
 from datetime import datetime
 from typing import Dict, List, Optional, Any
-from backend.services.interfaces import IServerPool, IServerClient, ServerInfo
+
+from backend.Config import Config
+from backend.services.interfaces import IServerPool, IServerClient, ServerInfo, TrafficInfo
 from backend.services.vpn_management.XUIServerClient import XUIServerClient, SubscriptionPeriod, Subscription
 
 
 def create_url(domain: str, port: str, route: str):
     return f"https://{domain}:{port}/{route}"
 
+config: Config = Config()
 
 class ServerPool(IServerPool):
     """Пул серверов с балансировкой нагрузки"""
@@ -19,6 +22,7 @@ class ServerPool(IServerPool):
         self.server_stats: Dict[str, ServerInfo] = {}
         self.logger = logging.getLogger("ServerPool")
         self.logger.setLevel(logging.INFO)
+        self.servers_with_traffic_limit = config.SERVERS_WITH_LIMIT_LIST
 
     @classmethod
     def get_instance(cls):
@@ -26,14 +30,12 @@ class ServerPool(IServerPool):
             cls._instance = ServerPool()
         return cls._instance
 
-    async def add_server(self, name: str,  config: Dict[str, Any]) -> bool:
+    async def add_server(self, name: str, clients_config: Dict[str, Any]) -> bool:
         """Добавить сервер в пул"""
         try:
             if name in self.servers:
                 raise ValueError(f"Server {name} already exists")
-            # url = create_url(domain=config["domain"], port=config["port"], route=config["route"])
-            client = XUIServerClient(name=name, url=config["url"], bearer=config["api_token"])
-            # await client.connect()
+            client = XUIServerClient(name=name, url=clients_config["url"], bearer=clients_config["api_token"])
 
             self.servers[name] = client
             self.logger.info(f"Added server: {name}")
@@ -55,36 +57,53 @@ class ServerPool(IServerPool):
             return False
 
     async def create_subscription(self, user_id: str, subId: str, expires_at: datetime = None,
-                                  plan: SubscriptionPeriod = None) -> Subscription | None:
+                                  plan: SubscriptionPeriod = None) -> tuple[Subscription, int] | None:
         Subscriptions_array: list[Subscription] = []
+        totalGB=0
         try:
             for name, server in self.servers.items():
                 try:
-                    Subscriptions_array.append(await server.create_subscription(
+                    sub, base_traffic = await server.create_subscription(
                         uid=subId, sub_id=subId, expires_at=expires_at,
                         plan=plan,user_tg_id=user_id
-                    ))
+                    )
+                    if name in self.servers_with_traffic_limit:
+                        totalGB = base_traffic
+                    Subscriptions_array.append(sub)
 
                     self.logger.info(f"{name} - key created")
                 except Exception as e:
                     self.logger.error(f"{str(e)}")
                     return None
             self.logger.info(f"Subscription created: {Subscriptions_array[0]}")
-            return Subscriptions_array[0]
+            return (Subscriptions_array[0], totalGB)
         except Exception as e:
             self.logger.error(str(e))
             return None
 
-    async def renew_subscription(self, subId: str, expires_at: datetime = None,
-                                 plan: SubscriptionPeriod = None) -> bool:
+    async def renew_subscription(self, subId: str, traffic_by_sub: int, traffic_extended: int, expires_at: datetime = None,
+                                 plan: SubscriptionPeriod = None) -> TrafficInfo:
         status_array: list[bool] = []
         cur_serv_name: str = ""
+        traffic_info = TrafficInfo(0, 0)
         try:
             for name, server in self.servers.items():
                 cur_serv_name = name
-                status_array.append(await server.renew_subscription(subscription_id=subId, plan=plan, expires_at=expires_at))
+                kwargs = {
+                    "subscription_id": subId,
+                    "plan": plan,
+                    "expires_at": expires_at
+                }
+                if name in self.servers_with_traffic_limit:
+                    kwargs["traffic_extended"] = traffic_extended
+                    kwargs["traffic_by_sub"] = traffic_by_sub
+                response = await server.renew_subscription(**kwargs)
+                if isinstance(response, TrafficInfo):
+                    traffic_info = response
+                else:
+                    status_array.append(response)
             self.logger.info(f"Subscription renewed: {subId}")
-
+            return traffic_info
             return all(status_array) if status_array else False
 
         except Exception as e:
@@ -147,3 +166,51 @@ class ServerPool(IServerPool):
         # TODO: Реализовать кэширование и обновление статистики
         pass
 
+    async def increase_traffic(self, email: str, total_bytes: int) -> int | None:
+        """
+        Увеличить трафик пользователя на всех серверах, где это поддерживается.
+
+        Метод проходит по всем доступным серверам, проверяет, есть ли у них
+        поддержка изменения лимита трафика, и применяет новые значения.
+
+        Args:
+            email (str): Email пользователя, которому нужно увеличить трафик.
+            total_bytes (int): Новое общее значение трафика в гигабайтах,
+                которое будет установлено для пользователя.
+
+        Returns:
+            int | None:
+                - Успех: новое значение трафика (в ГБ) на первом успешно обновлённом сервере
+                - Ошибка: None, если не удалось обновить трафик ни на одном сервере
+
+        Raises:
+            Exception: В случае критической ошибки (логируется, но не пробрасывается наружу)
+
+        Note:
+            - Метод обновляет только серверы из списка `self.servers_with_traffic_limit`
+            - Обновление считается успешным, если хотя бы один сервер вернул новое значение
+            - Возвращается значение с первого успешно обновлённого сервера
+            - В случае ошибки на одном из серверов, остальные продолжают обрабатываться
+
+
+        Logging:
+            - Warning: Если не удалось обновить трафик на конкретном сервере
+            - Error: Если не удалось обновить трафик ни на одном сервере
+        """
+        try:
+            total_list: list[int] = []
+            for name, server in self.servers.items():
+                if name in self.servers_with_traffic_limit:
+                    total = await server.increase_traffic(email, total_bytes)
+                    if total:
+                        total_list.append(total)
+                    else:
+                        self.logger.warning(f"Error traffic increasing on {name} with user {email}")
+
+            if not total_list:
+                raise Exception(f"Error traffic increasing on all servers with user {email}")
+            return total_list[0]
+
+        except Exception as e:
+            self.logger.error(str(e))
+            return None

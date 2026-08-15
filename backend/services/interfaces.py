@@ -5,6 +5,7 @@ from enum import Enum
 from abc import ABC, abstractmethod
 
 
+
 class ServerStatus(Enum):
     """Статус сервера"""
     ONLINE = "online"
@@ -49,6 +50,12 @@ class SubscriptionPeriod(str, Enum):
             return value * 7
         else:  # DAYS
             return value
+
+@dataclass
+class TrafficInfo:
+
+    traffic_by_sub: int
+    traffic_extended: int
 
 
 @dataclass
@@ -203,7 +210,7 @@ class IServerClient(ABC):
     @abstractmethod
     async def create_subscription(self, uid: str, sub_id: str, expires_at: datetime = None,
                                   plan: SubscriptionPeriod = None, user_tg_id: str = "", protocol: str = "vless",
-                                  remark: str = "") -> Subscription | None:
+                                  remark: str = "") -> tuple[Subscription, int] | None:
         """Создать подписку на сервере"""
         pass
 
@@ -218,8 +225,8 @@ class IServerClient(ABC):
         pass
 
     @abstractmethod
-    async def renew_subscription(self, subscription_id: str, expires_at: datetime = None,
-                                 plan: SubscriptionPeriod = None) -> bool:
+    async def renew_subscription(self, subscription_id: str,  traffic_by_sub: int = 0, traffic_extended: int = 0,
+                                 expires_at: datetime = None, plan: SubscriptionPeriod = None) -> TrafficInfo | bool:
         pass
 
     @abstractmethod
@@ -253,6 +260,21 @@ class IServerClient(ABC):
     async def detach_bulk(self, uidAr: list[str], inbounds: list[int]) -> bool:
         pass
 
+    @abstractmethod
+    async def reset_traffic(self, email:str) -> bool:
+        pass
+
+    @abstractmethod
+    async def increase_traffic(self, uid: str, amount: int) -> int | None:
+
+        """
+
+        :param uid:
+        :param amount:
+        :return: new_total traffic
+        """
+        pass
+
 
 class IServerPool(ABC):
     """Интерфейс пула серверов"""
@@ -260,7 +282,7 @@ class IServerPool(ABC):
 
     @abstractmethod
     async def create_subscription(self, user_id: str, subId: str, expires_at: datetime = None,
-                                  plan: SubscriptionPeriod = None) -> Subscription | None:
+                                  plan: SubscriptionPeriod = None) -> tuple[Subscription, int] | None:
         pass
 
     @abstractmethod
@@ -268,8 +290,8 @@ class IServerPool(ABC):
         pass
 
     @abstractmethod
-    async def renew_subscription(self, subId: str, expires_at: datetime | None = None,
-                                 plan: SubscriptionPeriod | None = None) -> bool:
+    async def renew_subscription(self, subId: str, traffic_by_sub: int, traffic_extended: int, expires_at: datetime | None = None,
+                                 plan: SubscriptionPeriod | None = None) -> TrafficInfo:
         pass
 
     @abstractmethod
@@ -285,7 +307,7 @@ class IServerPool(ABC):
         pass
 
     @abstractmethod
-    async def add_server(self, name: str, config: Dict[str, Any]) -> None:
+    async def add_server(self, name: str, clients_config: Dict[str, Any]) -> None:
         """Добавить сервер в пул"""
         pass
 
@@ -304,19 +326,60 @@ class IServerPool(ABC):
         """Получить все серверы"""
         pass
 
+    @abstractmethod
+    async def increase_traffic(self, email: str, total_bytes: int) -> int | None:
+        """
+            Увеличить трафик пользователя на всех серверах, где это поддерживается.
+
+            Метод проходит по всем доступным серверам, проверяет, есть ли у них
+            поддержка изменения лимита трафика, и применяет новые значения.
+
+            Args:
+                email (str): Email пользователя, которому нужно увеличить трафик.
+                total_bytes (int): Новое общее значение трафика в гигабайтах,
+                    которое будет установлено для пользователя.
+
+            Returns:
+                int | None:
+                    - Успех: новое значение трафика (в ГБ) на первом успешно обновлённом сервере
+                    - Ошибка: None, если не удалось обновить трафик ни на одном сервере
+
+            Raises:
+                Exception: В случае критической ошибки (логируется, но не пробрасывается наружу)
+
+            Note:
+                - Метод обновляет только серверы из списка `self.servers_with_traffic_limit`
+                - Обновление считается успешным, если хотя бы один сервер вернул новое значение
+                - Возвращается значение с первого успешно обновлённого сервера
+                - В случае ошибки на одном из серверов, остальные продолжают обрабатываться
+
+            Example:
+                >>> manager = TrafficManager()
+                >>> new_traffic = await manager.increase_traffic("user@example.com",50)
+                >>> if new_traffic:
+                ...     print(f"Traffic successfully increased to {new_traffic} GB")
+                ... else:
+                ...     print("Failed to increase traffic")
+
+            Logging:
+                - Warning: Если не удалось обновить трафик на конкретном сервере
+                - Error: Если не удалось обновить трафик ни на одном сервере
+            """
+        pass
+
 
 class ISubscriptionManager(ABC):
     """Интерфейс менеджера подписок"""
 
     @abstractmethod
     async def create_subscription(self, user_id: str, sub_id: str, expires_at: datetime = None,
-                                  plan: SubscriptionPeriod = None) -> Subscription | None:
+                                  plan: SubscriptionPeriod = None) ->  tuple[Subscription, int] | None:
         """Создать подписку на оптимальном сервере"""
         pass
 
     @abstractmethod
-    async def renew_subscription(self, subscription_id: str, expires_at: datetime = None,
-                                 plan: SubscriptionPeriod = None) -> bool:
+    async def renew_subscription(self, subscription_id: str, traffic_by_sub: int, traffic_extended: int, expires_at: datetime = None,
+                                 plan: SubscriptionPeriod = None) -> TrafficInfo | bool:
         """Продлить подписку"""
         pass
 
@@ -366,6 +429,16 @@ class ISubscriptionManager(ABC):
     async def detach_bulk(self, uidAr: list[str], inbounds: list[int], server_name:str) -> bool:
         pass
 
+    @abstractmethod
+    async def increase_traffic(self, email: str, total: int) -> int | None:
+        """
+        increasing traffic limit on total bytes
+        :param email:
+        :param total:
+        :return: int(new totalGB) (in bytes)
+        """
+        pass
+
 
 class IHealthChecker(ABC):
     """Интерфейс для проверки здоровья серверов"""
@@ -399,22 +472,24 @@ class IDBManager(ABC):
         pass
 
     @abstractmethod
-    async def add_subscription(self, tg_id: int, sub_id: str, sub_uuid: str, expires_at: datetime = None,
-                               plan: SubscriptionPeriod = None, auto_renew: bool = False) -> int:
+    async def add_subscription(self, tg_id: int, sub_id: str, email: str, expires_at: datetime = None,
+                               plan: SubscriptionPeriod = None, auto_renew: bool = False, total_gb: int = 21474836480) -> int:
         """Добавляет подписку и возвращает subscription.id"""
         pass
 
     @abstractmethod
     async def get_subscription(self, tg_id: int = 0, sub_id: str = "") -> Dict[str, datetime | str | int | bool] | None:
         """Вытаскиевает subscription подписки по тг id
+        :param tg_id:
         :param sub_id:
         """
         pass
 
     @abstractmethod
-    async def renew_subscription(self, sub_id: str, expires_at: datetime = None,
-                                 plan: SubscriptionPeriod = None,
-                                 auto_renew: bool = False) -> tuple[datetime | None, bool]:
+    async def renew_subscription(
+            self, sub_id: str, total_gb: int, extended_gb: int, expires_at: datetime = None,
+            plan: SubscriptionPeriod = None, auto_renew: bool = False
+    ) -> tuple[datetime | None, bool]:
         """Продлевает все подписки пользователя"""
         pass
 
@@ -475,6 +550,25 @@ class IDBManager(ABC):
         """
         pass
 
+    @abstractmethod
+    async def increaseTraffic(self, email: str, extended_gb: int) -> bool:
+        """
+
+        :param email:
+        :param extended_gb:
+        :return: bool
+        """
+        pass
+
+    @abstractmethod
+    async def updateTraffic(self, email: str, totalgb: int) -> bool:
+        """
+
+        :param email:
+        :param totalgb:
+        :return: bool
+        """
+        pass
 
 class IVPNManager(ABC):
 
@@ -548,7 +642,7 @@ class IVPNManager(ABC):
         :returns: id: sub.id,
         user_id: sub.uid,
         subId,
-        sub_uuid,
+        email,
         issued_at: datetime,
         expires_at: datetime,
         is_active,
@@ -595,6 +689,27 @@ class IVPNManager(ABC):
     async def notify(self, data: list[dict]):
         """отсылает оповещение через api"""
         pass
+
+    @abstractmethod
+    async def increase_trafficLimit(self, tg_id: int, extended_bytes: int) -> int | None:
+        """
+        increasing current limit
+        :param tg_id:
+        :param extended_bytes: in bytes
+        :return:
+        """
+        pass
+
+    @abstractmethod
+    async def update_trafficLimit(self, tg_id: int, totalGB: int):
+        """
+        updating current limit
+        :param tg_id:
+        :param totalGB: in bytes
+        :return:
+        """
+        pass
+
 
 
     

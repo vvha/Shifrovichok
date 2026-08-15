@@ -1,5 +1,6 @@
 # services/server_client.py
 import uuid
+from csv import excel
 from datetime import datetime, timedelta
 import time
 from dataclasses import dataclass, asdict
@@ -8,12 +9,14 @@ import json
 import logging
 import httpx
 
+from backend.Config import Config
 from backend.services.interfaces import (
     IServerClient, ServerInfo, Subscription,
-    ServerStatus, SubscriptionPeriod, SubscriptionUpdate
+    ServerStatus, SubscriptionPeriod, SubscriptionUpdate,
+    TrafficInfo
 )
 
-from backend.utils import merge_subscription, calcNewExpiry, GB_toBytes
+from backend.utils import merge_subscription, calcNewExpiry, GB_toBytes, calcTraffic, ceil_to_month
 
 
 @dataclass
@@ -25,7 +28,7 @@ class XUIServerClient(IServerClient):
         self.base_url = url
         self.session = httpx.AsyncClient()
         self.logger = logging.getLogger(f"XUIServerClient.{name}")
-        self.logger.setLevel(logging.INFO)
+        self.logger.setLevel(logging.DEBUG)
         self._token_lifetime: int = 60*60*2
         self.__api_secret = bearer
 
@@ -100,11 +103,8 @@ class XUIServerClient(IServerClient):
 
     async def create_subscription(self, uid: str, sub_id: str, expires_at: datetime = None,
                                   plan: SubscriptionPeriod = None, user_tg_id: str = "",
-                                  protocol: str = "vless", remark: str = "") -> Subscription | None:
-        exclude_inbounds_mixed_vps_names = {
-            # "Russia LTE VK": 7,
-            "Russia 2": []
-        }
+                                  protocol: str = "vless", remark: str = "", totalGB: int = GB_toBytes(20)) -> tuple[Subscription, int] | None:
+        exclude_inbounds_mixed_vps_names = ["Russia 2"]
 
         """Создать подписку на сервере"""
         flow_map = {
@@ -113,24 +113,33 @@ class XUIServerClient(IServerClient):
             "trojan": ""
         }
 
+        config = Config()
+
         expiry_date = calcNewExpiry(expires_at=expires_at, plan=plan)
 
-        tenGB = GB_toBytes(10)
-        traffic_limit = tenGB
+        if self.name in config.SERVERS_WITH_LIMIT_LIST:
+            match plan:
+                case plan.MONTH_3:
+                    totalGB = totalGB * 3
+                case plan.MONTH_6:
+                    totalGB = totalGB * 6
+                case _:
+                    pass
+
+            if expires_at:
+                multiply = ceil_to_month(old_expires_at=int(datetime.now().timestamp() * 1000),
+                                         new_expires_at=int(expires_at.timestamp() * 1000))
+                totalGB = int(totalGB * multiply)
+
 
         inbound_ids = await self._get_inbounds()
-        # если сервера с прокси, то убираем id инбаунда с ним
-        if self.name in exclude_inbounds_mixed_vps_names.keys():
-            traffic_limit = tenGB
-            for inboundId in exclude_inbounds_mixed_vps_names[self.name]:
-                inbound_ids.pop(inbound_ids.index(inboundId))
 
         client_data = Subscription(
             flow=flow_map.get(protocol, "vless"),
             email=f"{sub_id}",
             subId=str(sub_id),
             limitIp=0,
-            totalGB=traffic_limit,  # Конвертируем в ГБ
+            totalGB=totalGB,  # Конвертируем в ГБ
             expiryTime=expiry_date,
             tgId=int(user_tg_id),
             comment= "",
@@ -152,12 +161,13 @@ class XUIServerClient(IServerClient):
                 client_data.updatedAt = self._get_current_date_ts()
 
                 self.logger.info(f"{self.name} - subsciption is created")
-                return client_data
+                return (client_data, totalGB)
             else:
                 raise Exception(response.json())
 
         except requests.exceptions.RequestException as e:
             self.logger.critical(f"Ошибка при создании подписки: {e}")
+            return None
         # except Exception as e:
         #     self.logger.error(f"{self.name}: {e}")
 
@@ -177,6 +187,7 @@ class XUIServerClient(IServerClient):
                 return None
         except Exception as e:
             self.logger.error(f"error of getting subscription on {self.name}: {e}")
+            return None
 
 
     async def update_subscription(self, url: str, new_subscription: Subscription | SubscriptionUpdate, patch: bool = False) -> bool:
@@ -192,7 +203,6 @@ class XUIServerClient(IServerClient):
                 new_subscription = merge_subscription(subscription=current_subscription, update=new_subscription)
             elif not isinstance(new_subscription, Subscription):
                 raise Exception("in \"PUT\" mode you should send \"Subscription\" type data")
-            print(new_subscription.to_xui())
             response = await self._request(method="POST", url=url, json=new_subscription.to_xui())
             if not response.json().get("success"):
                 raise Exception(response.json())
@@ -201,24 +211,70 @@ class XUIServerClient(IServerClient):
             self.logger.error(f"error of updating subscription on {self.name}: {e}")
             return False
 
-    async def renew_subscription(self, subscription_id: str, expires_at: datetime = None,
-                                 plan: SubscriptionPeriod = None) -> bool:
+    async def renew_subscription(self, subscription_id: str, traffic_by_sub: int = 0, traffic_extended: int = 0,  expires_at: datetime = None,
+                                 plan: SubscriptionPeriod = None) -> TrafficInfo | bool:
         """Продлить подписку"""
 
+        config = Config()
 
         client: Subscription = await self.get_subscription(subscription_id)
+        # traffic_by_sub НЕ ДОЛЖЕН БРАТЬСЯ ИЗ БД!!!!
+        # ТАМ ХРАНИТСЯ ОБЩЕЕ КОЛИЧЕСТВО!!!
 
-        # client.expiryTime = calcNewExpiry(current=client.expiryTime, plan=plan, expires_at=expires_at)
-        # client.enable = True
-        client.reset = 0
+        traffic_by_sub = GB_toBytes(20)
+        new_traffic_by_sub = 0
+        if self.name in config.SERVERS_WITH_LIMIT_LIST:
+            self.logger.debug(f"before plan check")
+            multiply = 1
+            match plan:
+                case None:
+                    pass
+                case plan.MONTH_1:
+                    multiply = 1
+                case plan.MONTH_3:
+                    multiply = 3
+                case plan.MONTH_6:
+                    multiply = 6
+                case _:
+                    pass
+
+
+            if expires_at:
+                multiply = ceil_to_month(old_expires_at=client.expiryTime,
+                                         new_expires_at=int(expires_at.timestamp() * 1000))
+            traffic_by_sub = traffic_by_sub * multiply
+            self.logger.debug(f"traffic_by_sub {traffic_by_sub}, months amount {multiply}")
+            # traffic calc
+            if client.totalGB > client.usedTraffic:
+                self.logger.debug(f"client {client.expiryTime} now: {int(datetime.now().timestamp() * 1000)}")
+                if client.expiryTime > datetime.now().timestamp() * 1000:
+                    self.logger.debug(f"here 1")
+                    new_traffic_by_sub = client.totalGB - client.usedTraffic + traffic_by_sub
+                    client.totalGB = int(new_traffic_by_sub)
+                else:
+                    self.logger.debug(f"here 2")
+                    new_traffic_by_sub = traffic_by_sub
+                    client.totalGB = int(traffic_extended + new_traffic_by_sub)
+            else:
+                self.logger.debug(f"here 3")
+                traffic_extended = max(client.totalGB - client.usedTraffic, 0)
+                client.totalGB = int(traffic_extended + traffic_by_sub)
+                new_traffic_by_sub = traffic_by_sub
+            self.logger.debug(f"new total GB: {client.totalGB}")
+
+        # expiryTime calc
+        client.expiryTime = calcNewExpiry(current=client.expiryTime, plan=plan, expires_at=expires_at)
+        client.enable = True
+
+
         try:
+            await self._request(method="POST", url=f"/panel/api/clients/resetTraffic/{subscription_id}")
             renew_response = await self.update_subscription(
                 new_subscription=client,
                 url=f"/panel/api/clients/update/{client.email}"
             )
 
-            # await self._request(method="POST", url=f"/panel/api/clients/resetTraffic/{subscription_id}")
-            return renew_response
+            return TrafficInfo(traffic_by_sub=new_traffic_by_sub, traffic_extended=traffic_extended) if self.name in config.SERVERS_WITH_LIMIT_LIST else True
 
         except Exception as e:
             self.logger.error(f"Renew sub {client.subId} of {client.tgId} error in {self.name}: \"{e}\"")
@@ -337,4 +393,31 @@ class XUIServerClient(IServerClient):
         if response.json().get("success") == False:
             return response.json().get("msg")
         return response.json().get("obj")
+
+
+    async def reset_traffic(self, email:str) -> bool:
+        try:
+            await self._request(method="POST", url=f"/panel/api/clients/resetTraffic/{email}")
+            return True
+        except Exception as e:
+            self.logger.error(msg=f"{self.name} ------ Error reseting client traffic: \"{e.args[0].get('msg')}\"")
+            return False
+
+    async def increase_traffic(self, email: str, extended_bytes: int) -> int | None:
+        try:
+            sub = await self.get_subscription(subscription_id=email)
+            if sub:
+                sub.totalGB = sub.totalGB + extended_bytes
+                update_status = await self.update_subscription(
+                    url=f"/panel/api/clients/update/{email}",
+                    new_subscription=sub
+                )
+                if update_status:
+                    return sub.totalGB
+                raise Exception(f"increase: {update_status}")
+            else:
+                raise Exception(f"User not found")
+        except Exception as e:
+            self.logger.error(msg=f"{self.name} ------- Error increasing traffic on {email}:  \"{e.args[0].get('msg')}\"")
+            return None
 

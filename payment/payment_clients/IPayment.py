@@ -19,3 +19,7 @@ class IPayment(ABC):
     async def pend_trial(self, tg_id: int, expires_at: str = None, plan: str = None) -> bool:
         pass
 
+    @abstractmethod
+    async def pend_adding_traffic(self, tg_id: int, totalGB: int) -> bool:
+        pass
+

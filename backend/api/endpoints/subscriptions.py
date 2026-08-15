@@ -2,11 +2,11 @@ from fastapi import Request, HTTPException, APIRouter, Depends
 from fastapi.security import APIKeyHeader
 
 import uuid
-import datetime
+from datetime import datetime
 import logging
 
 from backend.Config import Config
-from backend.api.BaseModels import SubscriptionRequest
+from backend.api.BaseModels import SubscriptionRequest, SubscriptionTraffic
 from backend.services.interfaces import IVPNManager, Subscription, SubscriptionPeriod
 import backend.utils.dt as dt
 from backend.api.dependencies import get_vpn_manager, logger
@@ -23,7 +23,7 @@ async def create_subscription(data: SubscriptionRequest, request: Request):
     try:
         sub_id = str(uuid.uuid4())
         vpn_manager: IVPNManager = request.app.state.vpn_manager
-        expires_at: datetime.datetime | None = None
+        expires_at: datetime | None = None
         subscription: Subscription | None = None
         if data.expires_at is not None:
             expires_at = dt.str_iso_dt(str_datetime=str(data.expires_at))
@@ -75,7 +75,7 @@ async def update_subscription(data: SubscriptionRequest, request: Request):
         logger.debug(f"get data: {data}")
         vpn_manager: IVPNManager = request.app.state.vpn_manager
         sub = await vpn_manager.get_subscription(data.tg_id)
-        expires_at: datetime = None
+        expires_at: datetime | None = None
         if data.expires_at is not None:
             expires_at = dt.str_iso_dt(str_datetime=data.expires_at)
             logger.info(expires_at)
@@ -131,6 +131,32 @@ async def delete_subscription(tg_id: int, request: Request):
             raise HTTPException(status_code=500, detail=f"Removing error")
     else:
         return HTTPException(status_code=500, detail=f"Subscription not found")
+
+@router.patch("/traffic")
+async def increase_traffic(data: SubscriptionTraffic, request: Request):
+    try:
+        vpn_manager = get_vpn_manager(request)
+        traffic_amount = data.trafficAmount * (1024 **3)
+        response = await vpn_manager.increase_trafficLimit(tg_id=data.tg_id, extended_bytes=traffic_amount)
+        if response:
+            return {"status": 'ok'}
+        raise HTTPException(status_code=500, detail=f"Error Increasing Traffic {response}")
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"{str(e)}")
+
+@router.put("/traffic")
+async def update_traffic(data: SubscriptionTraffic, request: Request):
+    try:
+        vpn_manager = get_vpn_manager(request)
+        traffic_amount = data.trafficAmount * (1024 **3)
+        response = await vpn_manager.update_trafficLimit(tg_id=data.tg_id, totalGB=traffic_amount)
+        if response:
+            return {"status": 'ok'}
+        raise HTTPException(status_code=500, detail=f"Error Updating Traffic {response}")
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"{str(e)}")
+
+
 
 # # =================== TIMEDEPENDENCE ROUTES =======================
 #

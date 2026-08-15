@@ -5,7 +5,7 @@ from fastapi import FastAPI
 from contextlib import asynccontextmanager
 from dotenv import load_dotenv
 from bot.bot_manager import BotManager
-from bot.api.expiring import router
+from bot.api.main import router
 
 load_dotenv()
 

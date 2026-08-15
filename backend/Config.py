@@ -34,3 +34,4 @@ class Config:
     TASK_DAYS_COMPARE: int = int(os.getenv("TASK_DAYS_COMPARE"))
     CHECK_EXPIRY_IMMEDIATELY: bool = get_bool_env("CHECK_EXPIRY_IMMEDIATELY")
     X_SECRET_KEY: str = str(os.getenv("BACKEND_X_SECRET_KEY"))
+    SERVERS_WITH_LIMIT_LIST: list[str] = field(default_factory=lambda: list(map(str, os.getenv("SERVERS_WITH_LIMIT_LIST", "").split(","))))

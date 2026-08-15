@@ -1,1 +1,1 @@
-from backend.api.BaseModels.Subscriptions import SubscriptionRequest
+from backend.api.BaseModels.Subscriptions import SubscriptionRequest, SubscriptionTraffic

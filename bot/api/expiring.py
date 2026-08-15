@@ -1,14 +1,14 @@
 from fastapi import APIRouter, Request, HTTPException
 from datetime import datetime
 import logging
-from bot.api.Expired import ExpiringNotificationPayload, Client
+from bot.api.BaseModels import ExpiringNotificationPayload, Client
 from bot.bot_manager import BotManager
 import bot.utils.dt as dt_formatter
 
 logger = logging.getLogger("BOT API")
 logger.setLevel(logging.INFO)
 
-router = APIRouter(prefix="/bot/api")
+router = APIRouter()
 
 def get_bot(request):
     return request.app.state.bot

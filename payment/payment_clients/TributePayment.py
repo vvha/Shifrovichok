@@ -17,7 +17,7 @@ class TributePayment(IPayment):
     async def pend_new_sub(self, tg_id: int, expires_at: str = None, plan: str = None) -> dict:
         async with self.client as client:
             payload = {
-                "expires_at": expires_at,
+                "period": plan,
                 "tg_id": tg_id,
                 "auto_renew": True,
             }
@@ -34,7 +34,7 @@ class TributePayment(IPayment):
     async def pend_update_sub(self, tg_id: int, expires_at: str = None, plan: str = None) -> dict:
         async with self.client as client:
             payload = {
-                "expires_at": expires_at,
+                "period": plan,
                 "tg_id": tg_id,
                 "auto_renew": True,
             }

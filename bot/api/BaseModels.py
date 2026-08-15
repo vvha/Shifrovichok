@@ -11,3 +11,8 @@ class Client(BaseModel):
 
 class ExpiringNotificationPayload(BaseModel):
     clients: List[Client]
+
+class IncreaseNotificationPayload(BaseModel):
+    client_id: int
+    totalBG: float
+    days_remaining: int = 0

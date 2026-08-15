@@ -8,7 +8,7 @@ logger = logging.getLogger(__name__)
 
 class PlategaPayment(IPayment):
 
-    def __init__(self, url: str, secret_token: str):
+    def __init__(self, url: str, secret_token: str, ):
         self.backend_url = url
         self.logger = logging.getLogger("PlategaPayment")
         self.logger.setLevel(logging.DEBUG)
@@ -66,5 +66,18 @@ class PlategaPayment(IPayment):
     async def pend_trial(self, tg_id: int, period: str = None, plan: str = None) -> bool:
         return False
 
-    async def pend_adding_traffic(self, tg_id, totalBG):
-        pass
+    async def pend_adding_traffic(self, tg_id: int, totalGB: int) -> dict:
+
+        async with httpx.AsyncClient() as client:
+            payload = {
+                "tg_id": tg_id,
+                "trafficAmount": totalGB,
+            }
+            self.logger.info(f"Pending increasing traffic: {payload}")
+            response = await client.patch(url=f"{self.backend_url}/traffic", json=payload)
+            if response.status_code == 200:
+                self.logger.info(f"Increase traffic success.")
+                return response.json()
+            else:
+                self.logger.error(f"Increase traffic error. {response.status_code}")
+                return response.json()

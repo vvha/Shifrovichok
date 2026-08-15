@@ -49,4 +49,3 @@ class ExpiringTaskHandler:
         # Если есть подписки для уведомления — отправляем уведомления пользователям
         if subs_to_notify:
             await vpn_manager.notify(data=subs_to_notify)
-

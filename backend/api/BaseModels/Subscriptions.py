@@ -9,3 +9,7 @@ class SubscriptionRequest(BaseModel):
     tg_id: int
     auto_renew: bool = False
 
+class SubscriptionTraffic(BaseModel):
+
+    tg_id: int
+    trafficAmount: int

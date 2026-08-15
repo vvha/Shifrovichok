@@ -1,10 +1,24 @@
 from datetime import datetime, UTC
+from typing import Optional
+
 from sqlalchemy import (
     Column, Integer, String, Boolean,
     DateTime, ForeignKey, UniqueConstraint, func, BigInteger
 )
 from sqlalchemy.ext.declarative import declarative_base
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+Base = declarative_base()
+from datetime import datetime, UTC
+from typing import Optional
+
+from sqlalchemy import (
+    Column, Integer, String, Boolean, Float,
+    DateTime, ForeignKey, UniqueConstraint, func, BigInteger
+)
+from sqlalchemy.ext.declarative import declarative_base
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
 Base = declarative_base()
 
 
@@ -12,22 +26,19 @@ class Clients(Base):
     __tablename__ = "clients"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    # uid: Mapped[int] = mapped_column(String, unique=True, nullable=False)
+    tg_user_name: Mapped[str] = mapped_column(String, nullable=True, unique=True)
     tg_id: Mapped[int] = mapped_column(BigInteger, nullable=False, unique=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(UTC))
-    # tg_user_name: Mapped[str] = mapped_column(String, nullable=False, unique=False)
-    # login: Mapped[str] = mapped_column(String, nullable=True, unique=True)
-    # email: Mapped[str] = mapped_column(String, nullable=False, unique=True)
-    # password: Mapped[str] = mapped_column(String, nullable=False, unique=False)
-    # role: Mapped[str] = mapped_column(String, nullable=False, unique=False, default= "new")
+    payments: Mapped[list["Payment"]] = relationship("Payment", back_populates="client")
+
 
 
 class VPNSubscriptions(Base):
     __tablename__ = "vpn_subscriptions"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    uid: Mapped[int] = mapped_column(ForeignKey("clients.id", ondelete="CASCADE"), nullable=False, unique=True)
-    sub_uuid: Mapped[str] = mapped_column(unique=True, nullable=False)
+    uid: Mapped[int] = mapped_column(ForeignKey("clients.id", ondelete="CASCADE"), nullable=False)
+    email: Mapped[str] = mapped_column(unique=True, nullable=False)
     sub_id: Mapped[str] = mapped_column(unique=True, nullable=False)
     issued_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(UTC), nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
@@ -40,14 +51,21 @@ class VPNSubscriptions(Base):
     is_active: Mapped[bool] = mapped_column(nullable=False, default=True)
     auto_renew: Mapped[bool] = mapped_column(nullable=False, default=False, server_default="false")
 
+    # Сколько всего гигабайт доступно на ТЕКУЩИЙ период (просто по подписке)
+    total_gb: Mapped[float] = mapped_column(Float, nullable=False,default=10737418240, server_default="10737418240")
+    extended_gb: Mapped[float] = mapped_column(Float, nullable=False, default=0, server_default="0")
+
+
     def __repr__(self):
-        return f"<VPNSubscription(id={self.id}, uid={self.uid}, sub_uuid={self.sub_uuid[:8]}..., active={self.is_active})>"
+        return f"<VPNSubscription(id={self.id}, uid={self.uid}, email={self.email[:8]}..., active={self.is_active})>"
 
     @property
     def is_expired(self) -> bool:
         """Проверить, истекла ли подписка"""
-        return datetime.now(UTC) > self.expires_at.replace(
-            tzinfo=UTC)
+        expires_at_utc = self.expires_at
+        if expires_at_utc.tzinfo is None:
+            expires_at_utc = expires_at_utc.replace(tzinfo=UTC)
+        return datetime.now(UTC) > expires_at_utc
 
     @property
     def days_remaining(self) -> int:
@@ -55,7 +73,6 @@ class VPNSubscriptions(Base):
         if self.is_expired:
             return 0
 
-        # Приводим expires_at к UTC если нужно
         expires_at_utc = self.expires_at
         if expires_at_utc.tzinfo is None:
             expires_at_utc = expires_at_utc.replace(tzinfo=UTC)
@@ -63,25 +80,58 @@ class VPNSubscriptions(Base):
         delta = expires_at_utc - datetime.now(UTC)
         return max(delta.days, 0)
 
+    @property
+    def remaining_gb(self) -> float:
+        return max(self.total_gb - self.used_gb, 0)
+
+    def renew(self, months: int, traffic_per_month: float = 10, new_expires_at: datetime = None):
+        """
+        Продление подписки.
+        Если срок ещё не истёк — переносим неизрасходованный остаток трафика.
+        Если истёк — старый остаток сгорает, считаем с нуля.
+        """
+        purchased = traffic_per_month * months
+
+        if self.is_expired:
+            self.total_gb = purchased
+        else:
+            self.total_gb = self.remaining_gb + purchased
+
+        self.used_gb = 0
+        # used_offset обнулять/обновлять нужно в момент фактического сброса
+        # статистики на панели VPN (см. синхронизацию ниже)
+        self.expires_at = new_expires_at
+
 
 class Notifications(Base):
     __tablename__ = "notifications"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    last_notify: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False,
-                                                  default=lambda: datetime.now(UTC), onupdate=lambda: datetime.now(UTC))
-    sub_id: Mapped[int] = mapped_column(ForeignKey("vpn_subscriptions.id", ondelete="CASCADE"),
-                                        nullable=False, unique=True)
+    last_notify: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False,
+        default=lambda: datetime.now(UTC), onupdate=lambda: datetime.now(UTC)
+    )
+    sub_id: Mapped[int] = mapped_column(ForeignKey("vpn_subscriptions.id", ondelete="CASCADE"), nullable=False, unique=True)
 
 
-class Paymnente(Base):
-
+class Payment(Base):
     __tablename__ = "payments"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    date: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
-    amount: Mapped[float] = mapped_column(Integer, nullable=False)
-    payment_system: Mapped[str] = mapped_column(nullable=False)
-    returned_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    client_id: Mapped[int] = mapped_column(ForeignKey("clients.id", ondelete="CASCADE"), nullable=False)
+    client: Mapped["Clients"] = relationship("Clients", back_populates="payments")
+    payment_system: Mapped[str] = mapped_column(String, nullable=False)
+    transaction_id: Mapped[str] = mapped_column(String, nullable=False, unique=True)
+    price: Mapped[float] = mapped_column(Float, nullable=False)
+    issued_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(UTC), nullable=False)
     is_returned: Mapped[bool] = mapped_column(nullable=False, default=False)
+    returned_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class Tariffs(Base):
+    __tablename__ = "tariffs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    tariff_name: Mapped[str] = mapped_column(String, nullable=False)
+    price: Mapped[float] = mapped_column(Float, nullable=False)
 

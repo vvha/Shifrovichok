@@ -16,7 +16,7 @@ class ServiceFactory:
         """Создать пул серверов"""
         server_pool = ServerPool.get_instance()
         for server in config:
-            await server_pool.add_server(name=server["name"], config=server)
+            await server_pool.add_server(name=server["name"], clients_config=server)
         return server_pool
 
     @staticmethod

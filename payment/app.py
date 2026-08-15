@@ -1,19 +1,23 @@
 import asyncio
 import hmac
 import hashlib
+import json
 import logging
 import sys
 from logging.handlers import RotatingFileHandler
+from typing import Literal
 
 import httpx
 from fastapi import FastAPI, Request, HTTPException
 from pydantic import BaseModel
 
+from backend.services.interfaces import SubscriptionPeriod
 from .Config import Config
 from payment.payment_clients import IPayment, TributePayment, PlategaPayment
 from platega.callback import PlategaCallback
 from platega.platega import Platega
 from platega.exceptions import PlategaAPIError
+from .utils import HTTPClient
 
 
 def verify_signature(payload: bytes, signature: str) -> bool:
@@ -63,10 +67,9 @@ def setup_logging():
 
 
 class CreatePaymentRequest(BaseModel):
-    transaction_id: int
     tg_id: int
-    type: str
-    period: str
+    type: Literal["subscription", "traffic"]
+    plan: Literal["MONTH_1", "MONTH_3", "MONTH_6", "2", "5", "10"]
     sum: float
     method: int = Platega.METHOD_SBP_QR | Platega.METHOD_CARDS_RUB | Platega.METHOD_CRYPTO
 
@@ -88,12 +91,12 @@ async def create_payment(data: CreatePaymentRequest):
                 description="VPN подписка",
                 return_url=config.PLATEGA_RETURN_URL or None,
                 failed_url=config.PLATEGA_FAILED_URL or None,
-                payload=f"{data.tg_id}:{data.period}",
+                payload=json.dumps(data.model_dump()),
             ),
         )
 
         logger.info(
-            f"Platega payment created: tg_id={data.tg_id} period={data.period} "
+            f"Platega payment created: tg_id={data.tg_id} plan={data.plan} "
             f"transaction={result.get('transactionId')}"
         )
         return {
@@ -112,7 +115,7 @@ async def create_payment(data: CreatePaymentRequest):
 @app.post(config.TRIBUTE_WEBHOOK_PATH)
 async def tribute_webhook(request: Request):
 
-    try:
+    # try:
         payload = await request.body()
         tribute: IPayment = TributePayment(url=config.BACKEND_URL, secret_token=config.BACKEND_X_SECRET_KEY)
 
@@ -130,12 +133,20 @@ async def tribute_webhook(request: Request):
             return {"test_event": "ok"}
 
         payload = data["payload"]
+        plan: str = ""
+        match payload["period"]:
+            case "monthly":
+                plan = "MONTH_1"
+            case "quarterly":
+                plan = "MONTH_3"
+            case "semiannual":
+                plan = "MONTH_6"
 
         match payload["type"]:
             case "trial":
                 response = await tribute.pend_trial(
                     tg_id=payload["telegram_user_id"],
-                    expires_at=payload["expires_at"],
+                    plan=plan
                 )
                 return {"status": response}
 
@@ -143,7 +154,7 @@ async def tribute_webhook(request: Request):
             case "new_subscription":
                 response = await tribute.pend_new_sub(
                     tg_id=payload["telegram_user_id"],
-                    expires_at=payload["expires_at"],
+                    plan=plan,
                 )
                 if response:
                     async with httpx.AsyncClient(timeout=60.0) as client:
@@ -151,12 +162,12 @@ async def tribute_webhook(request: Request):
                             "client_id": int(payload["telegram_user_id"]),
                             "expires_at": payload["expires_at"]
                         }
-                        await client.post(url=f"{config.BOT_URL}/issued_sub", json=bot_payload)
+                        await client.post(url=f"{config.BOT_URL}/issued_sub", json=bot_payload, headers={"X-Secret-Token": config.BOT_X_SECRET_KEY})
                 return {"status": response}
             case "renewed_subscription":
                 response = await tribute.pend_update_sub(
                     tg_id=payload["telegram_user_id"],
-                    expires_at=payload["expires_at"],
+                    plan=plan,
                 )
                 if response:
                     async with httpx.AsyncClient(timeout=60.0) as client:
@@ -173,45 +184,62 @@ async def tribute_webhook(request: Request):
                 return {"status": response}
 
 
-        # await Logic.send_message_to_user(bot, 706580215, data)
-    except:
-        raise HTTPException(status_code=500, detail="Some Error")
+    #     # await Logic.send_message_to_user(bot, 706580215, data)
+    # except Exception as e:
+    #     raise HTTPException(status_code=500, detail=f"Some Error {e}")
         # logging.error("Ошибка в FastApi")
 
 @app.post(config.PLATEGA_WEBHOOK_PATH)
 async def platega_webhook(request: Request):
     body = await request.body()
     body_str = body.decode("utf-8")
-
+    
+    # create callback for platega
     callback = PlategaCallback(
         merchant_id=config.PLATEGA_MERCHANT_ID,
         secret=config.PLATEGA_SECRET_KEY,
     )
+    # VALIDATING Platega config
     if not callback.validate_raw(headers=dict(request.headers), body=body_str):
         logger.error(f"Platega validation failed: {callback.get_validation_error()}")
         raise HTTPException(status_code=401, detail="Invalid callback")
-
-    tg_id_raw = callback.get_custom_payload()
-    if tg_id_raw is None:
+    
+    
+    payload = callback.get_custom_payload()
+    if payload is None:
         logger.warning(f"Platega callback has no payload, status={callback.get_status()}")
         return {"status": "ok"}
 
     try:
-        parts = tg_id_raw.split(":", 1)
-        tg_id = int(parts[0])
-        plan = parts[1] if len(parts) > 1 else None
+        data = json.loads(payload)
+        tg_id = data["tg_id"]
         platega: IPayment = PlategaPayment(url=config.BACKEND_URL, secret_token=config.BACKEND_X_SECRET_KEY)
 
+        bot_client = HTTPClient(config.BOT_URL, config.BOT_X_SECRET_KEY)
         if callback.is_success():
-            logger.info(f"Platega CONFIRMED for tg_id={tg_id} plan={plan}")
-            response = await platega.pend_new_sub(tg_id=tg_id, plan=plan)
-            if response:
-                async with httpx.AsyncClient(timeout=60.0) as client:
-                    bot_payload = {
-                        "client_id": tg_id,
-                        "expires_at": response.get("expiryTime")
-                    }
-                    await client.post(url=f"{config.BOT_URL}/renew", json=bot_payload)
+            logger.info(f"Platega CONFIRMED for tg_id={tg_id} plan={data['plan'] } type={data['type']}")
+            match data['type']:
+                case "subscription":
+                    response = await platega.pend_new_sub(tg_id=tg_id, plan=data['plan'])
+                    if response:
+                        async with bot_client as client:
+                            bot_payload = {
+                                "client_id": tg_id,
+                                "expires_at": response.get("expiryTime")
+                            }
+                            await client.post(url=f"{config.BOT_URL}/renew", json=bot_payload)
+                case "traffic":
+                    response = await platega.pend_adding_traffic(tg_id=tg_id, totalGB=int(data['plan']))
+                    if response:
+                        async with bot_client as client:
+                            bot_payload = {
+                                "client_id": tg_id,
+                                "totalGB": int(data['plan']),
+                            }
+                            await bot_client.post(url=f"{config.BOT_URL}/increase_notify", json=bot_payload)
+
+
+
         elif callback.is_canceled() or callback.is_chargeback():
             logger.info(f"Platega CANCELED/CHARGEBACKED for tg_id={tg_id}")
             response = await platega.pend_cancel(tg_id=tg_id)
