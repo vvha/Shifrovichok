@@ -8,6 +8,7 @@ from backend.services.interfaces import (
     ServerInfo, Subscription, IServerPool, ISubscriptionManager,
     IHealthChecker, IDBManager, SubscriptionPeriod, IVPNManager
 )
+from backend.utils import GB_toBytes
 
 
 class VPNManager(IVPNManager):
@@ -93,7 +94,7 @@ class VPNManager(IVPNManager):
             raise TypeError(Exception("plan or expiry_date is not defined"))
 
         subscription, totalGB = await self.subscription_manager.create_subscription(user_id=str(user_id), sub_id=sub_id,
-                                                                           plan=plan, expires_at=expires_at)
+                                                                           plan=plan, expires_at=expires_at, totalGB=GB_toBytes(20))
         print(subscription)
         if subscription:
             status = await self.db_manager.add_subscription(tg_id=subscription.tgId, sub_id=subscription.subId,
@@ -106,6 +107,7 @@ class VPNManager(IVPNManager):
 
     async def get_subscription(self, tg_id: int = 0, sub_id:str = "") -> Subscription | None:
         """Геттер подписки со всех серверов
+        :param tg_id:
         :param sub_id:
         """
         sub = {}
@@ -136,19 +138,18 @@ class VPNManager(IVPNManager):
         if not (expires_at is None or plan is None):
             self.logger.error("plan or expiry_date is not defined")
             raise TypeError(Exception("plan or expiry_date is not defined"))
+
         cur_sub = await self.db_manager.get_subscription(sub_id=subscription_id)
-        print(cur_sub)
+
         traffic_info = await self.subscription_manager.renew_subscription(
             subscription_id=subscription_id, traffic_by_sub=cur_sub["totalGB"],
             traffic_extended=cur_sub["extended_gb"], plan=plan, expires_at=expires_at
         )
-        print(f"hello {traffic_info}")
         if traffic_info:
             expiry_date, db_status = await self.db_manager.renew_subscription(
                 sub_id=subscription_id, plan=plan, expires_at=expires_at, auto_renew=auto_renew,
                 total_gb=traffic_info.traffic_by_sub, extended_gb=traffic_info.traffic_extended
             )
-            print(expiry_date, db_status)
         return db_status
 
     async def delete_subscription(self, tg_id: int) -> bool:
@@ -255,15 +256,16 @@ class VPNManager(IVPNManager):
         res = await self.db_manager.toggle_autorenew(sub_id=sub_id, state=state)
         return res
 
-    async def increase_trafficLimit(self, tg_id: int, extended_bytes: int) -> int | None:
+    async def increase_trafficLimit(self, tg_id: int, extended_GB: int) -> int | None:
         """
             increasing current limit
             :param tg_id:
-            :param extended_bytes: in bytes
+            :param extended_GB: in GB
             :return:
         """
         db_status = False
         new_total = None
+        extended_bytes = GB_toBytes(extended_GB)
         sub = await self.db_manager.get_subscription(tg_id=tg_id)
         if sub:
             new_total = await self.subscription_manager.increase_traffic(email=sub["email"], total=extended_bytes)
@@ -275,7 +277,7 @@ class VPNManager(IVPNManager):
         self.logger.error(f"Error on increasing db_status {db_status} total_gb {new_total}")
         return None
 
-    async def update_trafficLimit(self, tg_id: int, totalGB: int):
+    async def set_trafficLimit(self, tg_id: int, totalGB: int) -> bool:
         """
         updating current limit (put it)
         :param tg_id:
@@ -283,14 +285,14 @@ class VPNManager(IVPNManager):
         :return:
         """
         db_status = False
-        new_total = None
+        total_bytes = GB_toBytes(totalGB)
         sub = await self.db_manager.get_subscription(tg_id=tg_id)
         if sub:
-            new_total = await self.subscription_manager.increase_traffic(email=sub["email"], total=totalGB)
-            if new_total:
-                db_status = await self.db_manager.increaseTraffic(email=sub["email"], totalGB=new_total)
+            status = await self.subscription_manager.set_traffic(email=sub["email"], total=total_bytes)
+            if status:
+                db_status = await self.db_manager.setTraffic(email=sub["email"], total_gb=total_bytes)
                 if db_status:
-                    return new_total
+                    return True
 
-        self.logger.error(f"Error on increasing db_status {db_status} total_gb {new_total}")
-        return None
+        self.logger.error(f"Error on increasing db_status {db_status} total_gb {total_bytes / 1024**3}")
+        return False

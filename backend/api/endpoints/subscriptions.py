@@ -132,24 +132,22 @@ async def delete_subscription(tg_id: int, request: Request):
     else:
         return HTTPException(status_code=500, detail=f"Subscription not found")
 
-@router.patch("/traffic")
+@router.patch("/traffic", tags=["Traffic"], name="Increase Traffic")
 async def increase_traffic(data: SubscriptionTraffic, request: Request):
     try:
         vpn_manager = get_vpn_manager(request)
-        traffic_amount = data.trafficAmount * (1024 **3)
-        response = await vpn_manager.increase_trafficLimit(tg_id=data.tg_id, extended_bytes=traffic_amount)
+        response = await vpn_manager.increase_trafficLimit(tg_id=data.tg_id, extended_GB=data.trafficAmount)
         if response:
             return {"status": 'ok'}
         raise HTTPException(status_code=500, detail=f"Error Increasing Traffic {response}")
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"{str(e)}")
 
-@router.put("/traffic")
+@router.put("/traffic", tags=["Traffic"], name="Set Traffic")
 async def update_traffic(data: SubscriptionTraffic, request: Request):
     try:
         vpn_manager = get_vpn_manager(request)
-        traffic_amount = data.trafficAmount * (1024 **3)
-        response = await vpn_manager.update_trafficLimit(tg_id=data.tg_id, totalGB=traffic_amount)
+        response = await vpn_manager.set_trafficLimit(tg_id=data.tg_id, totalGB=data.trafficAmount)
         if response:
             return {"status": 'ok'}
         raise HTTPException(status_code=500, detail=f"Error Updating Traffic {response}")

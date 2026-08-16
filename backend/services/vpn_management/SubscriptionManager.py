@@ -5,6 +5,7 @@ from backend.services.interfaces import (
     ISubscriptionManager, IServerPool,
     Subscription, SubscriptionPeriod, TrafficInfo
 )
+from backend.utils import calcNewExpiry, calcTraffic, ceil_to_month, GB_toBytes
 
 
 class SubscriptionManager(ISubscriptionManager):
@@ -16,19 +17,41 @@ class SubscriptionManager(ISubscriptionManager):
         self.logger = logging.getLogger("SubscriptionManager")
         self.logger.setLevel(logging.INFO)
 
-    async def create_subscription(self, user_id: str, sub_id: str, expires_at: datetime = None,
+    async def create_subscription(self, user_id: str, sub_id: str, totalGB: int, expires_at: datetime = None,
                                   plan: SubscriptionPeriod = None) -> tuple[Subscription, int] | None:
         """Создать подписку на оптимальном сервере"""
         # Создаем подписку на сервере
-        subscription, totalGB = await self.server_pool.create_subscription(user_id=user_id, subId=sub_id,
-                                                                  expires_at=expires_at, plan=plan)
+        new_expiry_time = calcNewExpiry(plan=plan, expires_at=expires_at)
+
+        match plan:
+            case plan.DAYS_3:
+                totalGB = GB_toBytes(5)
+            case plan.WEEKS_2:
+                totalGB = GB_toBytes(10)
+            case plan.WEEKS_3:
+                totalGB = GB_toBytes(10)
+            case plan.MONTH_3:
+                totalGB = totalGB * 3
+            case plan.MONTH_6:
+                totalGB = totalGB * 6
+            case _:
+                pass
+
+        if expires_at:
+            multiply = ceil_to_month(old_expires_at=int(datetime.now().timestamp() * 1000),
+                                     new_expires_at=int(expires_at.timestamp() * 1000))
+            totalGB = int(totalGB * multiply)
+
+        subscription = await self.server_pool.create_subscription(user_id=user_id, subId=sub_id,
+                                                                  expiry_time=new_expiry_time, totalGB=totalGB)
         self.logger.info(f"Created subscription {sub_id} user id: {user_id}")
 
-        return (subscription, totalGB)
+        return subscription, totalGB
 
     async def renew_subscription(self, subscription_id: str, traffic_by_sub: int, traffic_extended: int, expires_at: datetime = None,
                                  plan: SubscriptionPeriod = None) -> TrafficInfo | bool:
         """Продлить подписку"""
+
         traffic_info = await self.server_pool.renew_subscription(subId=subscription_id, traffic_by_sub=traffic_by_sub, traffic_extended=traffic_extended, expires_at=expires_at, plan=plan)
 
         if not traffic_info:
@@ -147,3 +170,19 @@ class SubscriptionManager(ISubscriptionManager):
         else:
             self.logger.error(f"Increasing traffic limit on {email} failed!")
             return None
+
+    async def set_traffic(self, email: str, total: int) -> bool:
+        """
+        set traffic limit on total bytes
+        :param email:
+        :param total:
+        :return: int(new totalGB) (in bytes)
+        """
+
+        status = await self.server_pool.set_traffic(email=email, total_bytes=total)
+        if status:
+            self.logger.info(f"Traffic on {email} increased to {total / (1024**3)} bytes")
+            return True
+        else:
+            self.logger.error(f"Increasing traffic limit on {email} failed!")
+            return False

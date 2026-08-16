@@ -208,9 +208,8 @@ class IServerClient(ABC):
         pass
 
     @abstractmethod
-    async def create_subscription(self, uid: str, sub_id: str, expires_at: datetime = None,
-                                  plan: SubscriptionPeriod = None, user_tg_id: str = "", protocol: str = "vless",
-                                  remark: str = "") -> tuple[Subscription, int] | None:
+    async def create_subscription(self, uid: str, sub_id: str, expiry_time: int, totalGB: int, user_tg_id: str = "", protocol: str = "vless",
+                                  remark: str = "") -> Subscription | None:
         """Создать подписку на сервере"""
         pass
 
@@ -275,14 +274,23 @@ class IServerClient(ABC):
         """
         pass
 
+    @abstractmethod
+    async def set_traffic(self, email: str, total_bytes: int) -> bool:
+        """
+
+        :param email:
+        :param total_bytes:
+        :return: is_success
+        """
+        pass
+
 
 class IServerPool(ABC):
     """Интерфейс пула серверов"""
 
 
     @abstractmethod
-    async def create_subscription(self, user_id: str, subId: str, expires_at: datetime = None,
-                                  plan: SubscriptionPeriod = None) -> tuple[Subscription, int] | None:
+    async def create_subscription(self, user_id: str, subId: str, expiry_time: int, totalGB: int) -> Subscription | None:
         pass
 
     @abstractmethod
@@ -353,13 +361,6 @@ class IServerPool(ABC):
                 - Возвращается значение с первого успешно обновлённого сервера
                 - В случае ошибки на одном из серверов, остальные продолжают обрабатываться
 
-            Example:
-                >>> manager = TrafficManager()
-                >>> new_traffic = await manager.increase_traffic("user@example.com",50)
-                >>> if new_traffic:
-                ...     print(f"Traffic successfully increased to {new_traffic} GB")
-                ... else:
-                ...     print("Failed to increase traffic")
 
             Logging:
                 - Warning: Если не удалось обновить трафик на конкретном сервере
@@ -367,12 +368,15 @@ class IServerPool(ABC):
             """
         pass
 
+    async def set_traffic(self, email: str, total_bytes: int):
+        pass
+
 
 class ISubscriptionManager(ABC):
     """Интерфейс менеджера подписок"""
 
     @abstractmethod
-    async def create_subscription(self, user_id: str, sub_id: str, expires_at: datetime = None,
+    async def create_subscription(self, user_id: str, sub_id: str, totalGB: int, expires_at: datetime = None,
                                   plan: SubscriptionPeriod = None) ->  tuple[Subscription, int] | None:
         """Создать подписку на оптимальном сервере"""
         pass
@@ -439,6 +443,15 @@ class ISubscriptionManager(ABC):
         """
         pass
 
+    @abstractmethod
+    async def set_traffic(self, email: str, total: int) -> bool:
+        """
+        set traffic limit on total bytes
+        :param email:
+        :param total:
+        :return: int(new totalGB) (in bytes)
+        """
+        pass
 
 class IHealthChecker(ABC):
     """Интерфейс для проверки здоровья серверов"""
@@ -561,11 +574,11 @@ class IDBManager(ABC):
         pass
 
     @abstractmethod
-    async def updateTraffic(self, email: str, totalgb: int) -> bool:
+    async def setTraffic(self, email: str, total_gb: int) -> bool:
         """
 
         :param email:
-        :param totalgb:
+        :param total_gb:
         :return: bool
         """
         pass
@@ -691,21 +704,21 @@ class IVPNManager(ABC):
         pass
 
     @abstractmethod
-    async def increase_trafficLimit(self, tg_id: int, extended_bytes: int) -> int | None:
+    async def increase_trafficLimit(self, tg_id: int, extended_GB: int) -> int | None:
         """
         increasing current limit
         :param tg_id:
-        :param extended_bytes: in bytes
+        :param extended_GB: in GB
         :return:
         """
         pass
 
     @abstractmethod
-    async def update_trafficLimit(self, tg_id: int, totalGB: int):
+    async def set_trafficLimit(self, tg_id: int, totalGB: int) -> bool:
         """
         updating current limit
         :param tg_id:
-        :param totalGB: in bytes
+        :param totalGB: in GB
         :return:
         """
         pass

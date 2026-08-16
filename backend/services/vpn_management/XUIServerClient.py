@@ -16,7 +16,7 @@ from backend.services.interfaces import (
     TrafficInfo
 )
 
-from backend.utils import merge_subscription, calcNewExpiry, GB_toBytes, calcTraffic, ceil_to_month
+from backend.utils import merge_subscription, calcNewExpiry, GB_toBytes, ceil_to_month
 
 
 @dataclass
@@ -28,9 +28,9 @@ class XUIServerClient(IServerClient):
         self.base_url = url
         self.session = httpx.AsyncClient()
         self.logger = logging.getLogger(f"XUIServerClient.{name}")
-        self.logger.setLevel(logging.DEBUG)
         self._token_lifetime: int = 60*60*2
         self.__api_secret = bearer
+        self.logger.setLevel(logging.INFO)
 
     async def _get_inbounds(self) -> list | None:
         url = f"/panel/api/inbounds/options"
@@ -101,9 +101,8 @@ class XUIServerClient(IServerClient):
             last_check=datetime.now()
         )
 
-    async def create_subscription(self, uid: str, sub_id: str, expires_at: datetime = None,
-                                  plan: SubscriptionPeriod = None, user_tg_id: str = "",
-                                  protocol: str = "vless", remark: str = "", totalGB: int = GB_toBytes(20)) -> tuple[Subscription, int] | None:
+    async def create_subscription(self, uid: str, sub_id: str, expiry_time: int, totalGB: int, user_tg_id: str = "",
+                                  protocol: str = "vless", remark: str = "") -> Subscription | None:
         exclude_inbounds_mixed_vps_names = ["Russia 2"]
 
         """Создать подписку на сервере"""
@@ -115,22 +114,7 @@ class XUIServerClient(IServerClient):
 
         config = Config()
 
-        expiry_date = calcNewExpiry(expires_at=expires_at, plan=plan)
-
-        if self.name in config.SERVERS_WITH_LIMIT_LIST:
-            match plan:
-                case plan.MONTH_3:
-                    totalGB = totalGB * 3
-                case plan.MONTH_6:
-                    totalGB = totalGB * 6
-                case _:
-                    pass
-
-            if expires_at:
-                multiply = ceil_to_month(old_expires_at=int(datetime.now().timestamp() * 1000),
-                                         new_expires_at=int(expires_at.timestamp() * 1000))
-                totalGB = int(totalGB * multiply)
-
+        totalGB = totalGB if self.name in config.SERVERS_WITH_LIMIT_LIST else 0
 
         inbound_ids = await self._get_inbounds()
 
@@ -139,8 +123,8 @@ class XUIServerClient(IServerClient):
             email=f"{sub_id}",
             subId=str(sub_id),
             limitIp=0,
-            totalGB=totalGB,  # Конвертируем в ГБ
-            expiryTime=expiry_date,
+            totalGB=totalGB,
+            expiryTime=expiry_time,
             tgId=int(user_tg_id),
             comment= "",
             enable=True,
@@ -161,7 +145,7 @@ class XUIServerClient(IServerClient):
                 client_data.updatedAt = self._get_current_date_ts()
 
                 self.logger.info(f"{self.name} - subsciption is created")
-                return (client_data, totalGB)
+                return client_data
             else:
                 raise Exception(response.json())
 
@@ -421,3 +405,26 @@ class XUIServerClient(IServerClient):
             self.logger.error(msg=f"{self.name} ------- Error increasing traffic on {email}:  \"{e.args[0].get('msg')}\"")
             return None
 
+    async def set_traffic(self, email: str, total_bytes: int) -> bool:
+        """
+
+        :param email:
+        :param total_bytes:
+        :return: bool success
+        """
+        try:
+            sub = await self.get_subscription(subscription_id=email)
+            if sub:
+                sub.totalGB = total_bytes
+                update_status = await self.update_subscription(
+                    url=f"/panel/api/clients/update/{email}",
+                    new_subscription=sub
+                )
+                if update_status:
+                    return True
+                raise Exception(f"increase: {update_status}")
+            else:
+                raise Exception(f"User not found")
+        except Exception as e:
+            self.logger.error(msg=f"{self.name} ------- Error increasing traffic on {email}:  \"{e.args[0].get('msg')}\"")
+            return False

@@ -56,19 +56,15 @@ class ServerPool(IServerPool):
             self.logger.error(str(e))
             return False
 
-    async def create_subscription(self, user_id: str, subId: str, expires_at: datetime = None,
-                                  plan: SubscriptionPeriod = None) -> tuple[Subscription, int] | None:
+    async def create_subscription(self, user_id: str, subId: str, expiry_time: int, totalGB: int) -> Subscription | None:
         Subscriptions_array: list[Subscription] = []
-        totalGB=0
         try:
             for name, server in self.servers.items():
                 try:
-                    sub, base_traffic = await server.create_subscription(
-                        uid=subId, sub_id=subId, expires_at=expires_at,
-                        plan=plan,user_tg_id=user_id
+                    sub = await server.create_subscription(
+                        uid=subId, sub_id=subId, expiry_time=expiry_time, user_tg_id=user_id,
+                        totalGB=totalGB
                     )
-                    if name in self.servers_with_traffic_limit:
-                        totalGB = base_traffic
                     Subscriptions_array.append(sub)
 
                     self.logger.info(f"{name} - key created")
@@ -76,7 +72,7 @@ class ServerPool(IServerPool):
                     self.logger.error(f"{str(e)}")
                     return None
             self.logger.info(f"Subscription created: {Subscriptions_array[0]}")
-            return (Subscriptions_array[0], totalGB)
+            return Subscriptions_array[0]
         except Exception as e:
             self.logger.error(str(e))
             return None
@@ -214,3 +210,22 @@ class ServerPool(IServerPool):
         except Exception as e:
             self.logger.error(str(e))
             return None
+
+    async def set_traffic(self, email: str, total_bytes: int) -> bool:
+        try:
+            status_list: list[int] = []
+            for name, server in self.servers.items():
+                if name in self.servers_with_traffic_limit:
+                    status = await server.set_traffic(email, total_bytes)
+                    if status:
+                        status_list.append(status)
+                    else:
+                        self.logger.warning(f"Error traffic increasing on {name} with user {email}")
+
+            if not status_list:
+                raise Exception(f"Error traffic increasing on all servers with user {email}")
+            return True
+
+        except Exception as e:
+            self.logger.error(str(e))
+            return False

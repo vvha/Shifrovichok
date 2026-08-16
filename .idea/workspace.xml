@@ -6,33 +6,13 @@
   <component name="ChangeListManager">
     <list default="true" id="eef03703-7514-4fc1-86a5-a3e478e9ff81" name="Changes" comment="">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/alembic/versions/62eb08352667_init.py" beforeDir="false" afterPath="$PROJECT_DIR$/alembic/versions2/62eb08352667_init.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/alembic/versions1/8afd0b5ab6e1_baseline.py" beforeDir="false" afterPath="$PROJECT_DIR$/alembic/versions/8afd0b5ab6e1_baseline.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/alembic/versions1/be0f0eade10f_add_auto_renew_field.py" beforeDir="false" afterPath="$PROJECT_DIR$/alembic/versions/be0f0eade10f_add_auto_renew_field.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/Config.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/Config.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/api/BaseModels/Subscriptions.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/api/BaseModels/Subscriptions.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/api/BaseModels/__init__.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/api/BaseModels/__init__.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/backend/api/endpoints/subscriptions.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/api/endpoints/subscriptions.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/scheduledtasks/expiring.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/scheduledtasks/expiring.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/backend/services/database_control/DBManager.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/services/database_control/DBManager.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/services/database_control/models.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/services/database_control/models.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/backend/services/interfaces.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/services/interfaces.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/backend/services/vpn_management/ServerPool.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/services/vpn_management/ServerPool.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/backend/services/vpn_management/SubscriptionManager.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/services/vpn_management/SubscriptionManager.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/backend/services/vpn_management/VPNManager.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/services/vpn_management/VPNManager.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/backend/services/vpn_management/XUIServerClient.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/services/vpn_management/XUIServerClient.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/services/vpn_management/factories.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/services/vpn_management/factories.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/utils/__init__.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/utils/__init__.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/bot/api/Expired.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/api/BaseModels.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/bot/api/__init__.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/api/__init__.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/bot/api/expiring.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/api/expiring.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/bot/config.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/config.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/bot/main.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/main.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/payment/Config.py" beforeDir="false" afterPath="$PROJECT_DIR$/payment/Config.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/payment/app.py" beforeDir="false" afterPath="$PROJECT_DIR$/payment/app.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/payment/payment_clients/IPayment.py" beforeDir="false" afterPath="$PROJECT_DIR$/payment/payment_clients/IPayment.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/payment/payment_clients/PlategaPayment.py" beforeDir="false" afterPath="$PROJECT_DIR$/payment/payment_clients/PlategaPayment.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/payment/payment_clients/TributePayment.py" beforeDir="false" afterPath="$PROJECT_DIR$/payment/payment_clients/TributePayment.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -284,7 +264,8 @@
       <workItem from="1786632456862" duration="4959000" />
       <workItem from="1786645620974" duration="5704000" />
       <workItem from="1786686639081" duration="46030000" />
-      <workItem from="1786775470035" duration="11645000" />
+      <workItem from="1786775470035" duration="12847000" />
+      <workItem from="1786874590575" duration="6571000" />
     </task>
     <servers />
   </component>
@@ -316,17 +297,6 @@
         </entry>
       </map>
     </option>
-  </component>
-  <component name="XDebuggerManager">
-    <breakpoint-manager>
-      <breakpoints>
-        <line-breakpoint enabled="true" suspend="THREAD" type="python-line">
-          <url>file://$PROJECT_DIR$/backend/services/interfaces.py</url>
-          <line>474</line>
-          <option name="timeStamp" value="1" />
-        </line-breakpoint>
-      </breakpoints>
-    </breakpoint-manager>
   </component>
   <component name="com.intellij.coverage.CoverageDataManagerImpl">
     <SUITE FILE_PATH="coverage/Shifrovichok$test.coverage" NAME="test Coverage Results" MODIFIED="1785500309724" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$" />

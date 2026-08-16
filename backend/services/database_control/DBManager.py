@@ -22,7 +22,7 @@ class DBManager(IDBManager):
             expire_on_commit=False,
         )
         self.logger = logging.getLogger(f"DBManager")
-        self.logger.setLevel(logging.DEBUG)
+        self.logger.setLevel(logging.INFO)
 
     async def add_client(self, tg_id: int) -> int:
         async with self.SessionLocal() as session:
@@ -591,14 +591,51 @@ class DBManager(IDBManager):
             await session.rollback()  # Откат в случае ошибки
             return False
 
-    async def updateTraffic(self, email: str, totalgb: int) -> bool:
+    async def setTraffic(self, email: str, total_gb: int) -> bool:
         """
-
+        Устноваить значение total_gb для подписки пользователя.
+        :param total_gb:
         :param email:
-        :param totalgb:
         :return: bool
         """
-        pass
+        """
+                
+
+                Args:
+                    email (str): Email пользователя, чью подписку нужно обновить.
+                    extended_gb (int): Новое значение общего трафика в ГБ.
+
+                Returns:
+                    bool:
+                        - True: если обновление прошло успешно
+                        - False: если пользователь не найден или произошла ошибка
+
+                Note:
+                    Метод выполняет прямое обновление поля total_gb в базе данных
+                    без дополнительных проверок или каскадных изменений.
+                """
+        try:
+            # Вариант 1: Используя SQLAlchemy ORM
+            async with self.SessionLocal() as session:
+                result = await session.execute(
+                    update(VPNSubscriptions)
+                    .where(VPNSubscriptions.email == email)
+                    .values(total_gb=total_gb, extended_gb=0, updated_at=datetime.now(UTC))
+                )
+                await session.commit()
+
+                if result.rowcount > 0:
+                    self.logger.info(f"Successfully updated traffic for {email} to {total_gb / (1024 ** 3)}GB")
+                    return True
+                else:
+                    self.logger.warning(f"Subscription with email {email} not found")
+                    return False
+
+        except Exception as e:
+            self.logger.error(f"Error updating traffic for {email}: {str(e)}")
+            await session.rollback()  # Откат в случае ошибки
+            return False
+
 
 # # 3. Утилиты для работы с датами
 # from datetime import timedelta
