@@ -183,12 +183,6 @@ async def tribute_webhook(request: Request):
                 response = await tribute.pend_cancel(tg_id=payload["telegram_user_id"])
                 return {"status": response}
 
-
-    #     # await Logic.send_message_to_user(bot, 706580215, data)
-    # except Exception as e:
-    #     raise HTTPException(status_code=500, detail=f"Some Error {e}")
-        # logging.error("Ошибка в FastApi")
-
 @app.post(config.PLATEGA_WEBHOOK_PATH)
 async def platega_webhook(request: Request):
     body = await request.body()
@@ -253,14 +247,4 @@ async def platega_webhook(request: Request):
     except Exception as e:
         logger.error(f"Platega webhook processing error: {e}")
         return HTTPException(status_code=500, detail=f"Platega webhook processing error: {e}")
-
-
-#
-# if __name__ == "__main__":
-#     uvicorn.run(
-#         "app:app",
-#         host="0.0.0.0",
-#         port=5436,
-#         reload=True  # Только для разработки
-#     )
 

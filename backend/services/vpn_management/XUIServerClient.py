@@ -247,9 +247,12 @@ class XUIServerClient(IServerClient):
             self.logger.debug(f"new total GB: {client.totalGB}")
 
         # expiryTime calc
+        self.logger.debug(f"expiryTime on server: {client.expiryTime}")
+        self.logger.debug(f"plan: {plan}")
+        self.logger.debug(calcNewExpiry(current=client.expiryTime, plan=plan, expires_at=expires_at))
         client.expiryTime = calcNewExpiry(current=client.expiryTime, plan=plan, expires_at=expires_at)
         client.enable = True
-
+        self.logger.debug(f"client: {client}")
 
         try:
             await self._request(method="POST", url=f"/panel/api/clients/resetTraffic/{subscription_id}")

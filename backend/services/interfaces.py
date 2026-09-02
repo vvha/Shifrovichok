@@ -31,6 +31,7 @@ class SubscriptionPeriod(str, Enum):
     WEEKS_3 = "WEEKS_3"
 
     DAYS_3 = "DAYS_3"
+    DAYS_1 = "DAYS_1"
 
     @property
     def days(self) -> int:
@@ -40,7 +41,7 @@ class SubscriptionPeriod(str, Enum):
             "MONTH_6": ("MONTH", 6),
             "WEEKS_2": ("WEEKS", 2),
             "WEEKS_3": ("WEEKS", 3),
-            "DAYS_3": ("DAYS", 3),
+            "DAYS_1": ("DAYS", 1),
         }
 
         unit, value = config[self.name]  # Используем self.name вместо self.value

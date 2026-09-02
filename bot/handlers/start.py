@@ -2,7 +2,8 @@ from aiogram import Router, types
 from aiogram.filters import CommandStart
 from bot.keyboards import KeyboardManager as KBM
 import bot.texts as text
-from bot.utils import HTTPClient
+from bot.utils import HTTPClient, is_admin
+
 
 router = Router()
 
@@ -18,7 +19,7 @@ async def cmd_start(message: types.Message, backend_client: HTTPClient):
 
         await message.answer(
             text.TEXT_NEW_CLIENT if is_created else text.TEXT_START,
-            reply_markup=KBM.main_keyboard(),
+            reply_markup=KBM.main_keyboard(is_admin(tg_id)),
             parse_mode="HTML"
         )
 
@@ -58,11 +59,12 @@ async def guide_tv_callback(callback_query: types.CallbackQuery):
 
 @router.callback_query(lambda c: c.data == "back_to_main")
 async def back_to_main(callback_query: types.CallbackQuery):
+    tg_id = callback_query.from_user.id
     await callback_query.answer()
     await callback_query.message.delete()
     await callback_query.message.answer(
         text.TEXT_START,
-        reply_markup=KBM.main_keyboard(),
+        reply_markup=KBM.main_keyboard(is_admin(tg_id)),
         parse_mode="HTML"
     )
 

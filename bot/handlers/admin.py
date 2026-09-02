@@ -8,7 +8,12 @@ from aiogram.filters import Command
 from bot.config import Config
 from bot.DocumentController import DocumentController
 from bot.utils import HTTPClient
+from bot.keyboards import KeyboardManager as KBM
+import bot.texts as text
+
 import httpx
+
+from bot.utils.essentials import admin_required
 
 router = Router()
 config = Config()
@@ -22,11 +27,8 @@ async def check_admins(message: types.Message):
 
 
 @router.message(Command("create_sub"))
+@admin_required
 async def create_subscription(message: types.Message, backend_client: HTTPClient):
-
-    if message.from_user.id not in config.ADMIN_IDS:
-        await message.answer("⛔ У вас нет прав для использования этой команды.")
-        return
 
     args = message.text.split(maxsplit=2)
     user_id = int(args[1].strip())
@@ -56,10 +58,9 @@ async def create_subscription(message: types.Message, backend_client: HTTPClient
 
 
 @router.message(Command("get_sub"))
+@admin_required
 async def get_sub(message: types.Message, backend_client: HTTPClient):
-    if message.from_user.id not in config.ADMIN_IDS:
-        await message.answer("⛔ У вас нет прав для использования этой команды.")
-        return
+
     async with backend_client:
 
         try:
@@ -82,10 +83,8 @@ async def get_sub(message: types.Message, backend_client: HTTPClient):
 
 
 @router.message(Command("renew_sub"))
+@admin_required
 async def renew_subscription(message: types.Message, backend_client: HTTPClient):
-    if message.from_user.id not in config.ADMIN_IDS:
-        await message.answer("⛔ У вас нет прав для использования этой команды.")
-        return
 
     async with backend_client:
         try:
@@ -116,10 +115,9 @@ async def renew_subscription(message: types.Message, backend_client: HTTPClient)
             await message.answer(f"❌ Ошибка при продлении подписки, чекай логи: {e}")
 
 @router.message(Command("remove_sub"))
+@admin_required
 async def remove_subscription(message: types.Message, backend_client: HTTPClient):
-    if message.from_user.id not in config.ADMIN_IDS:
-        await message.answer("⛔ У вас нет прав для использования этой команды.")
-        return
+
 
     async with backend_client:
         try:
@@ -138,10 +136,9 @@ async def remove_subscription(message: types.Message, backend_client: HTTPClient
 
 
 @router.message(Command("disable_sub"))
+@admin_required
 async def disable_subscription(message: types.Message, backend_client: HTTPClient):
-    if message.from_user.id not in config.ADMIN_IDS:
-        await message.answer("⛔ У вас нет прав для использования этой команды.")
-        return
+
 
     async with backend_client:
         try:
@@ -159,10 +156,9 @@ async def disable_subscription(message: types.Message, backend_client: HTTPClien
 
 
 @router.message(Command("enable_sub"))
+@admin_required
 async def enable_subscription(message: types.Message, backend_client: HTTPClient):
-    if message.from_user.id not in config.ADMIN_IDS:
-        await message.answer("⛔ У вас нет прав для использования этой команды.")
-        return
+
 
     async with backend_client:
         try:
@@ -182,10 +178,9 @@ async def enable_subscription(message: types.Message, backend_client: HTTPClient
 
 
 @router.message(Command("send_message"))
+@admin_required
 async def send_message_cmd(message: types.Message):
-    if message.from_user.id not in config.ADMIN_IDS:
-        await message.answer("⛔ У вас нет прав для использования этой команды.")
-        return
+
 
     args = message.text.split(maxsplit=2)
     if len(args) < 3:
@@ -203,10 +198,9 @@ async def send_message_cmd(message: types.Message):
 
 
 @router.message(Command("massMail"))
+@admin_required
 async def mass_mail(message: types.Message, backend_client: HTTPClient):
-    if message.from_user.id not in config.ADMIN_IDS:
-        await message.answer("⛔ У вас нет прав для использования этой команды.")
-        return
+
 
     async with backend_client:
         # users = await vpn_manager.get_all_users_id()
@@ -228,11 +222,9 @@ async def mass_mail(message: types.Message, backend_client: HTTPClient):
 
 
 @router.message(Command("summary"))
+@admin_required
 async def get_summary(message: types.Message, backend_client: HTTPClient):
 
-    if message.from_user.id not in config.ADMIN_IDS:
-        await message.answer("⛔ У вас нет прав для использования этой команды.")
-        return
     async with backend_client:
 
         response = await backend_client.get(f"/summary")
@@ -244,3 +236,10 @@ async def get_summary(message: types.Message, backend_client: HTTPClient):
             BufferedInputFile(summary.read(), filename="summary.xlsx"),
             caption="📊 Отчёт по ключам VPN (ключи + пользователи)"
         )
+
+
+
+@router.callback_query(lambda c: c.data == "admin_panel")
+async def admin_panel(callback_query: types.CallbackQuery):
+    await callback_query.message.edit_text(text=text.ADMIN_PANEL_TEXT, reply_markup=KBM.admin_panel_keyboard(), parse_mode="Markdown")
+

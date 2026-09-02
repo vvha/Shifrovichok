@@ -6,13 +6,8 @@
   <component name="ChangeListManager">
     <list default="true" id="eef03703-7514-4fc1-86a5-a3e478e9ff81" name="Changes" comment="">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/api/endpoints/subscriptions.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/api/endpoints/subscriptions.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/services/database_control/DBManager.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/services/database_control/DBManager.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/services/interfaces.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/services/interfaces.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/services/vpn_management/ServerPool.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/services/vpn_management/ServerPool.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/services/vpn_management/SubscriptionManager.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/services/vpn_management/SubscriptionManager.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/services/vpn_management/VPNManager.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/services/vpn_management/VPNManager.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/backend/services/vpn_management/XUIServerClient.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/services/vpn_management/XUIServerClient.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/utils/subscriptions.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/utils/subscriptions.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -24,6 +19,17 @@
       <list>
         <option value="Python Script" />
       </list>
+    </option>
+  </component>
+  <component name="FlaskConsoleOptions" custom-start-script="import sys; print('Python %s on %s' % (sys.version, sys.platform)); sys.path.extend([WORKING_DIR_AND_PYTHON_PATHS])&#10;from flask.cli import ScriptInfo, NoAppException&#10;for module in [&quot;main.py&quot;, &quot;wsgi.py&quot;, &quot;app.py&quot;]:&#10;    try: locals().update(ScriptInfo(app_import_path=module, create_app=None).load_app().make_shell_context()); print(&quot;\nFlask App: %s&quot; % app.import_name); break&#10;    except NoAppException: pass">
+    <envs>
+      <env key="FLASK_APP" value="app" />
+    </envs>
+    <option name="myCustomStartScript" value="import sys; print('Python %s on %s' % (sys.version, sys.platform)); sys.path.extend([WORKING_DIR_AND_PYTHON_PATHS])&#10;from flask.cli import ScriptInfo, NoAppException&#10;for module in [&quot;main.py&quot;, &quot;wsgi.py&quot;, &quot;app.py&quot;]:&#10;    try: locals().update(ScriptInfo(app_import_path=module, create_app=None).load_app().make_shell_context()); print(&quot;\nFlask App: %s&quot; % app.import_name); break&#10;    except NoAppException: pass" />
+    <option name="myEnvs">
+      <map>
+        <entry key="FLASK_APP" value="app" />
+      </map>
     </option>
   </component>
   <component name="Git.Settings">
@@ -48,33 +54,34 @@
     <option name="hideEmptyMiddlePackages" value="true" />
     <option name="showLibraryContents" value="true" />
   </component>
-  <component name="PropertiesComponent">{
-  &quot;keyToString&quot;: {
-    &quot;ASKED_MARK_IGNORED_FILES_AS_EXCLUDED&quot;: &quot;true&quot;,
-    &quot;Python.DBManager.executor&quot;: &quot;Run&quot;,
-    &quot;Python.VPNManager.executor&quot;: &quot;Run&quot;,
-    &quot;Python.XUIServerClient.executor&quot;: &quot;Run&quot;,
-    &quot;Python.gg.executor&quot;: &quot;Run&quot;,
-    &quot;Python.interfaces.executor&quot;: &quot;Run&quot;,
-    &quot;Python.main.executor&quot;: &quot;Run&quot;,
-    &quot;Python.manual.executor&quot;: &quot;Run&quot;,
-    &quot;Python.models.executor&quot;: &quot;Run&quot;,
-    &quot;Python.subscription.executor&quot;: &quot;Run&quot;,
-    &quot;Python.test.executor&quot;: &quot;Run&quot;,
-    &quot;RunOnceActivity.OpenProjectViewOnStart&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.TerminalTabsStorage.copyFrom.TerminalArrangementManager.252&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.git.unshallow&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.typescript.service.memoryLimit.init&quot;: &quot;true&quot;,
-    &quot;ai.playground.ignore.import.keys.banner.in.settings&quot;: &quot;true&quot;,
-    &quot;git-widget-placeholder&quot;: &quot;feature/bot__revision&quot;,
-    &quot;ignore.virus.scanning.warn.message&quot;: &quot;true&quot;,
-    &quot;last_opened_file_path&quot;: &quot;E:/projects/Shifrovichok&quot;,
-    &quot;nodejs_package_manager_path&quot;: &quot;npm&quot;,
-    &quot;settings.editor.selected.configurable&quot;: &quot;configurable.group.tools&quot;,
-    &quot;vue.rearranger.settings.migration&quot;: &quot;true&quot;
+  <component name="PropertiesComponent"><![CDATA[{
+  "keyToString": {
+    "ASKED_MARK_IGNORED_FILES_AS_EXCLUDED": "true",
+    "Python.DBManager.executor": "Run",
+    "Python.VPNManager.executor": "Run",
+    "Python.XUIServerClient.executor": "Run",
+    "Python.gg.executor": "Run",
+    "Python.interfaces.executor": "Run",
+    "Python.main.executor": "Run",
+    "Python.manual.executor": "Run",
+    "Python.models.executor": "Run",
+    "Python.subscription.executor": "Run",
+    "Python.test.executor": "Run",
+    "RunOnceActivity.OpenProjectViewOnStart": "true",
+    "RunOnceActivity.ShowReadmeOnStart": "true",
+    "RunOnceActivity.TerminalTabsStorage.copyFrom.TerminalArrangementManager.252": "true",
+    "RunOnceActivity.git.unshallow": "true",
+    "RunOnceActivity.typescript.service.memoryLimit.init": "true",
+    "ai.playground.ignore.import.keys.banner.in.settings": "true",
+    "codeWithMe.voiceChat.enabledByDefault": "false",
+    "git-widget-placeholder": "feature/bot__revision",
+    "ignore.virus.scanning.warn.message": "true",
+    "last_opened_file_path": "E:/projects/Shifrovichok",
+    "nodejs_package_manager_path": "npm",
+    "settings.editor.selected.configurable": "org.jetbrains.plugins.github.ui.GithubSettingsConfigurable",
+    "vue.rearranger.settings.migration": "true"
   }
-}</component>
+}]]></component>
   <component name="RecentsManager">
     <key name="CopyFile.RECENT_KEYS">
       <recent name="E:\projects\Shifrovichok" />
@@ -84,11 +91,11 @@
       <recent name="E:\projects\shifrovichok_Vless\Shifrovichok\bot" />
     </key>
     <key name="MoveFile.RECENT_KEYS">
+      <recent name="E:\projects\Shifrovichok\bot\utils" />
       <recent name="E:\projects\Shifrovichok\backend\api" />
       <recent name="E:\projects\Shifrovichok\backend\api\enpoints" />
       <recent name="E:\projects\shifrovichok_Vless\Shifrovichok\app" />
       <recent name="E:\projects\shifrovichok_Vless\Shifrovichok\bot" />
-      <recent name="E:\projects\shifrovichok_Vless\Shifrovichok\bot\handlers" />
     </key>
   </component>
   <component name="RunManager" selected="Python.manual">
@@ -225,8 +232,8 @@
   <component name="SharedIndexes">
     <attachedChunks>
       <set>
-        <option value="bundled-js-predefined-d6986cc7102b-9b0f141eb926-JavaScript-PY-253.31033.139" />
-        <option value="bundled-python-sdk-2653e85de345-6d6dccd035ac-com.jetbrains.pycharm.pro.sharedIndexes.bundled-PY-253.31033.139" />
+        <option value="bundled-js-predefined-d6986cc7102b-9b0f141eb926-JavaScript-PY-253.30387.173" />
+        <option value="bundled-python-sdk-4762d8aabb82-6d6dccd035ac-com.jetbrains.pycharm.pro.sharedIndexes.bundled-PY-253.30387.173" />
       </set>
     </attachedChunks>
   </component>
@@ -265,7 +272,24 @@
       <workItem from="1786645620974" duration="5704000" />
       <workItem from="1786686639081" duration="46030000" />
       <workItem from="1786775470035" duration="12847000" />
-      <workItem from="1786874590575" duration="6571000" />
+      <workItem from="1786874590575" duration="7442000" />
+      <workItem from="1787071589987" duration="5170000" />
+      <workItem from="1787160781483" duration="869000" />
+      <workItem from="1787254841187" duration="83000" />
+      <workItem from="1787383784685" duration="616000" />
+      <workItem from="1787384413221" duration="133000" />
+      <workItem from="1787507176815" duration="139000" />
+      <workItem from="1787509670521" duration="2417000" />
+      <workItem from="1787596947351" duration="44000" />
+      <workItem from="1787729255634" duration="8951000" />
+      <workItem from="1787909991337" duration="157000" />
+      <workItem from="1787914071057" duration="3235000" />
+      <workItem from="1787935468787" duration="1004000" />
+      <workItem from="1788017052630" duration="1195000" />
+      <workItem from="1788104386379" duration="861000" />
+      <workItem from="1788105300267" duration="222000" />
+      <workItem from="1788108090991" duration="727000" />
+      <workItem from="1788355500787" duration="2643000" />
     </task>
     <servers />
   </component>
@@ -300,7 +324,7 @@
   </component>
   <component name="com.intellij.coverage.CoverageDataManagerImpl">
     <SUITE FILE_PATH="coverage/Shifrovichok$test.coverage" NAME="test Coverage Results" MODIFIED="1785500309724" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$" />
-    <SUITE FILE_PATH="coverage/Shifrovichok$manual.coverage" NAME="manual Coverage Results" MODIFIED="1786742493822" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$" />
+    <SUITE FILE_PATH="coverage/Shifrovichok$manual.coverage" NAME="manual Coverage Results" MODIFIED="1787075606662" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$" />
     <SUITE FILE_PATH="coverage/Shifrovichok$XUIServerClient.coverage" NAME="XUIServerClient Coverage Results" MODIFIED="1785061153231" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$/backend/services/vpn_management" />
   </component>
 </project>

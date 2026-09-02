@@ -48,7 +48,8 @@ def calcNewExpiry(current: int = datetime.now().timestamp()*1000, plan: Subscrip
     if expires_at:
         return int(expires_at.timestamp() * 1000)
     elif plan:
-        return  int(current + plan.days * 86400)
+        result = int(current + plan.days * 86400000)
+        return result
     raise Exception("No expiry date set")
 
 

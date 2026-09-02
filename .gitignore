@@ -1,9 +1,10 @@
 .env
+.env.prod
 .gitignore
 .idea/
 platega-sdk-python/
 bot/gg.py
 doc
 manual.py
-
+__pycache__
 init.sql

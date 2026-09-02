@@ -23,24 +23,35 @@ class TEXT:
     BUTTON_GUIDE_PC = "Компьютер (Windows) 💻"
     BUTTON_GUIDE_TV = "ТВ (Android TV) 📺"
 
+    ADMIN_PANEL = "⚙️ Админ-панель"
+
+    USER_SEARCH = "🔎 Поиск пользователя"
+    SUB_LIST = "📋 Список подписок"
+    EXPORT_SUBS = "📤 Выгрузить подписки"
+
 
 class KeyboardManager:
 
     @staticmethod
-    def main_keyboard():
-        return InlineKeyboardMarkup(
-            inline_keyboard=[
+    def main_keyboard(is_admin):
+        kb_arr = [
                 [InlineKeyboardButton(text=TEXT.BUTTON_SUBSCIPTION, callback_data="my_subscription")],
                 [InlineKeyboardButton(text=TEXT.BUTTON_INFO, callback_data="info")],
                 [InlineKeyboardButton(text=TEXT.BUTTON_PROXIES, callback_data="tg_proxy")]
             ]
+        if is_admin:
+            kb_arr.append([InlineKeyboardButton(text=TEXT.ADMIN_PANEL, callback_data="admin_panel")])
+
+        return InlineKeyboardMarkup(
+            inline_keyboard=kb_arr
         )
 
     @staticmethod
     def info():
         return InlineKeyboardMarkup(
             inline_keyboard=[
-                [InlineKeyboardButton(text=TEXT.BUTTON_GUIDE, callback_data="guide")],
+                # [InlineKeyboardButton(text=TEXT.BUTTON_GUIDE, callback_data="guide")],
+                [InlineKeyboardButton(text=TEXT.BUTTON_GUIDE, url="https://shifrovichok.ru/instructions")],
                 [InlineKeyboardButton(text=TEXT.BUTTON_USAGE_POLICY, callback_data="usage_policy")],
                 [InlineKeyboardButton(text="🧑‍💻Тех. Поддержка", url="https://t.me/shifrsupport")],
                 [InlineKeyboardButton(text=TEXT.BUTTON_PREVIOUS, callback_data='back_to_main')]
@@ -75,14 +86,6 @@ class KeyboardManager:
             ]
         )
 
-    # @staticmethod
-    # def support():
-    #     return InlineKeyboardMarkup(
-    #         inline_keyboard=[
-    #             [InlineKeyboardButton(text="Перейти в чат с поддрежкой", url="https://t.me/shifrsupport")],
-    #             [InlineKeyboardButton(text=TEXT.BUTTON_PREVIOUS, callback_data="info")]
-    #         ]
-    #     )
 
     @staticmethod
     def usage_policy():
@@ -146,4 +149,18 @@ class KeyboardManager:
         )
         return InlineKeyboardMarkup(
             inline_keyboard=inline_keyboard
+        )
+
+
+    # ============================ Admin ================================
+
+    @staticmethod
+    def admin_panel_keyboard():
+        return InlineKeyboardMarkup(
+            inline_keyboard=[
+                [InlineKeyboardButton(text=TEXT.USER_SEARCH, callback_data='back_to_main')],
+                [InlineKeyboardButton(text=TEXT.SUB_LIST, callback_data='back_to_main')],
+                [InlineKeyboardButton(text=TEXT.EXPORT_SUBS, callback_data='back_to_main')],
+                [InlineKeyboardButton(text=TEXT.BUTTON_PREVIOUS, callback_data='back_to_main')]
+            ]
         )
