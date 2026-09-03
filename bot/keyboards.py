@@ -7,6 +7,7 @@ class TEXT:
 
     BUTTON_SUBSCIPTION = "🔐Моя подписка"
     BUTTON_SUBSCRIBE = "💳 Оформить/продлить подписку"
+    BUTTON_TRAFFIC = "🌐 Докупить трафик"
 
     BUTTON_INFO = "ℹ️ Информация"
     BUTTON_GUIDE = "📖 Инструкция по использованию"
@@ -103,6 +104,7 @@ class KeyboardManager:
         kb = InlineKeyboardMarkup(
             inline_keyboard=[
                 [InlineKeyboardButton(text=TEXT.BUTTON_SUBSCRIBE, callback_data="periods")],
+                [InlineKeyboardButton(text=TEXT.BUTTON_TRAFFIC, callback_data="traffic")],
                 [InlineKeyboardButton(text=TEXT.BUTTON_PREVIOUS, callback_data='back_to_main')]
 
             ]
@@ -121,20 +123,31 @@ class KeyboardManager:
     def period_keyboard():
         return InlineKeyboardMarkup(
             inline_keyboard=[
-                [InlineKeyboardButton(text="1 месяц — 179 ₽", callback_data="period_1")],
-                [InlineKeyboardButton(text="3 месяца — 499 ₽", callback_data="period_3")],
-                [InlineKeyboardButton(text="6 месяцев — 999 ₽", callback_data="period_6")],
+                [InlineKeyboardButton(text="1 месяц — 179 ₽", callback_data="subscription_1")],
+                [InlineKeyboardButton(text="3 месяца — 499 ₽", callback_data="subscription_3")],
+                [InlineKeyboardButton(text="6 месяцев — 999 ₽", callback_data="subscription_6")],
                 [InlineKeyboardButton(text="⬅️ Назад", callback_data="my_subscription")],
             ]
         )
 
     @staticmethod
-    def method_keyboard(period: str):
+    def traffic_keyboard():
+        return InlineKeyboardMarkup(
+            inline_keyboard=[
+                [InlineKeyboardButton(text="5 ГБ — 30₽", callback_data="traffic_5")],
+                [InlineKeyboardButton(text="10 ГБ —  50₽", callback_data="traffic_10")],
+                [InlineKeyboardButton(text="20 ГБ — 90 ₽", callback_data="traffic_20")],
+                [InlineKeyboardButton(text="⬅️ Назад", callback_data="my_subscription")],
+            ]
+        )
+
+    @staticmethod
+    def method_keyboard(transaction_type:str, value: str):
         return InlineKeyboardMarkup(
             inline_keyboard=[
                 # [InlineKeyboardButton(text="💳 Банковская карта", callback_data=f"platega_card_{period}")],
-                [InlineKeyboardButton(text="📲 СБП / QR-код (Platega)", callback_data=f"platega_sbp_{period}")],
-                [InlineKeyboardButton(text="⬅️ Назад", callback_data="periods")],
+                [InlineKeyboardButton(text="📲 СБП / QR-код (Platega)", callback_data=f"platega_sbp_{transaction_type}_{value}")],
+                [InlineKeyboardButton(text="⬅️ Назад", callback_data="my_subscription")],
             ]
         )
 

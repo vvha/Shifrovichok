@@ -247,3 +247,15 @@ class PlategaCallback:
     def is_chargeback(self) -> bool:
         """Check if payment has chargeback"""
         return self.get_status() == self.STATUS_CHARGEBACKED
+
+    def get_subscription_id(self) -> Optional[str]:
+        """Get subscription ID from recurring callbacks"""
+        if not self.payload:
+            return None
+        return self.payload.get('SubscriptionId') or self.payload.get('subscriptionId')
+
+    def get_next_charge_at(self) -> Optional[str]:
+        """Get next charge datetime from subscription charge callback"""
+        if not self.payload:
+            return None
+        return self.payload.get('NextChargeAt') or self.payload.get('nextChargeAt')

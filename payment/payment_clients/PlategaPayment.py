@@ -51,7 +51,7 @@ class PlategaPayment(IPayment):
                 return response.json()
 
     async def pend_cancel(self, tg_id: int) -> bool:
-        async with httpx.AsyncClient() as client:
+        async with self.client as client:
             self.logger.info(f"Pending disable subscription: {tg_id}...")
             # response = await client.put(url=f"{self.backend_url}/subscriptions/{tg_id}/disable")
             return True
@@ -68,13 +68,13 @@ class PlategaPayment(IPayment):
 
     async def pend_adding_traffic(self, tg_id: int, totalGB: int) -> dict:
 
-        async with httpx.AsyncClient() as client:
+        async with self.client as client:
             payload = {
                 "tg_id": tg_id,
                 "trafficAmount": totalGB,
             }
             self.logger.info(f"Pending increasing traffic: {payload}")
-            response = await client.patch(url=f"{self.backend_url}/traffic", json=payload)
+            response = await client.patch(url=f"{self.backend_url}/subscriptions/traffic", json=payload)
             if response.status_code == 200:
                 self.logger.info(f"Increase traffic success.")
                 return response.json()

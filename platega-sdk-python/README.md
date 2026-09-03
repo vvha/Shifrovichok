@@ -2,6 +2,8 @@
 
 Python SDK для интеграции с платёжной системой [Platega.io](https://platega.io).
 
+Документация API: [https://docs.platega.io/llms.txt](https://docs.platega.io/llms.txt)
+
 ## Установка
 
 ```bash
@@ -113,14 +115,19 @@ def payment_callback(request):
 
 | Константа | Значение | Описание |
 |-----------|----------|----------|
-| `Platega.METHOD_SBP_QR` | 2 | СБП с QR-кодом |
-| `Platega.METHOD_CARDS_RUB` | 10 | Российские карты |
+| `Platega.METHOD_SBP_QR` | 2 | СБП (QR) + Sberpay |
+| `Platega.METHOD_ERIP` | 3 | ЕРИП |
 | `Platega.METHOD_CARD_ACQUIRING` | 11 | Карточный эквайринг |
-| `Platega.METHOD_INTERNATIONAL` | 12 | Международный эквайринг |
+| `Platega.METHOD_INTERNATIONAL` | 12 | Международная оплата |
 | `Platega.METHOD_CRYPTO` | 13 | Криптовалюта |
+| `Platega.METHOD_SUBSCRIPTION` | 6 | СБП-подписка (`create_subscription`) |
+| `Platega.METHOD_CARDS_RUB` | 10 | Legacy |
+
+Без `payment_method` создаётся платёж через `/v2/transaction/process` (выбор метода на стороне Platega).
+
+Также доступны: `get_balances`, `is_cancel_supported`, `cancel_transaction`, `get_conversions`, `create_subscription` / `get_subscription` / `list_subscriptions` / `cancel_subscription`, `get_cards` (HMAC).
 
 ```python
-# Получить список всех методов
 methods = Platega.get_payment_methods()
 ```
 

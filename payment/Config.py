@@ -22,7 +22,7 @@ class Config:
     PLATEGA_MERCHANT_ID = os.getenv("PLATEGA_MERCHANT_ID")
 
     BOT_URL = os.getenv("BOT_URL")
-    BOT_X_SECRET_KEY = os.getenv("BOT_X_SECRET_KEY")
+    BOT_X_SECRET_KEY = str(os.getenv("BOT_X_SECRET_KEY"))
 
     # Bot token (если есть)
     # BOT_TOKEN = os.getenv("BOT_TOKEN")

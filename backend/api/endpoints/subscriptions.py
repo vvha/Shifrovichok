@@ -136,10 +136,11 @@ async def delete_subscription(tg_id: int, request: Request):
 async def increase_traffic(data: SubscriptionTraffic, request: Request):
     try:
         vpn_manager = get_vpn_manager(request)
-        response = await vpn_manager.increase_trafficLimit(tg_id=data.tg_id, extended_GB=data.trafficAmount)
-        if response:
-            return {"status": 'ok'}
-        raise HTTPException(status_code=500, detail=f"Error Increasing Traffic {response}")
+        new_traffic_limit = await vpn_manager.increase_trafficLimit(tg_id=data.tg_id, extended_GB=data.trafficAmount)
+        if new_traffic_limit:
+            return {"status": 'ok',
+                    "new_limit": new_traffic_limit}
+        raise HTTPException(status_code=500, detail=f"Error Increasing Traffic {new_traffic_limit}")
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"{str(e)}")
 

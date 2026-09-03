@@ -72,3 +72,4 @@ async def renewed_sub(data: Client, request: Request):
     except Exception as e:
         logger.error(f"Renew error: {e}")
         raise HTTPException(status_code=500, detail=f"BOT API ERROR: {e}")
+

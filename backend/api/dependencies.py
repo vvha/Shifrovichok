@@ -22,6 +22,5 @@ api_key = APIKeyHeader(name="X-Secret-Token")
 
 
 def verify_secret(token: str = Depends(api_key)):
-    print(token, config.X_SECRET_KEY)
     if token != config.X_SECRET_KEY:
         raise HTTPException(status_code=401)

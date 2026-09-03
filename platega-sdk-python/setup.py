@@ -9,7 +9,7 @@ with open('README.md', 'r', encoding='utf-8') as f:
 
 setup(
     name='platega',
-    version='1.0.0',
+    version='1.1.0',
     author='Platega',
     author_email='support@platega.io',
     description='Python SDK for Platega.io payment system',
@@ -17,7 +17,7 @@ setup(
     long_description_content_type='text/markdown',
     url='https://github.com/platega/platega-python-sdk',
     project_urls={
-        'Documentation': 'https://platega.io/docs',
+        'Documentation': 'https://docs.platega.io/',
         'Bug Reports': 'https://github.com/platega/platega-python-sdk/issues',
     },
     packages=find_packages(),

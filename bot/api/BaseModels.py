@@ -14,5 +14,8 @@ class ExpiringNotificationPayload(BaseModel):
 
 class IncreaseNotificationPayload(BaseModel):
     client_id: int
-    totalBG: float
+    totalGB: str
     days_remaining: int = 0
+
+class AdminNotifyPayload(BaseModel):
+    message: str

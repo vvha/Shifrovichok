@@ -8,7 +8,7 @@ config = Config()
 api_key = APIKeyHeader(name="X-Secret-Token")
 
 def verify_secret(token: str = Depends(api_key)):
-    print(token, config.BOT_X_SECRET_KEY)
+    # print(token, config.BOT_X_SECRET_KEY)
     if token != config.BOT_X_SECRET_KEY:
         raise HTTPException(status_code=401)
 

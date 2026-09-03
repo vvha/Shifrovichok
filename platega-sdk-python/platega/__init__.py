@@ -31,7 +31,7 @@ from .platega import Platega
 from .callback import PlategaCallback
 from .exceptions import PlategaException, PlategaAPIError, PlategaValidationError
 
-__version__ = '1.0.0'
+__version__ = '1.1.0'
 __all__ = [
     'Platega',
     'PlategaCallback', 

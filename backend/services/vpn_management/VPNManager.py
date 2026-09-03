@@ -95,7 +95,7 @@ class VPNManager(IVPNManager):
 
         subscription, totalGB = await self.subscription_manager.create_subscription(user_id=str(user_id), sub_id=sub_id,
                                                                            plan=plan, expires_at=expires_at, totalGB=GB_toBytes(20))
-        print(subscription)
+
         if subscription:
             status = await self.db_manager.add_subscription(tg_id=subscription.tgId, sub_id=subscription.subId,
                                                             email=subscription.subId, expires_at=expires_at, plan=plan,

@@ -5,9 +5,34 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="eef03703-7514-4fc1-86a5-a3e478e9ff81" name="Changes" comment="">
+      <change beforePath="$PROJECT_DIR$/.idea/Shifrovichok.iml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/Shifrovichok.iml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/modules.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/modules.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/services/vpn_management/XUIServerClient.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/services/vpn_management/XUIServerClient.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/utils/subscriptions.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/utils/subscriptions.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/api/dependencies.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/api/dependencies.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/api/endpoints/subscriptions.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/api/endpoints/subscriptions.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/services/vpn_management/VPNManager.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/services/vpn_management/VPNManager.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/bot/api/BaseModels.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/api/BaseModels.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/bot/api/expiring.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/api/expiring.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/bot/api/main.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/api/main.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/bot/api/notifications.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/api/notifications.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/bot/handlers/subscription.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/handlers/subscription.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/bot/keyboards.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/keyboards.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/bot/texts.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/texts.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/nginx.conf" beforeDir="false" afterPath="$PROJECT_DIR$/nginx.conf" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/payment/Config.py" beforeDir="false" afterPath="$PROJECT_DIR$/payment/Config.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/payment/app.py" beforeDir="false" afterPath="$PROJECT_DIR$/payment/app.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/payment/payment_clients/IPayment.py" beforeDir="false" afterPath="$PROJECT_DIR$/payment/payment_clients/IPayment.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/payment/payment_clients/PlategaPayment.py" beforeDir="false" afterPath="$PROJECT_DIR$/payment/payment_clients/PlategaPayment.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/payment/utils/__init__.py" beforeDir="false" afterPath="$PROJECT_DIR$/payment/utils/__init__.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/platega-sdk-python/.gitignore" beforeDir="false" afterPath="$PROJECT_DIR$/platega-sdk-python/.gitignore" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/platega-sdk-python/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/platega-sdk-python/README.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/platega-sdk-python/platega/__init__.py" beforeDir="false" afterPath="$PROJECT_DIR$/platega-sdk-python/platega/__init__.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/platega-sdk-python/platega/callback.py" beforeDir="false" afterPath="$PROJECT_DIR$/platega-sdk-python/platega/callback.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/platega-sdk-python/platega/exceptions.py" beforeDir="false" afterPath="$PROJECT_DIR$/platega-sdk-python/platega/exceptions.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/platega-sdk-python/platega/platega.py" beforeDir="false" afterPath="$PROJECT_DIR$/platega-sdk-python/platega/platega.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/platega-sdk-python/pyproject.toml" beforeDir="false" afterPath="$PROJECT_DIR$/platega-sdk-python/pyproject.toml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/platega-sdk-python/setup.py" beforeDir="false" afterPath="$PROJECT_DIR$/platega-sdk-python/setup.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/requirements.txt" beforeDir="false" afterPath="$PROJECT_DIR$/requirements.txt" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -54,34 +79,34 @@
     <option name="hideEmptyMiddlePackages" value="true" />
     <option name="showLibraryContents" value="true" />
   </component>
-  <component name="PropertiesComponent"><![CDATA[{
-  "keyToString": {
-    "ASKED_MARK_IGNORED_FILES_AS_EXCLUDED": "true",
-    "Python.DBManager.executor": "Run",
-    "Python.VPNManager.executor": "Run",
-    "Python.XUIServerClient.executor": "Run",
-    "Python.gg.executor": "Run",
-    "Python.interfaces.executor": "Run",
-    "Python.main.executor": "Run",
-    "Python.manual.executor": "Run",
-    "Python.models.executor": "Run",
-    "Python.subscription.executor": "Run",
-    "Python.test.executor": "Run",
-    "RunOnceActivity.OpenProjectViewOnStart": "true",
-    "RunOnceActivity.ShowReadmeOnStart": "true",
-    "RunOnceActivity.TerminalTabsStorage.copyFrom.TerminalArrangementManager.252": "true",
-    "RunOnceActivity.git.unshallow": "true",
-    "RunOnceActivity.typescript.service.memoryLimit.init": "true",
-    "ai.playground.ignore.import.keys.banner.in.settings": "true",
-    "codeWithMe.voiceChat.enabledByDefault": "false",
-    "git-widget-placeholder": "feature/bot__revision",
-    "ignore.virus.scanning.warn.message": "true",
-    "last_opened_file_path": "E:/projects/Shifrovichok",
-    "nodejs_package_manager_path": "npm",
-    "settings.editor.selected.configurable": "org.jetbrains.plugins.github.ui.GithubSettingsConfigurable",
-    "vue.rearranger.settings.migration": "true"
+  <component name="PropertiesComponent">{
+  &quot;keyToString&quot;: {
+    &quot;ASKED_MARK_IGNORED_FILES_AS_EXCLUDED&quot;: &quot;true&quot;,
+    &quot;Python.DBManager.executor&quot;: &quot;Run&quot;,
+    &quot;Python.VPNManager.executor&quot;: &quot;Run&quot;,
+    &quot;Python.XUIServerClient.executor&quot;: &quot;Run&quot;,
+    &quot;Python.gg.executor&quot;: &quot;Run&quot;,
+    &quot;Python.interfaces.executor&quot;: &quot;Run&quot;,
+    &quot;Python.main.executor&quot;: &quot;Run&quot;,
+    &quot;Python.manual.executor&quot;: &quot;Run&quot;,
+    &quot;Python.models.executor&quot;: &quot;Run&quot;,
+    &quot;Python.subscription.executor&quot;: &quot;Run&quot;,
+    &quot;Python.test.executor&quot;: &quot;Run&quot;,
+    &quot;RunOnceActivity.OpenProjectViewOnStart&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.TerminalTabsStorage.copyFrom.TerminalArrangementManager.252&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.git.unshallow&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.typescript.service.memoryLimit.init&quot;: &quot;true&quot;,
+    &quot;ai.playground.ignore.import.keys.banner.in.settings&quot;: &quot;true&quot;,
+    &quot;codeWithMe.voiceChat.enabledByDefault&quot;: &quot;false&quot;,
+    &quot;git-widget-placeholder&quot;: &quot;feature/bot__revision&quot;,
+    &quot;ignore.virus.scanning.warn.message&quot;: &quot;true&quot;,
+    &quot;last_opened_file_path&quot;: &quot;E:/projects/Shifrovichok&quot;,
+    &quot;nodejs_package_manager_path&quot;: &quot;npm&quot;,
+    &quot;settings.editor.selected.configurable&quot;: &quot;com.jetbrains.python.configuration.PyActiveSdkModuleConfigurable&quot;,
+    &quot;vue.rearranger.settings.migration&quot;: &quot;true&quot;
   }
-}]]></component>
+}</component>
   <component name="RecentsManager">
     <key name="CopyFile.RECENT_KEYS">
       <recent name="E:\projects\Shifrovichok" />
@@ -232,8 +257,7 @@
   <component name="SharedIndexes">
     <attachedChunks>
       <set>
-        <option value="bundled-js-predefined-d6986cc7102b-9b0f141eb926-JavaScript-PY-253.30387.173" />
-        <option value="bundled-python-sdk-4762d8aabb82-6d6dccd035ac-com.jetbrains.pycharm.pro.sharedIndexes.bundled-PY-253.30387.173" />
+        <option value="bundled-python-sdk-2653e85de345-6d6dccd035ac-com.jetbrains.pycharm.pro.sharedIndexes.bundled-PY-253.31033.139" />
       </set>
     </attachedChunks>
   </component>
@@ -289,7 +313,8 @@
       <workItem from="1788104386379" duration="861000" />
       <workItem from="1788105300267" duration="222000" />
       <workItem from="1788108090991" duration="727000" />
-      <workItem from="1788355500787" duration="2643000" />
+      <workItem from="1788355500787" duration="6673000" />
+      <workItem from="1788452706995" duration="1672000" />
     </task>
     <servers />
   </component>
