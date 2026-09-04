@@ -44,6 +44,23 @@ def ceil_to_month(old_expires_at: int, new_expires_at: int) -> int:
 
     return months + 1
 
+
+def ceil_to_days(old_expires_at: int, new_expires_at: int) -> int:
+    old_date = datetime.fromtimestamp(old_expires_at / 1000, tz=timezone.utc)
+    new_date = datetime.fromtimestamp(new_expires_at / 1000, tz=timezone.utc)
+
+    if new_date <= old_date:
+        return 1
+
+    delta = new_date - old_date
+    days = delta.days
+
+    # Если есть остаток времени - добавляем день
+    if delta.seconds > 0:
+        return days + 1
+
+    return days if days > 0 else 1
+
 def calcNewExpiry(current: int = datetime.now().timestamp()*1000, plan: SubscriptionPeriod = None, expires_at: datetime = None) -> int:
     if expires_at:
         return int(expires_at.timestamp() * 1000)
@@ -57,5 +74,5 @@ def calcTraffic(traffic_by_sub: int, traffic_extended: int, used_traffic: int, c
     current_total_traffic = traffic_by_sub + traffic_extended + current_total_GB
     return current_total_traffic - used_traffic if used_traffic < traffic_by_sub else traffic_extended
 
-def GB_toBytes(gb: int) -> int:
-    return gb * (2**30)
+def GB_toBytes(gb: float) -> int:
+    return int(gb * (2**30))

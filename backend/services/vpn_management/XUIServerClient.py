@@ -16,7 +16,7 @@ from backend.services.interfaces import (
     TrafficInfo
 )
 
-from backend.utils import merge_subscription, calcNewExpiry, GB_toBytes, ceil_to_month
+from backend.utils import merge_subscription, calcNewExpiry, GB_toBytes, ceil_to_month, ceil_to_days
 
 
 @dataclass
@@ -205,26 +205,13 @@ class XUIServerClient(IServerClient):
         # traffic_by_sub НЕ ДОЛЖЕН БРАТЬСЯ ИЗ БД!!!!
         # ТАМ ХРАНИТСЯ ОБЩЕЕ КОЛИЧЕСТВО!!!
 
-        traffic_by_sub = GB_toBytes(20)
+        traffic_by_sub = GB_toBytes(0.7)
         new_traffic_by_sub = 0
         if self.name in config.SERVERS_WITH_LIMIT_LIST:
             self.logger.debug(f"before plan check")
-            multiply = 1
-            match plan:
-                case None:
-                    pass
-                case plan.MONTH_1:
-                    multiply = 1
-                case plan.MONTH_3:
-                    multiply = 3
-                case plan.MONTH_6:
-                    multiply = 6
-                case _:
-                    pass
-
-
+            multiply = plan.days
             if expires_at:
-                multiply = ceil_to_month(old_expires_at=client.expiryTime,
+                multiply = ceil_to_days(old_expires_at=client.expiryTime,
                                          new_expires_at=int(expires_at.timestamp() * 1000))
             traffic_by_sub = traffic_by_sub * multiply
             self.logger.debug(f"traffic_by_sub {traffic_by_sub}, months amount {multiply}")

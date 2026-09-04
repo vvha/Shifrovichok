@@ -5,34 +5,16 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="eef03703-7514-4fc1-86a5-a3e478e9ff81" name="Changes" comment="">
-      <change beforePath="$PROJECT_DIR$/.idea/Shifrovichok.iml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/Shifrovichok.iml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/modules.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/modules.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/api/dependencies.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/api/dependencies.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/api/endpoints/subscriptions.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/api/endpoints/subscriptions.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/services/interfaces.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/services/interfaces.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/services/vpn_management/SubscriptionManager.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/services/vpn_management/SubscriptionManager.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/backend/services/vpn_management/VPNManager.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/services/vpn_management/VPNManager.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/bot/api/BaseModels.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/api/BaseModels.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/bot/api/expiring.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/api/expiring.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/bot/api/main.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/api/main.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/bot/api/notifications.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/api/notifications.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/bot/handlers/subscription.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/handlers/subscription.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/bot/keyboards.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/keyboards.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/bot/texts.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/texts.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/services/vpn_management/XUIServerClient.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/services/vpn_management/XUIServerClient.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/utils/__init__.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/utils/__init__.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/utils/subscriptions.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/utils/subscriptions.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/bot/handlers/start.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/handlers/start.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/nginx.conf" beforeDir="false" afterPath="$PROJECT_DIR$/nginx.conf" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/payment/Config.py" beforeDir="false" afterPath="$PROJECT_DIR$/payment/Config.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/payment/app.py" beforeDir="false" afterPath="$PROJECT_DIR$/payment/app.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/payment/payment_clients/IPayment.py" beforeDir="false" afterPath="$PROJECT_DIR$/payment/payment_clients/IPayment.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/payment/payment_clients/PlategaPayment.py" beforeDir="false" afterPath="$PROJECT_DIR$/payment/payment_clients/PlategaPayment.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/payment/utils/__init__.py" beforeDir="false" afterPath="$PROJECT_DIR$/payment/utils/__init__.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/platega-sdk-python/.gitignore" beforeDir="false" afterPath="$PROJECT_DIR$/platega-sdk-python/.gitignore" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/platega-sdk-python/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/platega-sdk-python/README.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/platega-sdk-python/platega/__init__.py" beforeDir="false" afterPath="$PROJECT_DIR$/platega-sdk-python/platega/__init__.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/platega-sdk-python/platega/callback.py" beforeDir="false" afterPath="$PROJECT_DIR$/platega-sdk-python/platega/callback.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/platega-sdk-python/platega/exceptions.py" beforeDir="false" afterPath="$PROJECT_DIR$/platega-sdk-python/platega/exceptions.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/platega-sdk-python/platega/platega.py" beforeDir="false" afterPath="$PROJECT_DIR$/platega-sdk-python/platega/platega.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/platega-sdk-python/pyproject.toml" beforeDir="false" afterPath="$PROJECT_DIR$/platega-sdk-python/pyproject.toml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/platega-sdk-python/setup.py" beforeDir="false" afterPath="$PROJECT_DIR$/platega-sdk-python/setup.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/requirements.txt" beforeDir="false" afterPath="$PROJECT_DIR$/requirements.txt" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -346,6 +328,17 @@
         </entry>
       </map>
     </option>
+  </component>
+  <component name="XDebuggerManager">
+    <breakpoint-manager>
+      <breakpoints>
+        <line-breakpoint enabled="true" suspend="THREAD" type="python-line">
+          <url>file://$PROJECT_DIR$/bot/keyboards.py</url>
+          <line>149</line>
+          <option name="timeStamp" value="1" />
+        </line-breakpoint>
+      </breakpoints>
+    </breakpoint-manager>
   </component>
   <component name="com.intellij.coverage.CoverageDataManagerImpl">
     <SUITE FILE_PATH="coverage/Shifrovichok$test.coverage" NAME="test Coverage Results" MODIFIED="1785500309724" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$" />

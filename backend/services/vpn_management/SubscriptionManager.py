@@ -23,19 +23,7 @@ class SubscriptionManager(ISubscriptionManager):
         # Создаем подписку на сервере
         new_expiry_time = calcNewExpiry(plan=plan, expires_at=expires_at)
 
-        match plan:
-            case plan.DAYS_3:
-                totalGB = GB_toBytes(5)
-            case plan.WEEKS_2:
-                totalGB = GB_toBytes(10)
-            case plan.WEEKS_3:
-                totalGB = GB_toBytes(10)
-            case plan.MONTH_3:
-                totalGB = totalGB * 3
-            case plan.MONTH_6:
-                totalGB = totalGB * 6
-            case _:
-                pass
+        totalGB = totalGB * plan.days
 
         if expires_at:
             multiply = ceil_to_month(old_expires_at=int(datetime.now().timestamp() * 1000),

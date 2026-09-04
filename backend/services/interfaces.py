@@ -41,6 +41,8 @@ class SubscriptionPeriod(str, Enum):
             "MONTH_6": ("MONTH", 6),
             "WEEKS_2": ("WEEKS", 2),
             "WEEKS_3": ("WEEKS", 3),
+            "DAYS_3": ("DAYS", 3),
+            "DAYS_2": ("DAYS", 2),
             "DAYS_1": ("DAYS", 1),
         }
 

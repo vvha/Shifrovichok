@@ -11,7 +11,6 @@ import httpx
 from fastapi import FastAPI, Request, HTTPException
 from pydantic import BaseModel, field_validator, ValidationInfo
 
-from backend.services.interfaces import SubscriptionPeriod
 from .Config import Config
 from payment.payment_clients import IPayment, TributePayment, PlategaPayment
 from platega.callback import PlategaCallback
