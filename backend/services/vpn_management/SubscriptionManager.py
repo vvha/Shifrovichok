@@ -174,3 +174,7 @@ class SubscriptionManager(ISubscriptionManager):
         else:
             self.logger.error(f"Increasing traffic limit on {email} failed!")
             return False
+
+    async def get_used_traffic(self, email: str) -> int:
+        return await self.server_pool.get_used_traffic(email=email)
+

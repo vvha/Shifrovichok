@@ -142,7 +142,7 @@ GUIDE_TV = '''📺 <b>Как подключить VPN на Android TV:</b>
 ✅ <b>Готово! Теперь смотрите любой контент без ограничений.</b>'''
 
 
-def get_profile_text(is_active: bool,  sub_link: str, expiry_date: str, days_left: int) -> str:
+def get_profile_text(is_active: bool,  sub_link: str, expiry_date: str, days_left: int, traffic_left: int = 0) -> str:
     return f"""<b>🔐 Моя подписка</b>
 
 ━━━━━━━━━━━━━━━
@@ -150,6 +150,7 @@ def get_profile_text(is_active: bool,  sub_link: str, expiry_date: str, days_lef
 {"🟢 Статус: активна" if is_active else "🔴 Статус: отключена"}
 📅 <b>Действует до:</b> <strong>{expiry_date}</strong>
 ⏳ Осталось: {days_left} дн.
+📲 Остаток трафика обхода: {traffic_left} ГБ
 
 🔗 <b>Ссылка для подключения:</b>
 <code>{sub_link}</code>

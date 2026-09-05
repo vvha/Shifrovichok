@@ -115,6 +115,7 @@ class VPNManager(IVPNManager):
             sub = await self.db_manager.get_subscription(sub_id=sub_id)
         else:
             sub = await self.db_manager.get_subscription(tg_id=tg_id)
+        used_traffic = await self.subscription_manager.get_used_traffic(sub.get("sub_id"))
         if sub:
             # Он возвращает createdAt, updatedAt и expiryTime в datetime.datetime!!!!!!!
             sub_obj = Subscription(
@@ -122,10 +123,12 @@ class VPNManager(IVPNManager):
                 email=sub["sub_id"],
                 subId=sub["sub_id"],
                 tgId=tg_id,
+                totalGB=int(sub["totalGB"]+sub["extended_gb"]),
                 createdAt=sub["issued_at"],
                 expiryTime=sub["expires_at"],
                 enable=sub["is_active"],
-                updatedAt=sub["updated_at"]
+                updatedAt=sub["updated_at"],
+                usedTraffic=used_traffic
             )
             return sub_obj
         else:

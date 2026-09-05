@@ -22,3 +22,6 @@ def admin_required(func: Callable):
         return await func(message, *args, **kwargs)
 
     return wrapper
+
+def bytes2gb(total_bytes:int):
+    return round((total_bytes / (2 ** 30)), 2)

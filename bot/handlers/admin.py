@@ -114,6 +114,41 @@ async def renew_subscription(message: types.Message, backend_client: HTTPClient)
         except Exception as e:
             await message.answer(f"❌ Ошибка при продлении подписки, чекай логи: {e}")
 
+@router.message(Command("renew_sub_period"))
+@admin_required
+async def renew_subscription(message: types.Message, backend_client: HTTPClient):
+
+    async with backend_client:
+        try:
+            periods = ['MONTH_1', 'MONTH_3', 'MONTH_6', 'WEEKS_1', 'WEEKS_2', 'WEEKS_3', 'DAYS_3', 'DAYS_2', 'DAYS_1']
+            args = message.text.split(maxsplit=3)
+            user_id = int(args[1].strip())
+            plan = str(args[2].strip())
+            if plan not in periods:
+                raise Exception(f"Неверный период, возможные значения: {periods}")
+            response = await backend_client.get(url=f"/subscriptions/{user_id}")
+            sub = response.json()
+            payload = {
+                "period": plan,
+                "tg_id": user_id,
+            }
+            response = await backend_client.put(url=f"/subscriptions", json=payload)
+            expiry_date_str = response.json()["expiryTime"]
+            if expiry_date_str:
+                # expiry_date = datetime.fromtimestamp(float(expiry_date_str)/1000).strftime("%Y.%m.%d")
+                expiry_date = datetime.fromisoformat(expiry_date_str).strftime("%d.%m.%Y")
+                await message.answer(f"✅ Подписка для пользователя {user_id} обновлена\n\n"
+                                     f"📅 подписка активна до {expiry_date}", parse_mode="HTML")
+                client_message = (f"Подписка успешно продлена до {expiry_date}\n\n"
+                           f"Спасибо, что выбрали меня!😊")
+                await message.bot.send_message(user_id, client_message)
+            else:
+                raise Exception("Ошибка при выдаче даты истечения из БД")
+
+
+        except Exception as e:
+            await message.answer(f"❌ Ошибка при продлении подписки, чекай логи: {e}")
+
 @router.message(Command("remove_sub"))
 @admin_required
 async def remove_subscription(message: types.Message, backend_client: HTTPClient):

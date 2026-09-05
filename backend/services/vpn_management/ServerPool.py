@@ -70,7 +70,7 @@ class ServerPool(IServerPool):
                     self.logger.info(f"{name} - key created")
                 except Exception as e:
                     self.logger.error(f"{str(e)}")
-                    return None
+                    return Subscriptions_array[0]
             self.logger.info(f"Subscription created: {Subscriptions_array[0]}")
             return Subscriptions_array[0]
         except Exception as e:
@@ -229,3 +229,17 @@ class ServerPool(IServerPool):
         except Exception as e:
             self.logger.error(str(e))
             return False
+
+    async def get_used_traffic(self, email: str) -> int:
+        try:
+            used_traffic = 0
+            for name, server in self.servers.items():
+                if name in self.servers_with_traffic_limit:
+                    sub = await server.get_subscription(subscription_id=email)
+                    if sub:
+                        used_traffic = used_traffic + sub.usedTraffic
+
+            return used_traffic
+        except Exception as e:
+            self.logger.error(str(e))
+            return 0

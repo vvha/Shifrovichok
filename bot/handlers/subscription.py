@@ -3,7 +3,7 @@ from aiogram import Router, types
 from bot.keyboards import KeyboardManager as KBM
 import bot.texts as text
 from bot.config import Config
-from bot.utils import HTTPClient
+from bot.utils import HTTPClient, bytes2gb
 from datetime import datetime
 
 router = Router()
@@ -79,8 +79,10 @@ async def profile(callback_query: types.CallbackQuery, backend_client: HTTPClien
 
             sub_url = f"{Config.SUB_CONV_URL}{sub['subId']}"
             is_active = sub["enable"]
+            traffic_left = bytes2gb((sub["totalGB"] - sub["usedTraffic"]) or 0)
+
             await callback_query.message.edit_text(
-                text=text.get_profile_text(is_active, sub_url, expiry_date, days_left),
+                text=text.get_profile_text(is_active, sub_url, expiry_date, days_left, traffic_left),
                 reply_markup=KBM.profile(sub_url), parse_mode="HTML"
             )
         except Exception as e:

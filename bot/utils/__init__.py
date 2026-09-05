@@ -1,2 +1,2 @@
 from .HTTPClient import HTTPClient
-from .essentials import is_admin
+from .essentials import is_admin, bytes2gb

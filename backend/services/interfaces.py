@@ -27,20 +27,23 @@ class SubscriptionPeriod(str, Enum):
     MONTH_3 = "MONTH_3"
     MONTH_6 = "MONTH_6"
 
+    WEEKS_1 = "WEEKS_1"
     WEEKS_2 = "WEEKS_2"
     WEEKS_3 = "WEEKS_3"
 
     DAYS_3 = "DAYS_3"
+    DAYS_2 = "DAYS_2"
     DAYS_1 = "DAYS_1"
 
     @property
     def days(self) -> int:
         config = {
-            "MONTH_1": ("MONTH", 1),
-            "MONTH_3": ("MONTH", 3),
             "MONTH_6": ("MONTH", 6),
-            "WEEKS_2": ("WEEKS", 2),
+            "MONTH_3": ("MONTH", 3),
+            "MONTH_1": ("MONTH", 1),
             "WEEKS_3": ("WEEKS", 3),
+            "WEEKS_2": ("WEEKS", 2),
+            "WEEKS_1": ("WEEKS", 1),
             "DAYS_3": ("DAYS", 3),
             "DAYS_2": ("DAYS", 2),
             "DAYS_1": ("DAYS", 1),
@@ -371,7 +374,12 @@ class IServerPool(ABC):
             """
         pass
 
+    @abstractmethod
     async def set_traffic(self, email: str, total_bytes: int):
+        pass
+
+    @abstractmethod
+    async def get_used_traffic(self, email: str) -> int:
         pass
 
 
@@ -454,6 +462,10 @@ class ISubscriptionManager(ABC):
         :param total:
         :return: int(new totalGB) (in bytes)
         """
+        pass
+
+    @abstractmethod
+    async def get_used_traffic(self, email: str) -> int:
         pass
 
 class IHealthChecker(ABC):

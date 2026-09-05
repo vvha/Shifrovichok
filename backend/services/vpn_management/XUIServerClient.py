@@ -106,11 +106,11 @@ class XUIServerClient(IServerClient):
         exclude_inbounds_mixed_vps_names = ["Russia 2"]
 
         """Создать подписку на сервере"""
-        flow_map = {
-            "vless": "",
-            "vmess": "",
-            "trojan": ""
-        }
+        # flow_map = {
+        #     "vless": "",
+        #     "vmess": "",
+        #     "trojan": ""
+        # }
 
         config = Config()
 
@@ -119,7 +119,7 @@ class XUIServerClient(IServerClient):
         inbound_ids = await self._get_inbounds()
 
         client_data = Subscription(
-            flow=flow_map.get(protocol, "vless"),
+            flow="",
             email=f"{sub_id}",
             subId=str(sub_id),
             limitIp=0,
@@ -167,7 +167,7 @@ class XUIServerClient(IServerClient):
                 payload = response.json()['obj']
                 return Subscription.from_xui(payload)
             else:
-                self.logger.error(f"error of getting subscription on {self.name}: client {subscription_id} {tg_id}")
+                self.logger.error(f"error of getting subscription on {self.name}: client {subscription_id} {tg_id} error: {response.json()}")
                 return None
         except Exception as e:
             self.logger.error(f"error of getting subscription on {self.name}: {e}")
@@ -209,10 +209,12 @@ class XUIServerClient(IServerClient):
         new_traffic_by_sub = 0
         if self.name in config.SERVERS_WITH_LIMIT_LIST:
             self.logger.debug(f"before plan check")
-            multiply = plan.days
+            multiply = 1
             if expires_at:
                 multiply = ceil_to_days(old_expires_at=client.expiryTime,
                                          new_expires_at=int(expires_at.timestamp() * 1000))
+            elif plan:
+                multiply = plan.days
             traffic_by_sub = traffic_by_sub * multiply
             self.logger.debug(f"traffic_by_sub {traffic_by_sub}, months amount {multiply}")
             # traffic calc
@@ -380,6 +382,7 @@ class XUIServerClient(IServerClient):
     async def increase_traffic(self, email: str, extended_bytes: int) -> int | None:
         try:
             sub = await self.get_subscription(subscription_id=email)
+            sub.enable = True
             if sub:
                 sub.totalGB = sub.totalGB + extended_bytes
                 update_status = await self.update_subscription(
@@ -404,15 +407,17 @@ class XUIServerClient(IServerClient):
         """
         try:
             sub = await self.get_subscription(subscription_id=email)
+            sub.enable = True
             if sub:
                 sub.totalGB = total_bytes
                 update_status = await self.update_subscription(
                     url=f"/panel/api/clients/update/{email}",
                     new_subscription=sub
                 )
-                if update_status:
+                reset_status = await self.reset_traffic(email)
+                if update_status and reset_status:
                     return True
-                raise Exception(f"increase: {update_status}")
+                raise Exception(f"increase: {update_status} {reset_status}")
             else:
                 raise Exception(f"User not found")
         except Exception as e:
