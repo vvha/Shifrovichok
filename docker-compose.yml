@@ -14,7 +14,7 @@ services:
       - pgdata:/var/lib/postgresql/data
       - ./init.sql:/docker-entrypoint-initdb.d/init.sql
     ports:
-      - "5432"
+      - "0.0.0.0:6782:5432"
     networks:
       - shifrovichok-network
 

@@ -18,7 +18,7 @@ async def cmd_start(message: types.Message, backend_client: HTTPClient):
         response = await backend_client.post(url=f"/clients", json={"tg_id": tg_id})
         is_created = response.json().get("is_created")
         if is_created:
-            response = await backend_client.post(url=f"/subscriptions", json={"tg_id": tg_id, "period": "DAYS_1"})
+            response = await backend_client.post(url=f"/subscriptions", json={"tg_id": tg_id, "period": "DAYS_3"})
             admin_msg =f"Пробная подписка клиента {tg_id} активирована" if response.status_code == 200 else f"Ошибка при создании подписки {tg_id}"
             for admin in config.ADMIN_IDS:
                 if response.status_code == 200:

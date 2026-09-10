@@ -13,7 +13,7 @@ import bot.texts as text
 
 import httpx
 
-from bot.utils.essentials import admin_required
+from bot.utils.essentials import admin_required, bytes2gb
 
 router = Router()
 config = Config()
@@ -75,9 +75,11 @@ async def get_sub(message: types.Message, backend_client: HTTPClient):
             expiry_date = datetime.fromisoformat(
                 sub["expiryTime"].replace('Z', '+00:00')
             ).strftime("%Y.%m.%d")
+            traffic_left = bytes2gb((sub["totalGB"] - sub["usedTraffic"]) or 0)
             await message.answer(f"✅ Подписка для пользователя {user_id}\n\n"
                                  f"ссылка <code>{Config.SUB_CONV_URL}{sub['subId']}</code>\n\n"
-                                 f"📅 подписка активна до {expiry_date}", parse_mode="HTML")
+                                 f"📅 подписка активна до {expiry_date}"
+                                 f"📲 Остаток трафика обхода: {traffic_left} ГБ", parse_mode="HTML")
         except Exception as e:
             await message.answer(f"❌ Ошибка при получении подписки: {e}")
 
