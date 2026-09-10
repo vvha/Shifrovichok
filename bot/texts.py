@@ -15,6 +15,8 @@ TEXT_SELECT_PERIOD = '''💳 Тарифы
 
 Выберите подходящий для вас тариф:'''
 
+START_TRIAL = '''🎉 Пробная подписка создана!\n\n
+Чтобы активировать доступ, перейдите в раздел <b>«Моя подписка»</b> и получите её.'''
 TEXT_SELECT_TRAFFIC_AMOUNT = ''' 🌐 Докупка трафика
 
 Неизрасходованный трафик переходит на следующий месяц вплоть до 150 ГБ
@@ -142,7 +144,7 @@ GUIDE_TV = '''📺 <b>Как подключить VPN на Android TV:</b>
 ✅ <b>Готово! Теперь смотрите любой контент без ограничений.</b>'''
 
 
-def get_profile_text(is_active: bool,  sub_link: str, expiry_date: str, days_left: int, traffic_left: int = 0) -> str:
+def get_profile_text(is_active: bool = False, sub_link: str = "Отсутвует", expiry_date: str = "N/A", days_left: int = 0, traffic_left: int = 0) -> str:
     return f"""<b>🔐 Моя подписка</b>
 
 ━━━━━━━━━━━━━━━

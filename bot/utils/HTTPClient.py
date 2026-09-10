@@ -59,7 +59,7 @@ class HTTPClient:
                 return response
             else:
                 logger.error(f"Request failed: {method} {url} -> {response.status_code} - {response.text}")
-                return None
+                return response
 
         except TimeoutException as e:
             logger.error(f"Timeout error: {method} {url} - {e}")

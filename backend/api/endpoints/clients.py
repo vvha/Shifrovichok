@@ -31,13 +31,12 @@ async def create_clients(request: Request):
     except Exception as e:
         raise HTTPException(status_code=401, detail=f"{str(e)}")
 
-
 @router.get("/{tg_id}")
 async def get_client(tg_id: int, request: Request):
     try:
-        vpn_mamanger = get_vpn_manager(request)
+        vpn_manager = get_vpn_manager(request)
 
-        client = await vpn_mamanger.get_client(tg_id=tg_id)
+        client = await vpn_manager.get_client(tg_id=tg_id)
         return {"tg_id": client}
     except HTTPException as e:
         return e

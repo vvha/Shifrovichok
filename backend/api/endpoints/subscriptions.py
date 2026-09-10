@@ -45,6 +45,7 @@ async def create_subscription(data: SubscriptionRequest, request: Request):
         return subscription
 
     except Exception as e:
+        logger.error(f"Ошибка создания/обновления подписки у пользователя: {str(e)}")
         # vpn_manager: IVPNManager = request.app.state.vpn_manager
         # logger.info(f"добавляем время относительно плана....")
         # sub = await vpn_manager.get_subscription(tg_id=data.tg_id)
@@ -59,13 +60,13 @@ async def get_subscription(tg_id: int, request: Request):
     try:
         vpn_manager: IVPNManager = request.app.state.vpn_manager
 
-        user = await vpn_manager.get_subscription(tg_id=tg_id)
-        if not user:
-            raise HTTPException(status_code=401, detail="Subscription not found")
+        sub = await vpn_manager.get_subscription(tg_id=tg_id)
+        if not sub:
+            raise HTTPException(status_code=404, detail="Subscription not found")
         else:
-            return user
+            return sub
     except HTTPException as e:
-        return e
+        raise e
 
 
 @router.put("")
