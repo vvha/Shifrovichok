@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Вход{% endblock %}
+{% block body_attrs %}data-root="1"{% endblock %}
+{% block content %}
+<section class="center">
+  <div class="spinner" id="spinner" aria-hidden="true"></div>
+  <p class="msg" id="auth-msg" role="status">Проверяем доступ…</p>
+</section>
+<script>
+(async function () {
+  var msg = document.getElementById("auth-msg");
+  var spinner = document.getElementById("spinner");
+  var tg = window.Telegram && window.Telegram.WebApp;
+
+  function fail(text) {
+    spinner.hidden = true;
+    msg.textContent = text;
+  }
+
+  if (!tg || !tg.initData) {
+    return fail("Откройте панель кнопкой «⚙️ Админ-панель» в боте.");
+  }
+
+  // Защита от бесконечной перезагрузки, если WebView не сохраняет cookie
+  var last = Number(sessionStorage.getItem("auth_at") || 0);
+  if (Date.now() - last < 10000) {
+    return fail("Не удалось сохранить сессию. Закройте панель и откройте её снова.");
+  }
+  sessionStorage.setItem("auth_at", String(Date.now()));
+
+  try {
+    var response = await fetch("{{ base }}/auth", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
+      body: JSON.stringify({ init_data: tg.initData })
+    });
+    if (response.ok) return location.reload();
+    fail(response.status === 403
+      ? "Панель доступна только администраторам системы."
+      : "Не удалось проверить доступ. Закройте панель и откройте её снова.");
+  } catch (e) {
+    fail("Нет связи с сервером. Проверьте интернет и откройте панель снова.");
+  }
+})();
+</script>
+{% endblock %}

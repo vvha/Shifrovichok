@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Выгрузить подписки{% endblock %}
+{% block content %}
+<h1>📤 Выгрузить подписки</h1>
+{% if sent %}
+<p class="notice" role="status">Файл отправлен в чат с ботом.</p>
+{% endif %}
+<p class="msg">Файл CSV со всеми подписками придёт в чат с ботом. Его можно открыть в Excel.</p>
+
+<form method="post" action="{{ base }}/subscriptions/export" class="actions">
+  <button class="btn btn-primary" type="submit">📤 Отправить файл в чат</button>
+  <a class="btn" href="{{ base }}/subscriptions/export.csv" download>Скачать файл</a>
+  <a class="btn" href="{{ base }}/">↩️ Назад</a>
+</form>
+{% endblock %}

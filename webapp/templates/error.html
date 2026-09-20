@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<h1>{{ title }}</h1>
+{% for line in lines %}<p class="msg">{{ line }}</p>{% endfor %}
+
+{% if action or back %}
+<div class="actions">
+  {% if action %}<a class="btn btn-primary" href="{{ base }}{{ action_url }}">{{ action }}</a>{% endif %}
+  {% if back %}<a class="btn" href="{{ base }}/">↩️ Назад</a>{% endif %}
+</div>
+{% endif %}
+{% endblock %}

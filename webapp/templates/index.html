@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Админ-панель{% endblock %}
+{% block body_attrs %}data-root="1"{% endblock %}
+{% block content %}
+<h1>⚙️ Админ-панель для Администраторов системы</h1>
+
+<nav class="group">
+  <a class="row" href="{{ base }}/users/search">🔎 Поиск пользователя</a>
+  <a class="row" href="{{ base }}/subscriptions">📋 Список подписок</a>
+  <a class="row" href="{{ base }}/subscriptions/export">📤 Выгрузить подписки</a>
+</nav>
+
+<div class="actions">
+  <button class="btn" type="button" data-close>↩️ Назад</button>
+</div>
+{% endblock %}

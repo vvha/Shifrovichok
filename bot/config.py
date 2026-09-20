@@ -31,3 +31,4 @@ class Config:
     BACKEND_URL: str = os.getenv("BACKEND_URL", "")
     BACKEND_X_SECRET_KEY: str = str(os.getenv("BACKEND_X_SECRET_KEY"))
     BOT_X_SECRET_KEY: str = str(os.getenv("BOT_X_SECRET_KEY"))
+    WEBAPP_URL: str = os.getenv("WEBAPP_URL", "")

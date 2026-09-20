@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Карточка пользователя{% endblock %}
+{% block content %}
+{# Поля условные: заменим на реальные из SF-31 #}
+<h1>👤 {{ user.first_name }}</h1>
+<p class="msg">{% if user.username %}@{{ user.username }}{% else %}Username не указан{% endif %}</p>
+
+<h2 class="group-title">Личный кабинет</h2>
+<dl class="group facts">
+  <div class="row"><dt>Telegram ID</dt><dd>{{ user.telegram_id }}</dd></div>
+  <div class="row"><dt>Регистрация</dt><dd>{{ user.registered_at|d }}</dd></div>
+</dl>
+
+<h2 class="group-title">Подписка</h2>
+{% if user.subscription %}
+{% set s = user.subscription %}
+<dl class="group facts">
+  <div class="row"><dt>Статус</dt><dd><span class="pill pill-{{ s.status }}">{{ status_ru[s.status] }}</span></dd></div>
+  <div class="row"><dt>Тариф</dt><dd>{{ s.plan }}</dd></div>
+  <div class="row"><dt>Действует до</dt><dd>{{ s.expires_at|d }}</dd></div>
+  <div class="row"><dt>Устройства</dt><dd>{{ s.devices }}</dd></div>
+</dl>
+
+<div class="group meter-box">
+  <div class="meter-line">
+    <span>Трафик</span>
+    <span>
+      {{ '%.1f'|format(s.traffic_used_gb)|replace('.', ',') }}
+      {% if s.traffic_limit_gb %}из {{ '%.0f'|format(s.traffic_limit_gb) }}{% endif %} ГБ
+    </span>
+  </div>
+  {% if s.traffic_percent is not none %}
+  <div class="meter {% if s.traffic_percent >= 90 %}high{% endif %}"
+       role="img" aria-label="Использовано {{ s.traffic_percent }}% трафика">
+    <span style="width: {{ s.traffic_percent }}%"></span>
+  </div>
+  {% else %}
+  <p class="hint">Безлимитный тариф</p>
+  {% endif %}
+</div>
+{% else %}
+<p class="group empty">У пользователя нет подписки.</p>
+{% endif %}
+
+<div class="actions">
+  <a class="btn btn-primary" href="{{ base }}/users/search">🔎 Найти другого</a>
+  <a class="btn" href="{{ base }}/">↩️ Назад</a>
+</div>
+{% endblock %}

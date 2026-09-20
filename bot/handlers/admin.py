@@ -277,6 +277,7 @@ async def get_summary(message: types.Message, backend_client: HTTPClient):
 
 
 @router.callback_query(lambda c: c.data == "admin_panel")
-async def admin_panel(callback_query: types.CallbackQuery):
-    await callback_query.message.edit_text(text=text.ADMIN_PANEL_TEXT, reply_markup=KBM.admin_panel_keyboard(), parse_mode="Markdown")
+async def admin_panel_legacy(callback_query: types.CallbackQuery):
+    # Кнопка из старых сообщений: панель теперь открывается как веб-приложение
+    await callback_query.answer("Меню обновилось. Отправьте /start, чтобы открыть админ-панель.", show_alert=True)
 
