@@ -4,7 +4,6 @@
 """
 from __future__ import annotations
 
-import math
 import re
 from datetime import datetime
 
@@ -192,11 +191,6 @@ def message_view(user: UserCard, text: str) -> dict:
     }
 
 
-def eta_text(count: int) -> str:
-    seconds = max(1, math.ceil(count * (config.BROADCAST_DELAY + 0.05)))
-    return f"около {seconds} сек" if seconds < 90 else f"около {math.ceil(seconds / 60)} мин"
-
-
 def broadcast_view(op: Operation) -> dict:
     count = op.payload["count"]
     return {
@@ -204,7 +198,6 @@ def broadcast_view(op: Operation) -> dict:
         "rows": [
             ("Кому", SEGMENT_LABELS[op.payload["segment"]], False),
             ("Получателей", str(count), True),
-            ("Время отправки", eta_text(count), False),
         ],
         "preview": op.payload["text"],
         "note": "Сообщения уходят по очереди. Рассылку можно остановить на экране прогресса. Сначала лучше отправить тест себе.",

@@ -599,13 +599,13 @@ async def operation_confirm(request: Request, op_id: str, notice: str | None = N
         return render(
             request, "confirm.html", op=op, notice_text=text, notice_warn=warn,
             back_url=f"/users/{user.telegram_id}/message?edit={op.id}" + ui.from_qs(op.origin, False),
-            cancel_url=f"/users/{user.telegram_id}{ui.from_qs(op.origin)}",
+            cancel_url=None,
             **manage.message_view(user, op.payload["text"]),
         )
     if op.kind == "broadcast":
         return render(
             request, "confirm.html", op=op, notice_text=text, notice_warn=warn,
-            back_url=f"/broadcast?edit={op.id}", cancel_url="/",
+            back_url=f"/broadcast?edit={op.id}", cancel_url=None,
             **manage.broadcast_view(op),
         )
     return RedirectResponse(f"{BASE}/users/{op.user_id}{ui.from_qs(op.origin)}", status_code=303)
