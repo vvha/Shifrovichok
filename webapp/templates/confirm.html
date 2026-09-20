@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+{% set notice_text = notice_text|default(none) %}
+{% set notice_warn = notice_warn|default(false) %}
+{% set preview = preview|default(none) %}
+{% set can_test = can_test|default(false) %}
+<h1>{{ title }}</h1>
+
+{% if notice_text %}<p class="notice{% if notice_warn %} warn{% endif %}" role="status">{{ notice_text }}</p>{% endif %}
+
+<dl class="group facts">
+  {% for label, value, strong in rows %}
+  <div class="row{% if strong %} strong{% endif %}"><dt>{{ label }}</dt><dd>{{ value }}</dd></div>
+  {% endfor %}
+</dl>
+
+{% if preview %}
+<h2 class="group-title">Текст сообщения</h2>
+<div class="group preview">{{ preview }}</div>
+{% endif %}
+
+{% if note %}<p class="{{ 'notice warn' if warn else 'msg' }}">{{ note }}</p>{% endif %}
+
+<form method="post" action="{{ base }}/operations/{{ op.id }}" class="screen-form" data-loading-form>
+  <div class="actions">
+    <button class="btn {{ confirm_class }}" type="submit">{{ confirm_label }}</button>
+    {% if can_test %}<button class="btn" type="submit" formaction="{{ base }}/operations/{{ op.id }}/test">🧪 Отправить тест себе</button>{% endif %}
+    <a class="btn" href="{{ base }}{{ back_url }}">↩️ Назад</a>
+    {% if cancel_url and cancel_url != back_url %}<a class="cancel" href="{{ base }}{{ cancel_url }}">Отмена</a>{% endif %}
+  </div>
+</form>
+{% endblock %}

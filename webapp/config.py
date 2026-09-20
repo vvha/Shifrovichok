@@ -31,6 +31,28 @@ BASE_PATH = os.getenv("WEBAPP_BASE_PATH", "/admin").rstrip("/")
 DEV_MODE = os.getenv("WEBAPP_DEV_MODE", "0") == "1"
 DEV_USER_ID = ADMIN_IDS[0] if ADMIN_IDS else 0
 
+def _parse_names(raw: str) -> dict[int, str]:
+    """ADMIN_NAMES="289877248=Иван,706580215=Мария": имена админов для журнала."""
+    result = {}
+    for pair in raw.split(","):
+        if "=" in pair:
+            key, name = pair.split("=", 1)
+            if key.strip().isdigit() and name.strip():
+                result[int(key)] = name.strip()
+    return result
+
+
+# Адрес подписки для пользователя: тот же SUB_CONV_URL, что использует бот
+SUB_CONV_URL = os.getenv("SUB_CONV_URL", "https://sub.shifrovichok.com/sub/")
+if SUB_CONV_URL and not SUB_CONV_URL.endswith("/"):
+    SUB_CONV_URL += "/"
+
+AUDIT_FILE = os.getenv("AUDIT_FILE", "")  # файл журнала действий; пусто: журнал только в памяти (демо)
+ADMIN_NAMES = _parse_names(os.getenv("ADMIN_NAMES", ""))
+BROADCAST_DELAY = float(os.getenv("BROADCAST_DELAY", "0.05"))  # пауза между сообщениями рассылки, сек
+TZ_HOURS = int(os.getenv("PANEL_TZ_HOURS", "3"))  # часовой пояс для времени в журнале (3: Москва)
+MESSAGE_MAX = 4000  # предел Telegram 4096, оставляем запас
+
 INIT_DATA_MAX_AGE = 24 * 3600  # насколько свежим должен быть initData при входе
 SESSION_TTL = 12 * 3600  # время жизни сессии (cookie)
 COOKIE_NAME = "shf_admin"

@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Продление подписки{% endblock %}
+{% block content %}
+<h1>➕ Продление подписки</h1>
+
+<dl class="group facts">
+  <div class="row"><dt>Пользователь</dt><dd>{{ user|who }}</dd></div>
+  <div class="row"><dt>Telegram ID</dt><dd>{{ user.telegram_id }}</dd></div>
+  <div class="row"><dt>Текущая дата окончания</dt><dd>{{ user.subscription.expires_at|d }}</dd></div>
+</dl>
+
+<p class="msg">Выберите срок продления:</p>
+
+<div class="grid-2">
+  {% for n in presets %}
+  <a class="btn btn-choice" href="{{ base }}/users/{{ user.telegram_id }}/extend/confirm?days={{ n }}{{ from_qs(origin, False) }}">+{{ n }} {{ n|days_word }}</a>
+  {% endfor %}
+  <a class="btn btn-choice" href="{{ base }}/users/{{ user.telegram_id }}/extend/custom{{ from_qs(origin) }}">Свой срок</a>
+</div>
+
+<div class="actions">
+  <a class="btn" href="{{ base }}/users/{{ user.telegram_id }}{{ from_qs(origin) }}">↩️ Назад</a>
+</div>
+{% endblock %}

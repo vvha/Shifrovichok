@@ -2,15 +2,15 @@
 {% block title %}Поиск пользователя{% endblock %}
 {% block content %}
 <h1>🔎 Поиск пользователя</h1>
-<p class="msg">Введите Telegram ID.</p>
+<p class="msg">Введите Telegram ID, @username или ключ подписки.</p>
 
-<form method="get" action="{{ base }}/users/search" class="screen-form" novalidate data-loading-form>
+<form method="post" action="{{ base }}/users/search" class="screen-form" novalidate data-loading-form>
   <div class="field-box">
-    <input class="field" type="text" name="q" inputmode="numeric" pattern="[0-9]*" enterkeyhint="search"
-           autocomplete="off" placeholder="123456789" aria-label="Telegram ID" autofocus>
+    <input class="field field-text" type="text" name="q" enterkeyhint="search" autocomplete="off" autocapitalize="none"
+           autocorrect="off" spellcheck="false" placeholder="ID, @username или ключ" aria-label="Telegram ID, @username или ключ подписки" autofocus>
     <button class="clear" type="button" aria-label="Очистить" hidden data-clear>×</button>
   </div>
-  <p class="hint">Для отмены нажмите «Назад».</p>
+  <p class="hint">Ключ можно вставить целиком, вместе со ссылкой для подключения. Для отмены нажмите «Назад».</p>
 
   <div class="actions">
     <button class="btn btn-primary" type="submit">🔎 Найти</button>

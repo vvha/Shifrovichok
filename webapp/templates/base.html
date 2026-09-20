@@ -6,14 +6,15 @@
   <meta name="robots" content="noindex">
   <meta name="format-detection" content="telephone=no">
   <title>{% block title %}Админ-панель{% endblock %}</title>
+  {% block head %}{% endblock %}
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <link rel="stylesheet" href="{{ base }}/static/app.css">
+  <link rel="stylesheet" href="{{ base }}/static/app.css?v={{ static_v() }}">
 </head>
 <body data-base="{{ base }}" {% block body_attrs %}{% endblock %}>
   <main>
     {% if demo %}<p class="demo-note">Демо-данные: база ещё не подключена.</p>{% endif %}
     {% block content %}{% endblock %}
   </main>
-  <script src="{{ base }}/static/app.js"></script>
+  <script src="{{ base }}/static/app.js?v={{ static_v() }}"></script>
 </body>
 </html>

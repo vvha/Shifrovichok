@@ -10,7 +10,7 @@
 {% if action or back %}
 <div class="actions">
   {% if action %}<a class="btn btn-primary" href="{{ base }}{{ action_url }}">{{ action }}</a>{% endif %}
-  {% if back %}<a class="btn" href="{{ base }}/">↩️ Назад</a>{% endif %}
+  {% if back %}<a class="btn" href="{{ base }}{{ back_url }}">↩️ Назад</a>{% endif %}
 </div>
 {% endif %}
 {% endblock %}

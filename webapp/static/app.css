@@ -19,6 +19,7 @@
   --ok-soft: rgba(24, 122, 65, 0.12);
   --warn-soft: rgba(160, 90, 0, 0.14);
   --bad-soft: rgba(184, 36, 29, 0.12);
+  --on-bad: #ffffff;
 }
 
 :root[data-theme="dark"] {
@@ -37,6 +38,7 @@
   --ok-soft: rgba(76, 195, 138, 0.16);
   --warn-soft: rgba(240, 179, 74, 0.16);
   --bad-soft: rgba(255, 107, 99, 0.16);
+  --on-bad: #2a0806;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -56,6 +58,7 @@
     --ok-soft: rgba(76, 195, 138, 0.16);
     --warn-soft: rgba(240, 179, 74, 0.16);
     --bad-soft: rgba(255, 107, 99, 0.16);
+    --on-bad: #2a0806;
   }
 }
 
@@ -112,6 +115,7 @@ h1 { margin: 8px 0 8px; font-size: 24px; line-height: 1.15; font-weight: 700; le
 .group-title { margin: 14px 16px 6px; font-size: 13px; font-weight: 400; color: var(--hint); }
 .label { display: block; font-size: 13px; color: var(--hint); }
 .title { display: block; overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.title.wrap { overflow: visible; white-space: normal; overflow-wrap: anywhere; }
 .sub { display: block; font-size: 13px; color: var(--hint); font-variant-numeric: tabular-nums; }
 .sub.soon { color: var(--warn); font-weight: 600; }
 
@@ -134,6 +138,8 @@ h1 { margin: 8px 0 8px; font-size: 24px; line-height: 1.15; font-weight: 700; le
   color: var(--ok);
   font-weight: 600;
 }
+
+.notice.warn { background: var(--warn-soft); color: var(--warn); }
 
 /* Группы и строки. Разделитель начинается после иконки или аватара (--inset). */
 
@@ -185,6 +191,9 @@ a.row:active { background: var(--fill); }
 .facts .row { justify-content: space-between; }
 .facts dt { color: var(--hint); }
 .facts dd { margin: 0; text-align: right; }
+.facts .strong dt { color: var(--text); }
+.facts .strong dd { font-weight: 700; }
+.row.danger .title { color: var(--bad); }
 
 .tile {
   display: grid;
@@ -228,6 +237,8 @@ a.row:active { background: var(--fill); }
 .pill-active { background: var(--ok-soft); color: var(--ok); }
 .pill-trial { background: var(--brand-soft); color: var(--brand); }
 .pill-expired { background: var(--bad-soft); color: var(--bad); }
+.pill-disabled { background: var(--fill); color: var(--hint); }
+.pill-warn { background: var(--warn-soft); color: var(--warn); }
 
 /* Карточка пользователя: пропуск с отрывным корешком, на корешке Telegram ID как серийный номер */
 
@@ -244,6 +255,7 @@ a.row:active { background: var(--fill); }
 .days-w { font-size: 18px; font-weight: 500; }
 .days.warn { color: var(--warn); }
 .days.bad { color: var(--bad); }
+.days.muted { color: var(--hint); }
 .days-note { margin: 0; color: var(--hint); }
 
 .tear { position: relative; height: 0; margin: 0 22px; border-top: 2px dashed var(--line); }
@@ -284,6 +296,8 @@ a.row:active { background: var(--fill); }
 /* Остаток трафика */
 
 .meter-box { padding: 14px 16px 16px; }
+.meter-box:has(> .meter:only-child) { padding: 18px 16px; }
+.meter-box > .meter:only-child { margin-top: 0; }
 .meter-line { display: flex; justify-content: space-between; gap: 12px; }
 .meter { height: 8px; margin-top: 12px; overflow: hidden; border-radius: 999px; background: var(--fill); }
 .meter > span { display: block; height: 100%; border-radius: inherit; background: var(--brand); }
@@ -322,7 +336,15 @@ a.row:active { background: var(--fill); }
 
 .btn:active { transform: scale(0.98); }
 .btn-primary { background: var(--brand); color: var(--on-brand); }
+.btn-danger { background: var(--bad); color: var(--on-bad); }
+.btn-choice { min-height: 58px; font-size: 17px; }
 .btn:disabled { opacity: 0.75; }
+
+.actions form { display: contents; }
+
+.cancel { justify-self: center; padding: 6px 16px; color: var(--hint); font-size: 15px; text-decoration: none; }
+
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
 
 .btn.is-loading::after {
   content: "";
@@ -336,6 +358,26 @@ a.row:active { background: var(--fill); }
 }
 
 /* Поле ввода */
+
+.field-text { font-size: 20px; letter-spacing: 0.01em; font-weight: 500; }
+
+.textarea {
+  display: block;
+  width: 100%;
+  min-height: 160px;
+  padding: 14px 16px;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  line-height: 1.4;
+  resize: vertical;
+}
+
+.textarea::placeholder { color: var(--hint); opacity: 0.6; }
+.textarea:focus-visible { outline: none; }
+.counter-over { color: var(--bad); font-weight: 600; }
 
 .field-box { position: relative; margin: 8px 0 0; border-radius: var(--r-group); background: var(--surface); }
 
@@ -376,6 +418,30 @@ a.row:active { background: var(--fill); }
 }
 
 /* Фильтры и страницы списка */
+
+.link-box { padding: 14px 16px 8px; }
+.group.link-box > * + *::before { display: none; }
+.link-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.link-url { margin: 10px 0 4px; font-size: 14px; overflow-wrap: anywhere; user-select: all; }
+.link.inline { display: inline; padding: 0; }
+.preview { padding: 14px 16px; overflow-wrap: anywhere; white-space: pre-wrap; }
+
+.choice-row { position: relative; cursor: pointer; }
+.choice-row input { position: absolute; opacity: 0; pointer-events: none; }
+
+.choice-row .dot {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--hint);
+  border-radius: 50%;
+}
+
+.choice-row input:checked + .dot { border-color: var(--brand); background: radial-gradient(var(--brand) 0 45%, transparent 50%); }
+.choice-row input:focus-visible + .dot { outline: 2px solid var(--brand); outline-offset: 2px; }
+.choice-row input:disabled ~ * { opacity: 0.45; }
+.choice-row input:disabled + .dot { border-style: dashed; }
+.choice-row .count { font-variant-numeric: tabular-nums; }
 
 .chips {
   display: flex;
@@ -419,11 +485,13 @@ a.row:active { background: var(--fill); }
   font-size: 34px;
 }
 
+.state.ok .state-icon { background: var(--ok-soft); }
 .state.error .state-icon { background: var(--bad-soft); }
 .state.warn .state-icon { background: var(--warn-soft); }
 .state h1 { margin: 0 0 10px; font-size: 22px; }
 .state .msg { margin: 0 0 8px; }
 .state .msg + .msg { font-size: 15px; color: var(--hint); }
+.state.ok .msg + .msg, .state.all-lines .msg + .msg { font-size: 16px; color: var(--text); }
 
 /* Экран входа */
 

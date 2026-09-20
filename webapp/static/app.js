@@ -5,7 +5,10 @@
   var haptic = tg && tg.HapticFeedback;
 
   function goBack() {
-    if (history.length > 1) history.back();
+    // если у экрана есть своя кнопка «Назад» (карточка пользователя), стрелка в шапке ведёт туда же
+    var link = document.querySelector("[data-back-link]");
+    if (link) location.href = link.href;
+    else if (history.length > 1) history.back();
     else location.href = base + "/";
   }
 
@@ -102,6 +105,19 @@
     input.addEventListener("input", function () { clearBtn.hidden = !input.value; });
   });
 
+  // Счётчик знаков в текстовых полях
+  document.querySelectorAll("textarea[data-max]").forEach(function (area) {
+    var counter = document.querySelector("[data-counter]");
+    var max = Number(area.dataset.max);
+    function update() {
+      if (!counter) return;
+      counter.textContent = area.value.length;
+      counter.classList.toggle("counter-over", area.value.length > max);
+    }
+    area.addEventListener("input", update);
+    update();
+  });
+
   // Защита от двойной отправки: при выгрузке это два одинаковых файла в чате
   function resetForms() {
     document.querySelectorAll("form[data-loading-form] button[type=submit]").forEach(function (btn) {
@@ -111,8 +127,8 @@
   }
 
   document.querySelectorAll("form[data-loading-form]").forEach(function (form) {
-    form.addEventListener("submit", function () {
-      var btn = form.querySelector("button[type=submit]");
+    form.addEventListener("submit", function (event) {
+      var btn = event.submitter || form.querySelector("button[type=submit]");
       if (!btn) return;
       btn.classList.add("is-loading");
       btn.disabled = true;

@@ -4,7 +4,7 @@
 {# Поля условные: заменим на реальные из SF-31 #}
 {% set s = user.subscription %}
 {% if s %}
-  {% set tone = "bad" if s.status == "expired" else ("warn" if s.expiring_soon else "") %}
+  {% set tone = "bad" if s.status == "expired" else ("warn" if s.expiring_soon else ("muted" if s.status == "disabled" else "")) %}
 {% endif %}
 
 <article class="pass">
@@ -20,7 +20,9 @@
     {% if s %}
     <span class="pill pill-{{ s.status }}">{{ status_ru[s.status] }}</span>
     <p class="days {{ tone }}">
-      {% if s.status == "expired" %}
+      {% if s.status == "disabled" %}
+        <span class="days-n word">Доступ закрыт</span>
+      {% elif s.status == "expired" %}
         {% if s.days_left < 0 %}
           <span class="days-n">{{ -s.days_left }}</span><span class="days-w">{{ (-s.days_left)|days_word }} назад</span>
         {% elif s.days_left == 0 %}
@@ -35,7 +37,9 @@
       {% endif %}
     </p>
     <p class="days-note">
-      {% if s.status == "expired" %}
+      {% if s.status == "disabled" %}
+        Дата окончания: {{ s.expires_at|d }}
+      {% elif s.status == "expired" %}
         {% if s.days_left <= 0 %}Действовала до {{ s.expires_at|d }}{% else %}Срок до {{ s.expires_at|d }}{% endif %}
       {% else %}
         Действует до {{ s.expires_at|d }}
@@ -75,6 +79,59 @@
   {% endif %}
 </div>
 
+{% if sub_link %}
+<div class="group link-box">
+  <div class="link-head">
+    <span>🔗 Ссылка для подключения</span>
+    <button class="chip" type="button" data-copy="{{ sub_link }}">Копировать</button>
+  </div>
+  <p class="link-url">{{ sub_link }}</p>
+  <a class="link" href="{{ base }}/users/{{ user.telegram_id }}/message?preset=link{{ from_qs(origin, False) }}">Отправить пользователю в бот</a>
+</div>
+{% endif %}
+
+{% if s.can_extend or s.can_disable or s.can_enable or s.can_grant_traffic %}
+<h2 class="group-title">Управление подпиской</h2>
+<nav class="group menu" aria-label="Управление подпиской">
+  {% if s.can_extend %}
+  <a class="row" href="{{ base }}/users/{{ user.telegram_id }}/extend{{ from_qs(origin) }}">
+    <span class="tile" aria-hidden="true">➕</span>
+    <span class="grow">
+      <span class="title">Продлить подписку</span>
+      <span class="sub">На 3, 7, 30 дней или свой срок</span>
+    </span>
+  </a>
+  {% endif %}
+  {% if s.can_grant_traffic %}
+  <a class="row" href="{{ base }}/users/{{ user.telegram_id }}/traffic{{ from_qs(origin) }}">
+    <span class="tile" aria-hidden="true">🎁</span>
+    <span class="grow">
+      <span class="title">Выдать трафик</span>
+      <span class="sub">+5, +10, +20 ГБ или свой объём</span>
+    </span>
+  </a>
+  {% endif %}
+  {% if s.can_enable %}
+  <a class="row" href="{{ base }}/users/{{ user.telegram_id }}/enable{{ from_qs(origin) }}">
+    <span class="tile" aria-hidden="true">🔓</span>
+    <span class="grow">
+      <span class="title">Включить подписку</span>
+      <span class="sub">Вернуть доступ пользователю</span>
+    </span>
+  </a>
+  {% endif %}
+  {% if s.can_disable %}
+  <a class="row danger" href="{{ base }}/users/{{ user.telegram_id }}/disable{{ from_qs(origin) }}">
+    <span class="tile" aria-hidden="true">⛔</span>
+    <span class="grow">
+      <span class="title">Отключить подписку</span>
+      <span class="sub">Доступ прекратится сразу</span>
+    </span>
+  </a>
+  {% endif %}
+</nav>
+{% endif %}
+
 <h2 class="group-title">Подписка</h2>
 <dl class="group facts">
   <div class="row"><dt>Тариф</dt><dd>{{ s.plan }}</dd></div>
@@ -83,13 +140,31 @@
 
 {% endif %}
 
+<h2 class="group-title">Связь и история</h2>
+<nav class="group menu" aria-label="Связь и история">
+  <a class="row" href="{{ base }}/users/{{ user.telegram_id }}/message{{ from_qs(origin) }}">
+    <span class="tile" aria-hidden="true">✉️</span>
+    <span class="grow">
+      <span class="title">Написать пользователю</span>
+      <span class="sub">Сообщение придёт от имени бота</span>
+    </span>
+  </a>
+  <a class="row" href="{{ base }}/journal?user={{ user.telegram_id }}">
+    <span class="tile" aria-hidden="true">📜</span>
+    <span class="grow">
+      <span class="title">История действий</span>
+      <span class="sub">Что делали с этим пользователем</span>
+    </span>
+  </a>
+</nav>
+
 <h2 class="group-title">Личный кабинет</h2>
 <dl class="group facts">
   <div class="row"><dt>Регистрация</dt><dd>{{ user.registered_at|d }}</dd></div>
 </dl>
 
 <div class="actions">
-  <a class="btn btn-primary" href="{{ base }}/users/search">🔎 Найти другого</a>
-  <a class="btn" href="{{ base }}/">↩️ Назад</a>
+  {% if show_search %}<a class="btn btn-primary" href="{{ base }}/users/search">🔎 Найти другого</a>{% endif %}
+  <a class="btn" href="{{ base }}{{ back_url }}" data-back-link>↩️ Назад</a>
 </div>
 {% endblock %}

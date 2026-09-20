@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Рассылка{% endblock %}
+{% block head %}{% if job.state == "running" %}<meta http-equiv="refresh" content="2">{% endif %}{% endblock %}
+{% block content %}
+{% set head = {"running": ("📣", "Рассылка идёт"), "done": ("✅", "Рассылка завершена"), "stopped": ("⏹", "Рассылка остановлена"), "failed": ("❌", "Рассылка прервана сбоем")}[job.state] %}
+<div{% if job.state != "running" %} data-haptic="{{ 'success' if job.state == 'done' else 'warning' }}"{% endif %}>
+  <h1>{{ head[0] }} {{ head[1] }}</h1>
+  <p class="msg">{{ job.label }}: обработано {{ job.processed }} из {{ job.total }}</p>
+
+  <div class="group meter-box">
+    <div class="meter{% if job.state in ('stopped', 'failed') %} is-low{% endif %}" role="progressbar" aria-valuenow="{{ job.percent }}" aria-valuemin="0" aria-valuemax="100">
+      <span style="width: {{ job.percent }}%"></span>
+    </div>
+  </div>
+
+  <dl class="group facts">
+    <div class="row"><dt>Доставлено</dt><dd>{{ job.sent }}</dd></div>
+    <div class="row"><dt>Заблокировали бота</dt><dd>{{ job.blocked }}</dd></div>
+    <div class="row"><dt>Ошибок</dt><dd>{{ job.failed }}</dd></div>
+  </dl>
+  {% if job.state == "running" %}
+  <p class="hint">Страница обновляется сама. Можно уйти в другой раздел: рассылка продолжится.</p>
+  {% elif job.state == "failed" %}
+  <p class="notice warn">Рассылка остановилась из-за сбоя. Часть сообщений могла уйти: числа выше показывают, сколько.</p>
+  {% endif %}
+</div>
+
+<div class="actions">
+  {% if job.state == "running" %}
+  <form method="post" action="{{ base }}/operations/{{ op.id }}/stop" data-loading-form>
+    <button class="btn btn-danger" type="submit">⏹ Остановить</button>
+  </form>
+  {% else %}
+  <a class="btn btn-primary" href="{{ base }}/broadcast">📣 Новая рассылка</a>
+  {% endif %}
+  <a class="btn" href="{{ base }}/">↩️ Назад</a>
+</div>
+{% endblock %}

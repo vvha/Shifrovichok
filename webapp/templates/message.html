@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Сообщение пользователю{% endblock %}
+{% block content %}
+<h1>✉️ Сообщение пользователю</h1>
+
+<dl class="group facts">
+  <div class="row"><dt>Кому</dt><dd>{{ user|who }}</dd></div>
+  <div class="row"><dt>Telegram ID</dt><dd>{{ user.telegram_id }}</dd></div>
+</dl>
+
+{% if error %}<p class="notice warn" role="alert">{{ error }}</p>{% endif %}
+
+<form method="post" action="{{ base }}/users/{{ user.telegram_id }}/message{{ from_qs(origin) }}" class="screen-form" data-loading-form>
+  <div class="field-box">
+    <textarea class="textarea" name="text" rows="7" placeholder="Текст сообщения" aria-label="Текст сообщения" data-max="{{ max_len }}" autofocus>{{ text }}</textarea>
+  </div>
+  <p class="hint"><span data-counter>{{ text|length }}</span> из {{ max_len }} знаков. Сообщение придёт как обычный текст.</p>
+
+  <div class="actions">
+    <button class="btn btn-primary" type="submit">Продолжить</button>
+    <a class="btn" href="{{ base }}/users/{{ user.telegram_id }}{{ from_qs(origin) }}">↩️ Назад</a>
+  </div>
+</form>
+{% endblock %}

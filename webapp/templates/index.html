@@ -9,7 +9,7 @@
     <span class="tile" aria-hidden="true">🔎</span>
     <span class="grow">
       <span class="title">Поиск пользователя</span>
-      <span class="sub">По Telegram ID</span>
+      <span class="sub">По ID, @username или ключу подписки</span>
     </span>
   </a>
   <a class="row" href="{{ base }}/subscriptions">
@@ -17,6 +17,20 @@
     <span class="grow">
       <span class="title">Список подписок</span>
       <span class="sub">Статусы, сроки, фильтры</span>
+    </span>
+  </a>
+  <a class="row" href="{{ base }}/broadcast">
+    <span class="tile" aria-hidden="true">📣</span>
+    <span class="grow">
+      <span class="title">Рассылка</span>
+      <span class="sub">Сообщение группе пользователей</span>
+    </span>
+  </a>
+  <a class="row" href="{{ base }}/journal">
+    <span class="tile" aria-hidden="true">📜</span>
+    <span class="grow">
+      <span class="title">Журнал действий</span>
+      <span class="sub">Кто и что делал в панели</span>
     </span>
   </a>
   <a class="row" href="{{ base }}/subscriptions/export">
@@ -27,5 +41,4 @@
     </span>
   </a>
 </nav>
-
 {% endblock %}

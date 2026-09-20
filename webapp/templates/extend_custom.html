@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Свой срок продления{% endblock %}
+{% block content %}
+<h1>➕ Продление подписки</h1>
+<p class="msg">Введите количество дней продления:</p>
+
+<form method="get" action="{{ base }}/users/{{ user.telegram_id }}/extend/custom" class="screen-form" novalidate data-loading-form>
+  {% if origin %}<input type="hidden" name="from" value="{{ origin }}">{% endif %}
+  <div class="field-box">
+    <input class="field" type="text" name="days" inputmode="numeric" pattern="[0-9]*" enterkeyhint="done"
+           autocomplete="off" placeholder="14" aria-label="Количество дней продления" autofocus>
+    <button class="clear" type="button" aria-label="Очистить" hidden data-clear>×</button>
+  </div>
+  <p class="hint">Например: 14, 30 и так далее</p>
+
+  <div class="actions">
+    <button class="btn btn-primary" type="submit">Продолжить</button>
+    <a class="btn" href="{{ base }}/users/{{ user.telegram_id }}/extend{{ from_qs(origin) }}">↩️ Назад</a>
+    <a class="cancel" href="{{ base }}/users/{{ user.telegram_id }}{{ from_qs(origin) }}">Отмена</a>
+  </div>
+</form>
+{% endblock %}

@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Выдача трафика{% endblock %}
+{% block content %}
+<h1>🎁 Выдача трафика</h1>
+
+<dl class="group facts">
+  <div class="row"><dt>Пользователь</dt><dd>{{ user|who }}</dd></div>
+  <div class="row"><dt>Telegram ID</dt><dd>{{ user.telegram_id }}</dd></div>
+  <div class="row"><dt>Текущий лимит</dt><dd>{{ user.subscription.traffic_limit_gb|gb }} ГБ</dd></div>
+  <div class="row"><dt>Осталось</dt><dd>{{ user.subscription.traffic_left_gb|gb }} ГБ</dd></div>
+</dl>
+
+<p class="msg">Выберите объём:</p>
+
+<div class="grid-2">
+  {% for n in presets %}
+  <a class="btn btn-choice" href="{{ base }}/users/{{ user.telegram_id }}/traffic/confirm?gb={{ n }}{{ from_qs(origin, False) }}">+{{ n }} ГБ</a>
+  {% endfor %}
+  <a class="btn btn-choice" href="{{ base }}/users/{{ user.telegram_id }}/traffic/custom{{ from_qs(origin) }}">Свой объём</a>
+</div>
+
+<div class="actions">
+  <a class="btn" href="{{ base }}/users/{{ user.telegram_id }}{{ from_qs(origin) }}">↩️ Назад</a>
+</div>
+{% endblock %}

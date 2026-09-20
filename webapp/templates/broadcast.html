@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Рассылка{% endblock %}
+{% block content %}
+<h1>📣 Рассылка</h1>
+
+{% if running %}
+<p class="notice warn" role="status">Сейчас идёт другая рассылка. <a class="link inline" href="{{ base }}/operations/{{ running.op_id }}">Открыть прогресс</a></p>
+{% endif %}
+{% if error %}<p class="notice warn" role="alert">{{ error }}</p>{% endif %}
+
+<p class="msg">Кому отправить:</p>
+
+<form method="post" action="{{ base }}/broadcast" class="screen-form" data-loading-form>
+  <div class="group choice">
+    {% for code, label, count in segments %}
+    <label class="row choice-row">
+      <input type="radio" name="segment" value="{{ code }}"{% if code == segment %} checked{% endif %}{% if count == 0 %} disabled{% endif %}>
+      <span class="dot" aria-hidden="true"></span>
+      <span class="grow"><span class="title">{{ label }}</span></span>
+      <span class="sub count">{{ count }}</span>
+    </label>
+    {% endfor %}
+  </div>
+
+  <p class="msg">Текст рассылки:</p>
+  <div class="field-box">
+    <textarea class="textarea" name="text" rows="7" placeholder="Текст сообщения" aria-label="Текст рассылки" data-max="{{ max_len }}">{{ text }}</textarea>
+  </div>
+  <p class="hint"><span data-counter>{{ text|length }}</span> из {{ max_len }} знаков. Сообщение уйдёт как обычный текст.</p>
+
+  <div class="actions">
+    <button class="btn btn-primary" type="submit">Продолжить</button>
+    <a class="btn" href="{{ base }}/">↩️ Назад</a>
+  </div>
+</form>
+{% endblock %}

@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<section class="state {{ tone }}{% if extend_hint %} all-lines{% endif %}" role="alert" data-haptic="{{ haptic }}">
+  <span class="state-icon" aria-hidden="true">{{ icon }}</span>
+  <h1>{{ title }}</h1>
+  {% for line in lines %}<p class="msg">{{ line }}</p>{% endfor %}
+</section>
+
+<div class="actions">
+  {% if retry %}
+  <form method="post" action="{{ base }}/operations/{{ op.id }}" data-loading-form>
+    <button class="btn btn-primary" type="submit">🔄 Повторить</button>
+  </form>
+  {% if op.user_id %}<a class="btn" href="{{ base }}/users/{{ op.user_id }}{{ from_qs(origin) }}">👤 К пользователю</a>{% else %}<a class="btn" href="{{ base }}/">↩️ Назад</a>{% endif %}
+  {% elif extend_hint %}
+  <a class="btn btn-primary" href="{{ base }}/users/{{ op.user_id }}/extend{{ from_qs(origin) }}">➕ Продлить подписку</a>
+  <a class="btn" href="{{ base }}/users/{{ op.user_id }}{{ from_qs(origin) }}">👤 К пользователю</a>
+  {% elif op.user_id %}
+  <a class="btn btn-primary" href="{{ base }}/users/{{ op.user_id }}{{ from_qs(origin) }}">👤 К пользователю</a>
+  {% if tone == "ok" %}<a class="btn" href="{{ base }}{{ back_url }}" data-back-link>↩️ Назад</a>{% endif %}
+  {% else %}
+  <a class="btn btn-primary" href="{{ base }}/">↩️ Назад</a>
+  {% endif %}
+</div>
+{% endblock %}

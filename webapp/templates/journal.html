@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Журнал действий{% endblock %}
+{% block content %}
+{% set pill = {"success": "active", "partial": "warn", "failed": "expired", "stale": "warn", "started": "trial", "stopped": "disabled"} %}
+<h1>📜 Журнал действий</h1>
+<p class="msg">Записей: {{ total }}{% if user_id %}. Только по пользователю {{ user_id }}{% endif %}</p>
+
+<nav class="chips" aria-label="Фильтр по типу">
+  {% for key, label in groups %}
+  <a href="{{ base }}/journal?kind={{ key }}{% if user_id %}&user={{ user_id }}{% endif %}"{% if key == kind %} aria-current="page"{% endif %}>{{ label }}</a>
+  {% endfor %}
+</nav>
+
+{% if items %}
+<div class="group people">
+  {% for e in items %}
+  {% if e.target_id %}<a class="row" href="{{ base }}/users/{{ e.target_id }}?from={{ here|urlencode }}">{% else %}<div class="row">{% endif %}
+    <span class="tile" aria-hidden="true">{{ kinds[e.kind][0] }}</span>
+    <span class="grow">
+      <span class="title wrap">{{ e.summary }}</span>
+      <span class="sub">{{ e.target }}</span>
+      <span class="sub">{{ admin_name(e.admin_id) }}, {{ ts(e.ts) }}</span>
+    </span>
+    <span class="side"><span class="pill pill-{{ pill[e.outcome] }}">{{ outcomes[e.outcome] }}</span></span>
+  {% if e.target_id %}</a>{% else %}</div>{% endif %}
+  {% endfor %}
+</div>
+{% else %}
+<p class="group empty">Записей пока нет.</p>
+{% endif %}
+
+{% if pages > 1 %}
+<div class="pager">
+  {% if page > 1 %}
+  <a class="btn" href="{{ base }}/journal?kind={{ kind }}&page={{ page - 1 }}{% if user_id %}&user={{ user_id }}{% endif %}">Предыдущая</a>
+  {% else %}<span></span>{% endif %}
+  <span class="hint">Страница {{ page }} из {{ pages }}</span>
+  {% if page < pages %}
+  <a class="btn" href="{{ base }}/journal?kind={{ kind }}&page={{ page + 1 }}{% if user_id %}&user={{ user_id }}{% endif %}">Следующая</a>
+  {% else %}<span></span>{% endif %}
+</div>
+{% endif %}
+
+<div class="actions">
+  <a class="btn" href="{{ base }}{% if user_id %}/users/{{ user_id }}{% else %}/{% endif %}" data-back-link>↩️ Назад</a>
+</div>
+{% endblock %}
