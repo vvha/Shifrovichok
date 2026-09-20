@@ -15,6 +15,8 @@ def _parse_ids(raw: str) -> tuple[int, ...]:
 
 # ВАЖНО: проверьте, как переменная с токеном бота называется в вашем .env
 BOT_TOKEN = os.getenv("BOT_TOKEN", "")
+USE_PROXY = os.getenv("USE_PROXY_FOR_BOT", "").lower() in ("true", "1", "yes", "on", "y")
+TELEGRAM_PROXY_FOR_BOT = os.getenv("TELEGRAM_PROXY_FOR_BOT", "")
 ADMIN_IDS = _parse_ids(os.getenv("ADMIN_IDS", ""))
 
 # Префикс URL, под которым панель доступна за nginx, например https://домен/admin/.

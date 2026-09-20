@@ -11,6 +11,7 @@ from pathlib import Path
 
 from aiogram import Bot
 from aiogram.types import BufferedInputFile
+from aiogram.client.session.aiohttp import AiohttpSession
 from fastapi import APIRouter, Depends, FastAPI, Request
 from fastapi.responses import JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -212,9 +213,13 @@ async def subscriptions(request: Request, page: int = 1, status: str = "all"):
         status=status,
     )
 
+def make_bot() -> Bot:
+    """Бот для отправки файлов: ходит в Telegram через тот же прокси, что и основной бот."""
+    if config.USE_PROXY and config.TELEGRAM_PROXY_FOR_BOT:
+        return Bot(token=config.BOT_TOKEN, session=AiohttpSession(proxy=config.TELEGRAM_PROXY_FOR_BOT))
+    return Bot(token=config.BOT_TOKEN)
 
 # --- выгрузка --------------------------------------------------------------
-
 
 def _filename() -> str:
     return f"subscriptions_{datetime.now():%Y-%m-%d}.csv"
@@ -230,7 +235,7 @@ async def export_send(request: Request, admin_id: int = Depends(require_admin)):
     """Отправляет CSV в чат администратора с ботом: в Telegram это надёжнее, чем скачивание."""
     try:
         data = build_csv(await get_repository().all_subscriptions())
-        bot = Bot(token=config.BOT_TOKEN)
+        bot = make_bot()
         try:
             await bot.send_document(
                 chat_id=admin_id,
