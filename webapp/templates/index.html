@@ -4,13 +4,28 @@
 {% block content %}
 <h1>⚙️ Админ-панель для Администраторов системы</h1>
 
-<nav class="group">
-  <a class="row" href="{{ base }}/users/search">🔎 Поиск пользователя</a>
-  <a class="row" href="{{ base }}/subscriptions">📋 Список подписок</a>
-  <a class="row" href="{{ base }}/subscriptions/export">📤 Выгрузить подписки</a>
+<nav class="group menu" aria-label="Разделы панели">
+  <a class="row" href="{{ base }}/users/search">
+    <span class="tile" aria-hidden="true">🔎</span>
+    <span class="grow">
+      <span class="title">Поиск пользователя</span>
+      <span class="sub">По Telegram ID</span>
+    </span>
+  </a>
+  <a class="row" href="{{ base }}/subscriptions">
+    <span class="tile" aria-hidden="true">📋</span>
+    <span class="grow">
+      <span class="title">Список подписок</span>
+      <span class="sub">Статусы, сроки, фильтры</span>
+    </span>
+  </a>
+  <a class="row" href="{{ base }}/subscriptions/export">
+    <span class="tile" aria-hidden="true">📤</span>
+    <span class="grow">
+      <span class="title">Выгрузить подписки</span>
+      <span class="sub">Файл CSV придёт в чат с ботом</span>
+    </span>
+  </a>
 </nav>
 
-<div class="actions">
-  <button class="btn" type="button" data-close>↩️ Назад</button>
-</div>
 {% endblock %}

@@ -3,13 +3,16 @@
 {% block content %}
 <h1>📤 Выгрузить подписки</h1>
 {% if sent %}
-<p class="notice" role="status">Файл отправлен в чат с ботом.</p>
+<p class="notice" role="status" data-haptic="success">Файл отправлен в чат с ботом.</p>
 {% endif %}
 <p class="msg">Файл CSV со всеми подписками придёт в чат с ботом. Его можно открыть в Excel.</p>
+<p class="hint flat">В файле: {{ columns|join("; ") }}.</p>
+<a class="link" href="{{ base }}/subscriptions/export.csv" download>Скачать файл</a>
 
-<form method="post" action="{{ base }}/subscriptions/export" class="actions">
-  <button class="btn btn-primary" type="submit">📤 Отправить файл в чат</button>
-  <a class="btn" href="{{ base }}/subscriptions/export.csv" download>Скачать файл</a>
-  <a class="btn" href="{{ base }}/">↩️ Назад</a>
+<form method="post" action="{{ base }}/subscriptions/export" class="screen-form" data-loading-form>
+  <div class="actions">
+    <button class="btn btn-primary" type="submit">📤 Отправить файл в чат</button>
+    <a class="btn" href="{{ base }}/">↩️ Назад</a>
+  </div>
 </form>
 {% endblock %}

@@ -10,8 +10,8 @@ from datetime import datetime
 from pathlib import Path
 
 from aiogram import Bot
-from aiogram.types import BufferedInputFile
 from aiogram.client.session.aiohttp import AiohttpSession
+from aiogram.types import BufferedInputFile
 from fastapi import APIRouter, Depends, FastAPI, Request
 from fastapi.responses import JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -20,7 +20,8 @@ from pydantic import BaseModel
 
 from . import config
 from .auth import AuthRequired, Forbidden, make_session, require_admin, verify_init_data
-from .exports import build_csv
+from . import ui
+from .exports import HEADERS, build_csv
 from .repository import STATUS_RU, get_repository
 
 log = logging.getLogger("webapp")
@@ -40,8 +41,7 @@ elif not (config.BOT_TOKEN and config.ADMIN_IDS):
 HERE = Path(__file__).parent
 templates = Jinja2Templates(directory=HERE / "templates")
 templates.env.globals.update(base=BASE, status_ru=STATUS_RU, demo=get_repository().is_demo)
-templates.env.filters["dt"] = lambda v: v.strftime("%d.%m.%Y %H:%M") if v else "—"
-templates.env.filters["d"] = lambda v: v.strftime("%d.%m.%Y") if v else "—"
+ui.register(templates.env)
 
 
 def render(request: Request, name: str, status_code: int = 200, **context) -> Response:
@@ -53,7 +53,9 @@ def render(request: Request, name: str, status_code: int = 200, **context) -> Re
 # Экраны ошибок. Тексты первых трёх взяты из ТЗ. Ссылки без BASE: префикс добавляет шаблон.
 SCREENS = {
     "not_found": {
-        "title": "❌ Пользователь не найден",
+        "icon": "❌",
+        "tone": "error",
+        "title": "Пользователь не найден",
         "lines": [
             "В базе нет пользователя с Telegram ID: {tg_id}.",
             "Возможно, пользователь ещё не запускал бота или Telegram ID указан неверно.",
@@ -62,23 +64,31 @@ SCREENS = {
         "url": "/users/search",
     },
     "bad_format": {
-        "title": "⚠️ Некорректный Telegram ID",
+        "icon": "⚠️",
+        "tone": "warn",
+        "title": "Некорректный Telegram ID",
         "lines": ["ID должен состоять только из цифр."],
         "action": "🔎 Ввести заново",
         "url": "/users/search",
     },
     "failure": {
-        "title": "⚠️ Не удалось выполнить поиск",
+        "icon": "⚠️",
+        "tone": "warn",
+        "title": "Не удалось выполнить поиск",
         "lines": ["Произошла техническая ошибка. Попробуйте ещё раз."],
         "action": "🔄 Повторить",
     },
     "list_failed": {
-        "title": "⚠️ Не удалось загрузить список",
+        "icon": "⚠️",
+        "tone": "warn",
+        "title": "Не удалось загрузить список",
         "lines": ["Произошла техническая ошибка. Попробуйте ещё раз."],
         "action": "🔄 Повторить",
     },
     "export_failed": {
-        "title": "⚠️ Не удалось отправить файл",
+        "icon": "⚠️",
+        "tone": "warn",
+        "title": "Не удалось отправить файл",
         "lines": [
             "Произошла техническая ошибка. Попробуйте ещё раз.",
             "Файл приходит в чат с ботом: бот должен быть запущен и не заблокирован.",
@@ -87,7 +97,9 @@ SCREENS = {
         "url": "/subscriptions/export",
     },
     "forbidden": {
-        "title": "🚫 Нет доступа",
+        "icon": "🚫",
+        "tone": "error",
+        "title": "Нет доступа",
         "lines": ["Панель доступна только администраторам системы."],
         "back": False,
     },
@@ -101,6 +113,8 @@ def error_page(request: Request, kind: str, *, status: int = 200, retry_url: str
         "error.html",
         status_code=status,
         title=screen["title"],
+        icon=screen["icon"],
+        tone=screen["tone"],
         lines=[line.format(**fmt) for line in screen["lines"]],
         action=screen.get("action"),
         action_url=retry_url or screen.get("url", "/"),
@@ -194,7 +208,7 @@ async def user_card(request: Request, tg_id: str):
 
 @router.get("/subscriptions")
 async def subscriptions(request: Request, page: int = 1, status: str = "all"):
-    status = status if status in ("all", "active", "expired") else "all"
+    status = status if status in ("all", "active", "soon", "expired") else "all"
     page = max(page, 1)
     try:
         items, total = await get_repository().list_subscriptions(page, PER_PAGE, status)
@@ -213,13 +227,16 @@ async def subscriptions(request: Request, page: int = 1, status: str = "all"):
         status=status,
     )
 
+
+# --- выгрузка --------------------------------------------------------------
+
+
 def make_bot() -> Bot:
     """Бот для отправки файлов: ходит в Telegram через тот же прокси, что и основной бот."""
     if config.USE_PROXY and config.TELEGRAM_PROXY_FOR_BOT:
         return Bot(token=config.BOT_TOKEN, session=AiohttpSession(proxy=config.TELEGRAM_PROXY_FOR_BOT))
     return Bot(token=config.BOT_TOKEN)
 
-# --- выгрузка --------------------------------------------------------------
 
 def _filename() -> str:
     return f"subscriptions_{datetime.now():%Y-%m-%d}.csv"
@@ -227,7 +244,7 @@ def _filename() -> str:
 
 @router.get("/subscriptions/export")
 async def export_page(request: Request, sent: int = 0):
-    return render(request, "export.html", sent=bool(sent))
+    return render(request, "export.html", sent=bool(sent), columns=HEADERS)
 
 
 @router.post("/subscriptions/export")

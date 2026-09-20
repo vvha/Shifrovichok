@@ -4,23 +4,29 @@
 <h1>📋 Список подписок</h1>
 <p class="msg">Найдено: {{ total }}</p>
 
-<nav class="tabs" aria-label="Фильтр по статусу">
-  {% for key, label in [("all", "Все"), ("active", "Активные"), ("expired", "Истекшие")] %}
+<nav class="chips" aria-label="Фильтр по статусу">
+  {% for key, label in [("all", "Все"), ("active", "Активные"), ("soon", "Скоро истекают"), ("expired", "Истекшие")] %}
   <a href="{{ base }}/subscriptions?status={{ key }}"{% if key == status %} aria-current="page"{% endif %}>{{ label }}</a>
   {% endfor %}
 </nav>
 
 {% if items %}
-<div class="group">
+<div class="group people">
   {% for u in items %}
+  {% set s = u.subscription %}
   <a class="row" href="{{ base }}/users/{{ u.telegram_id }}">
+    <span class="avatar" style="--h: {{ u.telegram_id|avatar_hue }}" aria-hidden="true">{{ u.first_name|initials }}</span>
     <span class="grow">
       <span class="title">{{ u.first_name }}</span>
-      <span class="sub">ID {{ u.telegram_id }}</span>
+      <span class="sub">{{ u.telegram_id|spaced }}</span>
     </span>
     <span class="side">
-      <span class="pill pill-{{ u.subscription.status }}">{{ status_ru[u.subscription.status] }}</span>
-      <span class="sub">до {{ u.subscription.expires_at|d }}</span>
+      <span class="pill pill-{{ s.status }}">{{ status_ru[s.status] }}</span>
+      <span class="sub{% if s.expiring_soon %} soon{% endif %}">
+        {%- if s.status == "expired" %}{{ s.expires_at|d }}
+        {%- elif s.days_left >= 1 %}{{ s.days_left }} {{ s.days_left|days_word }}
+        {%- else %}сегодня{% endif -%}
+      </span>
     </span>
   </a>
   {% endfor %}

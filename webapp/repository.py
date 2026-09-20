@@ -8,11 +8,13 @@
 """
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Protocol
 
 STATUS_RU = {"active": "Активна", "trial": "Пробная", "expired": "Истекла"}
+SOON_DAYS = 7  # «скоро истекает»: осталось не больше стольких дней
 
 
 @dataclass(frozen=True)
@@ -25,10 +27,29 @@ class Subscription:
     devices: int
 
     @property
-    def traffic_percent(self) -> int | None:
-        if not self.traffic_limit_gb:
+    def days_left(self) -> int:
+        """Дней до окончания, округление вверх. 0 и меньше: срок уже вышел."""
+        now = datetime.now(self.expires_at.tzinfo)
+        return math.ceil((self.expires_at - now).total_seconds() / 86400)
+
+    @property
+    def expiring_soon(self) -> bool:
+        return self.status in ("active", "trial") and 0 < self.days_left <= SOON_DAYS
+
+    @property
+    def traffic_left_gb(self) -> float | None:
+        """Остаток трафика; None для безлимита."""
+        if self.traffic_limit_gb is None:
             return None
-        return min(100, round(self.traffic_used_gb / self.traffic_limit_gb * 100))
+        return max(0.0, self.traffic_limit_gb - self.traffic_used_gb)
+
+    @property
+    def traffic_left_percent(self) -> int | None:
+        if self.traffic_limit_gb is None:
+            return None
+        if self.traffic_limit_gb == 0:
+            return 0
+        return max(0, min(100, round(self.traffic_left_gb / self.traffic_limit_gb * 100)))
 
 
 @dataclass(frozen=True)
@@ -49,7 +70,7 @@ class Repository(Protocol):
     async def list_subscriptions(
         self, page: int, per_page: int, status: str
     ) -> tuple[list[UserCard], int]:
-        """Страница подписок и общее число записей. status: all | active | expired."""
+        """Страница подписок и общее число записей. status: all | active | soon | expired."""
 
     async def all_subscriptions(self) -> list[UserCard]:
         """Все подписки для выгрузки."""
@@ -91,6 +112,8 @@ class DemoRepository:
         rows = [u for u in self._users.values() if u.subscription]
         if status == "active":
             rows = [u for u in rows if u.subscription.status in ("active", "trial")]
+        elif status == "soon":
+            rows = [u for u in rows if u.subscription.expiring_soon]
         elif status == "expired":
             rows = [u for u in rows if u.subscription.status == "expired"]
         return rows

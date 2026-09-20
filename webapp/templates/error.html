@@ -1,8 +1,11 @@
 {% extends "base.html" %}
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
-<h1>{{ title }}</h1>
-{% for line in lines %}<p class="msg">{{ line }}</p>{% endfor %}
+<section class="state {{ tone }}" role="alert" data-haptic="{{ 'error' if tone == 'error' else 'warning' }}">
+  <span class="state-icon" aria-hidden="true">{{ icon }}</span>
+  <h1>{{ title }}</h1>
+  {% for line in lines %}<p class="msg">{{ line }}</p>{% endfor %}
+</section>
 
 {% if action or back %}
 <div class="actions">

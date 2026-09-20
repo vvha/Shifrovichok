@@ -4,12 +4,14 @@
 <h1>🔎 Поиск пользователя</h1>
 <p class="msg">Введите Telegram ID.</p>
 
-<form method="get" action="{{ base }}/users/search" novalidate>
-  <div class="group">
-    <input class="field" type="text" name="q" inputmode="numeric" pattern="[0-9]*"
+<form method="get" action="{{ base }}/users/search" class="screen-form" novalidate data-loading-form>
+  <div class="field-box">
+    <input class="field" type="text" name="q" inputmode="numeric" pattern="[0-9]*" enterkeyhint="search"
            autocomplete="off" placeholder="123456789" aria-label="Telegram ID" autofocus>
+    <button class="clear" type="button" aria-label="Очистить" hidden data-clear>×</button>
   </div>
   <p class="hint">Для отмены нажмите «Назад».</p>
+
   <div class="actions">
     <button class="btn btn-primary" type="submit">🔎 Найти</button>
     <a class="btn" href="{{ base }}/">↩️ Назад</a>
