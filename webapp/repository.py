@@ -12,7 +12,12 @@ import math
 import uuid
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
-from typing import Protocol
+from typing import Protocol, Any
+
+from httpx import AsyncClient
+
+from .HTTPClient import AsyncHTTPClient
+from .config import BACKEND_URL, BACKEND_SECRET
 
 STATUS_RU = {"active": "Активна", "trial": "Пробная", "expired": "Истекла", "disabled": "Отключена"}
 SOON_DAYS = 7  # «скоро истекает»: осталось не больше стольких дней
@@ -20,6 +25,38 @@ SOON_DAYS = 7  # «скоро истекает»: осталось не боль
 # Из чего состоит операция над подпиской: запись подписки, доступ в личном кабинете, ключ пользователя
 OP_PARTS = ("subscription", "cabinet", "key")
 
+
+@dataclass(frozen=True)
+class SubscriptionDTO:
+    email: str
+    id: int
+    subId: str
+    uuid: str
+    limitIp: int
+    totalGB: int
+    expiryTime: str
+    enable: bool
+    tgId: int
+    createdAt: str
+    updatedAt: str
+    usedTraffic: int
+
+    @classmethod
+    def from_api(cls, data: dict[str, Any]) -> "SubscriptionDTO":
+        return cls(
+            email=data["email"],
+            id=data["id"],
+            subId=data["subId"],
+            uuid=data.get("uuid", ""),
+            limitIp=data.get("limitIp", 0),
+            totalGB=data.get("totalGB", 0),
+            expiryTime=data.get("expiryTime", ""),
+            enable=bool(data.get("enable", True)),
+            tgId=data.get("tgId", 0),
+            createdAt=data.get("createdAt", ""),
+            updatedAt=data.get("updatedAt", ""),
+            usedTraffic=data.get("usedTraffic", 0),
+        )
 
 @dataclass(frozen=True)
 class Subscription:
@@ -147,6 +184,7 @@ class Repository(Protocol):
 
     async def get_user(self, telegram_id: int) -> UserCard | None:
         """Пользователь по Telegram ID или None, если его нет в базе."""
+
 
     async def list_subscriptions(
         self, page: int, per_page: int, status: str
@@ -357,8 +395,26 @@ class DemoRepository:
         expires = self._users[telegram_id].subscription.expires_at
         return OpResult(ok=not failed, new_expires_at=expires, failed=failed)
 
+class BackendRepository(Repository):
 
-_repo: Repository = DemoRepository()
+
+    def __init__(self):
+        self.is_demo = False
+        self.__backend_url=BACKEND_URL
+        self.__backend_token=BACKEND_SECRET
+
+    async def get_user(self, telegram_id: int) -> UserCard | None:
+        """Пользователь по Telegram ID или None, если его нет в базе."""
+        async with AsyncHTTPClient(base_url=self.__backend_url, secret_token=self.__backend_token) as api:
+            payload = await api.get(f"/subscriptions/{telegram_id}")
+            dto = SubscriptionDTO(payload)
+            card = parsers.dto_to_user_card(
+                dto,
+            )
+            print(user.json())
+
+
+_repo: Repository = BackendRepository()
 
 
 def get_repository() -> Repository:

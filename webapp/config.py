@@ -21,6 +21,9 @@ ADMIN_IDS = _parse_ids(os.getenv("ADMIN_IDS", ""))
 USE_PROXY = os.getenv("USE_PROXY_FOR_BOT", "").lower() in ("true", "1", "yes", "on", "y")
 TELEGRAM_PROXY_FOR_BOT = os.getenv("TELEGRAM_PROXY_FOR_BOT", "")
 
+BACKEND_URL = os.getenv("BACKEND_URL", "")
+BACKEND_SECRET = os.getenv("BACKEND_X_SECRET_KEY", "")
+
 # Префикс URL, под которым панель доступна за nginx, например https://домен/admin/.
 # Пустая строка: панель живёт на отдельном поддомене.
 BASE_PATH = os.getenv("WEBAPP_BASE_PATH", "/admin").rstrip("/")

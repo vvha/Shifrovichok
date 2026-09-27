@@ -45,7 +45,7 @@ class KeyboardManager:
                 [InlineKeyboardButton(text=TEXT.BUTTON_PROXIES, callback_data="tg_proxy")]
             ]
         webapp_url = config.WEBAPP_URL or ""
-        if is_admin and webapp_url.startswith("https://"):
+        if is_admin and webapp_url.startswith("http://"):
             kb_arr.append([InlineKeyboardButton(
                 text=TEXT.ADMIN_PANEL,
                 web_app=WebAppInfo(url=webapp_url),

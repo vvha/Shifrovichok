@@ -17,7 +17,10 @@ router = APIRouter(prefix="/subscriptions", tags=["Subscriptions"])
 # =================== Subscriptions ===================
 
 
-@router.post("")
+@router.post(
+    "",
+    response_model=Subscription
+    )
 async def create_subscription(data: SubscriptionRequest, request: Request):
 
     try:
@@ -55,7 +58,10 @@ async def create_subscription(data: SubscriptionRequest, request: Request):
         raise HTTPException(status_code=401, detail=f"{str(e)}")
 
 
-@router.get("/{tg_id}")
+@router.get(
+    "/{tg_id}",
+    response_model=Subscription
+)
 async def get_subscription(tg_id: int, request: Request):
     try:
         vpn_manager: IVPNManager = request.app.state.vpn_manager
@@ -69,7 +75,10 @@ async def get_subscription(tg_id: int, request: Request):
         raise e
 
 
-@router.put("")
+@router.put(
+"",
+    response_model=Subscription
+)
 async def update_subscription(data: SubscriptionRequest, request: Request):
 
     try:
