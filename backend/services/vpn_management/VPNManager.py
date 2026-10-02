@@ -93,7 +93,7 @@ class VPNManager(IVPNManager):
             self.logger.error("plan or expiry_date is not defined")
             raise TypeError(Exception("plan or expiry_date is not defined"))
 
-        subscription, totalGB = await self.subscription_manager.create_subscription(user_id=str(user_id), sub_id=sub_id,
+        subscription, totalGB = await self.subscription_manager.create(user_id=str(user_id), sub_id=sub_id,
                                                                            plan=plan, expires_at=expires_at, totalGB=GB_toBytes(0.7))
 
         if subscription:
@@ -144,13 +144,13 @@ class VPNManager(IVPNManager):
 
         cur_sub = await self.db_manager.get_subscription(sub_id=subscription_id)
 
-        traffic_info = await self.subscription_manager.renew_subscription(
+        traffic_info = await self.subscription_manager.renew(
             subscription_id=subscription_id, traffic_by_sub=cur_sub["totalGB"],
             traffic_extended=cur_sub["extended_gb"], plan=plan, expires_at=expires_at
         )
         if traffic_info:
             expiry_date, db_status = await self.db_manager.renew_subscription(
-                sub_id=subscription_id, plan=plan, expires_at=expires_at, auto_renew=auto_renew,
+                sub_id=subscription_id, expires_at=expires_at, auto_renew=auto_renew,
                 total_gb=traffic_info.traffic_by_sub, extended_gb=traffic_info.traffic_extended
             )
         return db_status

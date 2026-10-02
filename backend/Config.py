@@ -1,4 +1,6 @@
 from dataclasses import dataclass, field
+from uuid import UUID
+
 from dotenv import load_dotenv
 import os
 import json
@@ -28,10 +30,15 @@ class Config:
     SERVERS_CREDENTIALS: list[dict] = field(default_factory=lambda: json.loads(os.getenv("SERVERS_CREDENTIALS", "{}")))
     SERVERS: list[dict] = field(default_factory=lambda: json.loads(os.getenv("API_KEYS", "[]")))
     DATABASE_URL: str = str(create_db_url())
-    # DATABASE_URL: str = f"postgresql+asyncpg://{os.getenv('POSTGRES_USER')}:{os.getenv('POSTGRES_PASSWORD')}@localhost:{os.getenv('DB_PORT')}/{os.getenv('POSTGRES_DB')}"
+
     BOT_URL: str = str(os.getenv("BOT_URL"))
     SUB_CONV_URL: str = str(os.getenv("SUB_CONV_URL"))
     TASK_DAYS_COMPARE: int = int(os.getenv("TASK_DAYS_COMPARE"))
     CHECK_EXPIRY_IMMEDIATELY: bool = get_bool_env("CHECK_EXPIRY_IMMEDIATELY")
     X_SECRET_KEY: str = str(os.getenv("BACKEND_X_SECRET_KEY"))
     SERVERS_WITH_LIMIT_LIST: list[str] = field(default_factory=lambda: list(map(str, os.getenv("SERVERS_WITH_LIMIT_LIST", "").split(","))))
+
+    REMNAWAVE_BASE_URL: str = str(os.getenv("REMNAWAVE_BASE_URL"))
+    REMNAPANEL_X_SECRET_KEY: str = f"Bearer {str(os.getenv("REMNAPANEL_X_SECRET_KEY"))}"
+    EXTERNAL_SQUAD_UUID: UUID = UUID(os.getenv("EXTERNAL_SQUAD_UUID"))
+    INTERNAL_SQUADS_UUID: list[UUID] = field(default_factory=lambda: list(map(UUID, os.getenv("INTERNAL_SQUADS_UUID", "").split(","))))

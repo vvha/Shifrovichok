@@ -1,4 +1,4 @@
-from typing import List, Optional
+from typing import List, Optional, Any
 import logging
 from datetime import datetime
 from backend.services.interfaces import (
@@ -17,13 +17,13 @@ class SubscriptionManager(ISubscriptionManager):
         self.logger = logging.getLogger("SubscriptionManager")
         self.logger.setLevel(logging.INFO)
 
-    async def create_subscription(self, user_id: str, sub_id: str, totalGB: int, expires_at: datetime = None,
-                                  plan: SubscriptionPeriod = None) -> tuple[Subscription, int] | None:
+    async def create(self, user_id: str, sub_id: str, expires_at: datetime = None,
+                                  plan: SubscriptionPeriod = None, totalGB: int = 734003200) -> tuple[Subscription, int] | None:
         """Создать подписку на оптимальном сервере"""
         # Создаем подписку на сервере
         new_expiry_time = calcNewExpiry(plan=plan, expires_at=expires_at)
 
-        totalGB = totalGB * plan.days
+        totalGB = int(totalGB * plan.days)
 
         if expires_at:
             multiply = ceil_to_month(old_expires_at=int(datetime.now().timestamp() * 1000),
@@ -36,20 +36,24 @@ class SubscriptionManager(ISubscriptionManager):
 
         return subscription, totalGB
 
-    async def renew_subscription(self, subscription_id: str, traffic_by_sub: int, traffic_extended: int, expires_at: datetime = None,
-                                 plan: SubscriptionPeriod = None) -> TrafficInfo | bool:
+    async def renew(self, username: str, expires_at: datetime, **params) -> Any:
         """Продлить подписку"""
 
-        traffic_info = await self.server_pool.renew_subscription(subId=subscription_id, traffic_by_sub=traffic_by_sub, traffic_extended=traffic_extended, expires_at=expires_at, plan=plan)
+        traffic_info = await self.server_pool.renew_subscription(
+            subId=username,
+            expires_at=expires_at,
+            traffic_by_sub=params.get("traffic_by_sub"),
+            traffic_extended=params.get("traffic_extended")
+        )
 
         if not traffic_info:
-            self.logger.error(f"Ошибка обновления подписки {subscription_id}")
+            self.logger.error(f"Ошибка обновления подписки {username}")
             return False
 
-        self.logger.info(f"Подписка {subscription_id} обновлена {f"на {plan.days} дней" if plan else f"до {expires_at}"}")
+        self.logger.info(f"Подписка {username} обновлена {expires_at}")
         return traffic_info
 
-    async def remove_subscription(self, subscription_id: str) -> bool:
+    async def remove(self, subscription_id: str) -> bool:
         try:
             """Удалить подписку"""
             status = await self.server_pool.remove_subscription(uid=subscription_id)
@@ -58,7 +62,7 @@ class SubscriptionManager(ISubscriptionManager):
             self.logger.error(str(e))
             return False
 
-    async def disable_subscription(self, subscription_id: str) -> bool:
+    async def disable(self, subscription_id: str) -> bool:
         """Отключить подписку"""
         try:
             status = await self.server_pool.disable_subscription(sub_id=subscription_id)
@@ -68,7 +72,7 @@ class SubscriptionManager(ISubscriptionManager):
             self.logger.error(f"Ошибка блокировки подписки: {str(e)}")
             return False
 
-    async def enable_subscription(self, subscription_id: str) -> bool:
+    async def enable(self, subscription_id: str) -> bool:
         """Включить подписку"""
         try:
 

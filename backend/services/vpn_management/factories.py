@@ -36,6 +36,7 @@ class ServiceFactory:
         """Создать проверяльщик здоровья"""
         return HealthChecker(server_pool)
 
+
     @staticmethod
     async def create_all_services(config: list[dict], db_url: str) -> Dict[str, Any]:
         """Создать все сервисы с зависимостями"""

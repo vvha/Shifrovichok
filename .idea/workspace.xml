@@ -6,9 +6,19 @@
   <component name="ChangeListManager">
     <list default="true" id="eef03703-7514-4fc1-86a5-a3e478e9ff81" name="Changes" comment="add traffic left display into sub page; Add renew_sub_period">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/bot/handlers/admin.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/handlers/admin.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/bot/handlers/start.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/handlers/start.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/docker-compose.yml" beforeDir="false" afterPath="$PROJECT_DIR$/docker-compose.yml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/Config.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/Config.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/api/BaseModels/Subscriptions.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/api/BaseModels/Subscriptions.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/api/endpoints/clients.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/api/endpoints/clients.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/api/endpoints/essentials.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/api/endpoints/essentials.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/api/endpoints/subscriptions.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/api/endpoints/subscriptions.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/app.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/app.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/scheduledtasks/expiring.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/scheduledtasks/expiring.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/services/database_control/DBManager.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/services/database_control/DBManager.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/services/interfaces.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/services/interfaces.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/services/vpn_management/SubscriptionManager.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/services/vpn_management/SubscriptionManager.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/services/vpn_management/VPNManager.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/services/vpn_management/VPNManager.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/services/vpn_management/factories.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/services/vpn_management/factories.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/requirements.txt" beforeDir="false" afterPath="$PROJECT_DIR$/requirements.txt" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -75,9 +85,9 @@
     &quot;RunOnceActivity.typescript.service.memoryLimit.init&quot;: &quot;true&quot;,
     &quot;ai.playground.ignore.import.keys.banner.in.settings&quot;: &quot;true&quot;,
     &quot;codeWithMe.voiceChat.enabledByDefault&quot;: &quot;false&quot;,
-    &quot;git-widget-placeholder&quot;: &quot;feature/bot__revision&quot;,
+    &quot;git-widget-placeholder&quot;: &quot;feature/remna__rework&quot;,
     &quot;ignore.virus.scanning.warn.message&quot;: &quot;true&quot;,
-    &quot;last_opened_file_path&quot;: &quot;E:/projects/Shifrovichok&quot;,
+    &quot;last_opened_file_path&quot;: &quot;E:/projects/Shifrovichok/backend/services/vpn_management&quot;,
     &quot;nodejs_package_manager_path&quot;: &quot;npm&quot;,
     &quot;settings.editor.selected.configurable&quot;: &quot;com.jetbrains.python.configuration.PyActiveSdkModuleConfigurable&quot;,
     &quot;vue.rearranger.settings.migration&quot;: &quot;true&quot;
@@ -85,11 +95,11 @@
 }</component>
   <component name="RecentsManager">
     <key name="CopyFile.RECENT_KEYS">
+      <recent name="E:\projects\Shifrovichok\backend\services\vpn_management" />
       <recent name="E:\projects\Shifrovichok" />
       <recent name="E:\projects\Shifrovichok\bot\utils" />
       <recent name="E:\projects\Shifrovichok\payment\utils" />
       <recent name="E:\projects\shifrovichok_Vless\Shifrovichok" />
-      <recent name="E:\projects\shifrovichok_Vless\Shifrovichok\bot" />
     </key>
     <key name="MoveFile.RECENT_KEYS">
       <recent name="E:\projects\Shifrovichok\bot\utils" />

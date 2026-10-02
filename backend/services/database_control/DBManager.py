@@ -7,7 +7,7 @@ from sqlalchemy.exc import *
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
 from backend.services.database_control.models import Clients, VPNSubscriptions, Notifications
 from backend.services.interfaces import IDBManager, SubscriptionPeriod
-from backend.utils import GB_toBytes
+from backend.services.interfaces import SubscriptionDto
 
 
 class DBManager(IDBManager):
@@ -44,41 +44,28 @@ class DBManager(IDBManager):
                 self.logger.error(f"Пользователь с telegram id: {tg_id} уже существует")
                 return await self.get_client(tg_id=tg_id)
 
-    async def get_client(self, tg_id: int = None, client_id: int = None) -> int:
-        """
-        Получить клиента по TG ID или внутреннему ID.
+    async def get_client(
+            self,
+            tg_id: int | None = None,
+            client_id: int | None = None,
+    ) -> int | None:
 
-        Args:
-            tg_id: Telegram ID пользователя
-            client_id: Внутренний ID клиента
+        if (tg_id is None) == (client_id is None):
+            raise ValueError("Provide exactly one of tg_id or client_id")
 
-        Returns:
-            Объект Clients или None если не найден
-        """
-
-        if tg_id is None and client_id is None:
-            raise ValueError("Укажите либо tg_id, либо client_id")
-        tg_id = int(tg_id)
-        try:
-            async with self.SessionLocal() as session:
-                if tg_id:
-                    client = await session.execute(
-                        select(Clients).where(Clients.tg_id == tg_id)
-                    )
-                else:
-                    client = await session.execute(
-                        select(Clients).where(Clients.id == client_id)
-                    )
-                client = client.scalar_one()
-                return client.id
-
-        except Exception as e:
-            self.logger.error(f"Ошибка получения клиента: {e}")
-            return 0
+        async with self.SessionLocal() as session:
+            stmt = (
+                select(Clients).where(Clients.tg_id == tg_id)
+                if tg_id is not None
+                else select(Clients).where(Clients.id == client_id)
+            )
+            result = await session.execute(stmt)
+            client = result.scalar_one_or_none()
+            return client.id if client is not None else None
 
     async def add_subscription(self, tg_id: int, sub_id: str, email: str, expires_at: datetime = None,
                                plan: SubscriptionPeriod = None, auto_renew: bool = False,
-                               total_gb: int = 21474836480) -> int:
+                               total_gb: int = 21474836480) -> SubscriptionDto | None:
 
         # 1. Валидация входных данных
         if expires_at is None and plan is None:
@@ -103,7 +90,7 @@ class DBManager(IDBManager):
                 self.logger.debug(f"Fetching client_id for tg_id={tg_id}")
                 client_id = await self.get_client(tg_id=tg_id)
 
-                subscription = VPNSubscriptions(
+                subscription: VPNSubscriptions = VPNSubscriptions(
                     uid=client_id,
                     sub_id=sub_id,
                     email=email,
@@ -124,7 +111,15 @@ class DBManager(IDBManager):
                     f"expires_at={expires_at_dt.isoformat()}, "
                     f"auto_renew={auto_renew}, total_gb={total_gb}"
                 )
-                return subscription.id
+                return SubscriptionDto(
+                    clientId=client_id,
+                    tgId=tg_id,
+                    username=str(tg_id),
+                    subId=subscription.id,
+                    uuid=subscription.sub_id,
+                    expireAt=subscription.expires_at,
+                    autoRenew=subscription.auto_renew
+                )
 
         except IntegrityError as e:
             self.logger.warning(
@@ -132,7 +127,7 @@ class DBManager(IDBManager):
                 f"sub_id={sub_id}: {e}. "
                 f"User may already have an active subscription."
             )
-            return 0
+            return None
 
         except Exception as e:
             self.logger.error(
@@ -141,12 +136,16 @@ class DBManager(IDBManager):
             )
             raise
 
-    async def get_subscription(self, tg_id: int = 0, sub_id="") -> Dict[str, datetime | str | int | bool] | None:
+    async def get_subscription(self, tg_id: int = 0, sub_id="") -> SubscriptionDto | None:
         try:
             async with self.SessionLocal() as session:
                 async with session.begin():
                     stmt = (
-                        select(VPNSubscriptions)
+                        select(
+                            Clients.id.label("client_id"),
+                            VPNSubscriptions.id.label("sub_id"),
+                            VPNSubscriptions
+                        )
                         .join(Clients, VPNSubscriptions.uid == Clients.id)
                         .where(
                             or_(
@@ -156,34 +155,23 @@ class DBManager(IDBManager):
                         )
                     )
                     sub = (await session.execute(stmt)).scalar_one_or_none()
-
-                    return {
-                        "id": sub.id,
-                        "user_id": sub.uid,
-                        "sub_id": sub.sub_id,
-                        "email": sub.email,
-                        "issued_at": sub.issued_at,
-                        "expires_at": sub.expires_at,
-                        "is_active": sub.is_active,
-                        "is_expired": sub.is_expired,
-                        "updated_at": sub.updated_at,
-                        "days_remaining": sub.days_remaining,
-                        "auto_renew": sub.auto_renew,
-                        "totalGB": sub.total_gb,
-                        "extended_gb": sub.extended_gb
-                    }
+                    return SubscriptionDto(
+                        subId=sub.id,
+                        clientId=sub.client_id,
+                        tgId=sub.tg_id,
+                        username=sub.tg_id,
+                        uuid=sub.sub_id,
+                        expireAt=sub.expires_at,
+                        autoRenew=sub.auto_renew,
+                        isActive=sub.is_active
+                    )
         except Exception as e:
             self.logger.error(f"{str(e)}")
-            return {}
+            return None
 
     async def renew_subscription(
-            self,
-            sub_id: str,
-            total_gb: int,
-            extended_gb: int,
-            expires_at: datetime = None,
-            plan: SubscriptionPeriod = None,
-            auto_renew: bool = False
+            self, sub_id: str, expires_at: datetime = None,
+            auto_renew: bool = False, total_gb: int = 0, extended_gb: int = 0
     ) -> tuple[datetime | None, bool]:
         """
         Продлить подписку пользователя.
@@ -194,13 +182,12 @@ class DBManager(IDBManager):
         self.logger.info(
             f"Renewing subscription: sub_id={sub_id}, "
             f"total_gb={total_gb}, extended_gb={extended_gb}, "
-            f"expires_at={expires_at}, plan={plan}, auto_renew={auto_renew}"
+            f"expires_at={expires_at} auto_renew={auto_renew}"
         )
 
-        if expires_at is None and plan is None:
+        if expires_at is None:
             self.logger.error(
-                f"Renewal failed: sub_id={sub_id} - "
-                f"neither expires_at nor plan was provided"
+                f"Renewal failed: sub_id={sub_id} - neither expires_at  was provided"
             )
             raise TypeError("plan or expiry_date is not defined")
 
@@ -233,64 +220,26 @@ class DBManager(IDBManager):
                     f"current_extended_gb={subscription.extended_gb}"
                 )
 
-                new_expires_at: datetime | None = None
-
-                now = datetime.now(UTC)
-
-                if plan is None:
-                    new_expires_at = expires_at
-
-                    self.logger.debug(
-                        f"Using explicitly provided expiration date: "
-                        f"sub_id={sub_id}, new_expires_at={new_expires_at}"
-                    )
-
-                else:
-                    if subscription.is_expired:
-                        base_date = now
-
-                        self.logger.debug(
-                            f"Subscription expired, extending from now: "
-                            f"sub_id={sub_id}, base_date={base_date}"
-                        )
-                    else:
-                        expires = subscription.expires_at
-
-                        if expires.tzinfo is None:
-                            self.logger.debug(
-                                f"Subscription expiration has no timezone, "
-                                f"assuming UTC: sub_id={sub_id}"
-                            )
-                            expires = expires.replace(tzinfo=UTC)
-
-                        base_date = expires
-
-                        self.logger.debug(
-                            f"Subscription active, extending from current "
-                            f"expiration: sub_id={sub_id}, base_date={base_date}"
-                        )
-
-                    new_expires_at = base_date + timedelta(days=plan.days)
-
-                    self.logger.debug(
-                        f"Calculated new expiration: sub_id={sub_id}, "
-                        f"plan={plan}, days={plan.days}, "
-                        f"new_expires_at={new_expires_at}"
-                    )
+                self.logger.debug(
+                    f"Using explicitly provided expiration date: "
+                    f"sub_id={sub_id}, new_expires_at={expires_at}"
+                )
 
                 self.logger.info(
                     f"Updating subscription: sub_id={sub_id}, "
-                    f"expires_at={new_expires_at}, "
+                    f"expires_at={expires_at}, "
                     f"total_gb={total_gb}, "
                     f"extended_gb={extended_gb}, "
                     f"auto_renew={auto_renew}"
                 )
 
+                now = datetime.now(UTC)
+
                 stmt = (
                     update(VPNSubscriptions)
                     .where(VPNSubscriptions.sub_id == sub_id)
                     .values(
-                        expires_at=new_expires_at,
+                        expires_at=expires_at,
                         is_active=True,
                         updated_at=now,
                         auto_renew=auto_renew,
@@ -312,7 +261,7 @@ class DBManager(IDBManager):
                     self.logger.info(
                         f"Subscription renewed successfully: "
                         f"sub_id={sub_id}, "
-                        f"new_expires_at={new_expires_at}, "
+                        f"expires_at={expires_at}, "
                         f"total_gb={total_gb}, "
                         f"extended_gb={extended_gb}"
                     )
@@ -322,7 +271,7 @@ class DBManager(IDBManager):
                         f"sub_id={sub_id}"
                     )
 
-                return new_expires_at, success
+                return expires_at, success
 
         except Exception as e:
             self.logger.exception(
@@ -453,29 +402,36 @@ class DBManager(IDBManager):
         async with self.SessionLocal() as session:
 
             stmt = (
-                select(Clients.tg_id,
+                select(
+                    Clients.id.label("client_id"),
+                    Clients.tg_id,
                     Clients.created_at,
-                    VPNSubscriptions.email,
-                    VPNSubscriptions.sub_id,
+                    VPNSubscriptions.uid.label("vpn_subscription_id"),
+                    VPNSubscriptions.sub_id.label("uuid"),
                     VPNSubscriptions.updated_at,
                     VPNSubscriptions.expires_at,
-                    VPNSubscriptions.is_active)
-                .join(Clients, VPNSubscriptions.uid == Clients.id)
-                .order_by(VPNSubscriptions.is_active, VPNSubscriptions.expires_at)
+                    VPNSubscriptions.is_active,
+                    VPNSubscriptions.auto_renew
+               ).join(
+                    Clients, VPNSubscriptions.uid == Clients.id
+                ).order_by(VPNSubscriptions.is_active, VPNSubscriptions.expires_at)
             )
 
             rows = (await session.execute(stmt)).all()
             result = []
             for client in rows:
-                result.append({
-                    "tg_id": client.tg_id,
-                    "created_at": client.created_at.strftime("%Y.%m.%d"),
-                    "email": client.email,
-                    "sub_id": client.sub_id,
-                    "updated_at": client.updated_at.strftime("%Y.%m.%d"),
-                    "expires_at": client.expires_at.strftime("%Y.%m.%d"),
-                    "is_active": client.is_active
-                })
+                result.append(
+                    SubscriptionDto(
+                        clientId=client.client_id,
+                        subId=client.vpn_subscription_id,
+                        tgId=client.tg_id,
+                        username=client.tg_id,
+                        uuid=client.uuid,
+                        expireAt=client.expires_at,
+                        autoRenew=client.auto_renew,
+                        isActive=client.is_active
+                    )
+                )
             return result
 
     async def check_last_notify_date(self, sub_id: int) -> datetime:

@@ -1,50 +1,34 @@
-from fastapi import Request, HTTPException, APIRouter
-from backend.services.interfaces import IVPNManager
-from backend.api.dependencies import get_vpn_manager
+from fastapi import Request, HTTPException, APIRouter, Response, status
+from backend.api.BaseModels.Subscriptions import Client
+from backend.services.SubscriptionService import SubscriptionService
 
 router = APIRouter(
     prefix="/clients",
     tags=["Clients"],
 )
 
-
-@router.post("/userlang/{user_id}")
-async def create_clients(request: Request):
-    try:
-        payload = await request.json()
-        tg_id = payload["tg_id"]
-        vpn_manager: IVPNManager = request.app.state.vpn_manager
-        lang = await vpn_manager.get_lang(tg_id)
-        return {"lang": lang}
-    except Exception as e:
-        raise HTTPException(status_code=401, detail=f"{str(e)}")
-
 @router.post("")
-async def create_clients(request: Request):
+async def create_clients(client: Client, request: Request, response: Response):
     try:
-        payload = await request.json()
-        tg_id = payload["tg_id"]
-        vpn_manager: IVPNManager = request.app.state.vpn_manager
-        client_id, is_created = await vpn_manager.add_client(tg_id)
-
-        return {"status": "ok", "is_created": is_created}
+        sub_service: SubscriptionService = request.app.state.sub_service
+        client_id = await sub_service.get_or_create_client(client.tg_id)
+        return {"tg_id": client_id}
     except Exception as e:
-        raise HTTPException(status_code=401, detail=f"{str(e)}")
+        raise HTTPException(status_code=500, detail=f"{str(e)}")
 
 
 @router.get("/{tg_id}")
 async def get_client(tg_id: int, request: Request):
     try:
-        vpn_mamanger = get_vpn_manager(request)
+        sub_service: SubscriptionService = request.app.state.sub_service
 
-        client = await vpn_mamanger.get_client(tg_id=tg_id)
+        client = await sub_service.get_or_create_client(tg_id=tg_id)
         return {"tg_id": client}
     except HTTPException as e:
         return e
 
-
 @router.get("")
 async def get_all_clients(request: Request):
-    vpn_manager: IVPNManager = request.app.state.vpn_manager
-    all_users = await vpn_manager.get_all_users_id()
+    sub_service: SubscriptionService = request.app.state.sub_service
+    all_users = await sub_service.get_all_users()
     return {"clients": all_users}

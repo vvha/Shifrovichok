@@ -13,3 +13,7 @@ class SubscriptionTraffic(BaseModel):
 
     tg_id: int
     trafficAmount: int
+
+class Client(BaseModel):
+
+    tg_id: int
