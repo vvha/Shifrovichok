@@ -22,7 +22,7 @@ class DBManager(IDBManager):
             expire_on_commit=False,
         )
         self.logger = logging.getLogger(f"DBManager")
-        self.logger.setLevel(logging.INFO)
+        self.logger.setLevel(logging.DEBUG)
 
     async def add_client(self, tg_id: int) -> int:
         async with self.SessionLocal() as session:
@@ -143,8 +143,12 @@ class DBManager(IDBManager):
                     stmt = (
                         select(
                             Clients.id.label("client_id"),
+                            Clients.tg_id,
                             VPNSubscriptions.id.label("sub_id"),
-                            VPNSubscriptions
+                            VPNSubscriptions.expires_at,
+                            VPNSubscriptions.auto_renew,
+                            VPNSubscriptions.is_active,
+                            VPNSubscriptions.sub_id.label("uuid")
                         )
                         .join(Clients, VPNSubscriptions.uid == Clients.id)
                         .where(
@@ -154,13 +158,15 @@ class DBManager(IDBManager):
                             )
                         )
                     )
-                    sub = (await session.execute(stmt)).scalar_one_or_none()
+                    sub = (await session.execute(stmt)).one_or_none()
+
+                    self.logger.debug(sub)
                     return SubscriptionDto(
-                        subId=sub.id,
+                        subId=sub.sub_id,
                         clientId=sub.client_id,
                         tgId=sub.tg_id,
                         username=sub.tg_id,
-                        uuid=sub.sub_id,
+                        uuid=sub.uuid,
                         expireAt=sub.expires_at,
                         autoRenew=sub.auto_renew,
                         isActive=sub.is_active

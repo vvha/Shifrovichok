@@ -39,6 +39,6 @@ class Config:
     SERVERS_WITH_LIMIT_LIST: list[str] = field(default_factory=lambda: list(map(str, os.getenv("SERVERS_WITH_LIMIT_LIST", "").split(","))))
 
     REMNAWAVE_BASE_URL: str = str(os.getenv("REMNAWAVE_BASE_URL"))
-    REMNAPANEL_X_SECRET_KEY: str = f"Bearer {str(os.getenv("REMNAPANEL_X_SECRET_KEY"))}"
+    REMNAPANEL_X_SECRET_KEY: str = str(os.getenv("REMNAPANEL_X_SECRET_KEY"))
     EXTERNAL_SQUAD_UUID: UUID = UUID(os.getenv("EXTERNAL_SQUAD_UUID"))
     INTERNAL_SQUADS_UUID: list[UUID] = field(default_factory=lambda: list(map(UUID, os.getenv("INTERNAL_SQUADS_UUID", "").split(","))))

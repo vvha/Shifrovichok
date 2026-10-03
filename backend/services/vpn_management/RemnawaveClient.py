@@ -1,21 +1,14 @@
 import logging
-import uuid
+import traceback
 from datetime import datetime, timedelta
 from typing import Optional
 from uuid import UUID
 
-from remnawave import RemnawaveSDK
-from remnawave.models import (
-    UserResponseDto,
-    CreateUserRequestDto,
-    CreateUserResponseDto,
-    UpdateUserRequestDto,
-    UpdateUserResponseDto, DeleteUserResponseDto, DisableUserResponseDto, EnableUserResponseDto
-)
-from remnawave.enums import UserStatus, TrafficLimitStrategy
-
+from dataclasses import asdict
 from backend.Config import Config
-from backend.services.interfaces import ISubscriptionManager
+from backend.services.HTTPService import HTTPService
+from backend.services.interfaces import SubscriptionDto, TrafficLimitStrategy, \
+    RemnawaveUserRequestDto, SubscriptionStatus, RemnawaveUserResponseDto
 
 config: Config = Config()
 
@@ -27,13 +20,11 @@ class RemnawaveClient:
             external_squad_uuid: UUID,
             internal_squads_uuid: list[UUID],
         ):
+
         self.__base_url = base_url
         self.__token = token
 
-        self.__client = RemnawaveSDK(
-            base_url=base_url,
-            token=token,
-        )
+        self.__client = HTTPService(base_url=base_url, token=token)
 
         self.external_squad_uuid = external_squad_uuid
         self.internal_squads_uuid = internal_squads_uuid
@@ -43,13 +34,16 @@ class RemnawaveClient:
     async def get_user(
         self,
         username: str,
-    ) -> Optional[UserResponseDto]:
+    ) -> RemnawaveUserResponseDto | None:
         """
         Получить пользователя по username.
         """
         try:
-            return await self.__client.users.get_user_by_username(username=username)
-        except Exception:
+            response = await self.__client.get(path=f"/users/by-username/{username}")
+            user: RemnawaveUserResponseDto = RemnawaveUserResponseDto.model_validate(response["response"])
+            return user
+        except Exception as e:
+            self.logger.error(traceback.format_exc())
             self.logger.exception(
                 "Failed to get Remnawave user: %s",
                 username,
@@ -59,7 +53,7 @@ class RemnawaveClient:
     async def _get_user_or_raise(
         self,
         username: str,
-    ) -> UserResponseDto:
+    ) -> RemnawaveUserResponseDto:
         """
         Получить пользователя и вернуть ошибку,
         если пользователь не существует.
@@ -78,70 +72,55 @@ class RemnawaveClient:
         username: str,
         expire_at: datetime,
         telegram_id: Optional[int],
+        traffic_limit_bytes: Optional[int],
         hwid_device_limit: Optional[int] = 8,
         traffic_limit_strategy=TrafficLimitStrategy.MONTH_ROLLING,
-        traffic_limit_bytes: Optional[int] = 536870912000
-    ) -> CreateUserResponseDto | UpdateUserResponseDto:
+    ) -> RemnawaveUserResponseDto:
         """
         Создать пользователя.
         """
         self.logger.debug("in client")
-        body = CreateUserRequestDto(
+        user = RemnawaveUserRequestDto(
             username=username,
-            expire_at=expire_at,
-            traffic_limit_strategy=traffic_limit_strategy,
-            traffic_limit_bytes=traffic_limit_bytes,
-            telegram_id=telegram_id,
-            hwid_device_limit=hwid_device_limit,
-            external_squad_uuid=self.external_squad_uuid,
-            active_internal_squads=self.internal_squads_uuid
+            expireAt=expire_at,
+            trafficLimitStrategy=traffic_limit_strategy,
+            trafficLimitBytes=traffic_limit_bytes,
+            telegramId=telegram_id,
+            hwidDeviceLimit=hwid_device_limit,
+            externalSquadUuid=self.external_squad_uuid,
+            activeInternalSquads=self.internal_squads_uuid
         )
-        self.logger.debug(body)
+        payload = user.model_dump(mode="json", by_alias=True, exclude_none=True)
+        self.logger.debug(user)
         try:
-            print(":trying to create new user")
-
-            response = await self.__client.users.create_user(body=body)
-            print('success')
-            return response
+            response = await self.__client.post(path="/users", data=payload)
+            self.logger.debug(response)
+            return RemnawaveUserResponseDto.model_validate(response["response"])
         except Exception as e:
-            print("here2")
-            print(str(e))
+            self.logger.error(e)
             raise
-        #     body = UpdateUserRequestDto(
-        #     username=username,
-        #     expire_at=expire_at,
-        #     status=status,
-        #     traffic_limit_strategy=traffic_limit_strategy,
-        #     traffic_limit_bytes=traffic_limit_bytes,
-        #     telegram_id=telegram_id,
-        #     email=email,
-        #     description=description,
-        #     tag=tag,
-        #     hwid_device_limit=hwid_device_limit,
-        #     external_squad_uuid=self.external_squad_uuid,
-        #     active_internal_squads=self.internal_squads_uuid
-        #     )
-        #     self.logger.exception("Failed to create user (may be exist)")
-        #     return await self.__client.users.update_user(body=body)
 
-    async def renew(self, username: str, expires_at: datetime, **params) -> UserResponseDto:
+    async def renew(self, username: str, expires_at: datetime, **params) -> RemnawaveUserResponseDto:
         """
         Увеличить срок подписки на указанное количество дней.
         """
-
-        user: UserResponseDto = await self._get_user_or_raise(username)
+        self.logger.debug("Renew in client")
+        user = await self._get_user_or_raise(username)
         new_expiry = expires_at
-
-        return await self.__client.users.update_user(
+        user.expireAt=new_expiry
+        payload = RemnawaveUserRequestDto(
             username=user.username,
-            expire_at=new_expiry
-        )
+            expireAt=new_expiry,
+            status=SubscriptionStatus.ACTIVE, **params
+        ).model_dump(mode="json", by_alias=True, exclude_none=True)
+
+        return await self.__client.patch(path="/users", data=payload)
 
     async def update(
         self,
         username: str,
         **changes,
-    ) -> UserResponseDto:
+    ) -> SubscriptionDto:
         """
         Обновить пользователя.
 
@@ -162,14 +141,12 @@ class RemnawaveClient:
             )
         """
 
-        body = UpdateUserRequestDto(
+        payload = RemnawaveUserRequestDto(
             username=username,
             **changes,
-        )
+        ).model_dump(mode="json", by_alias=True, exclude_none=True)
 
-        return await self.__client.users.update_user(
-            body=body
-        )
+        return await self.__client.patch(path="/users", data=payload)
 
     async def remove(
         self,
@@ -181,8 +158,8 @@ class RemnawaveClient:
 
         user = await self._get_user_or_raise(username)
 
-        response: DeleteUserResponseDto = await self.__client.users.delete_user(uuid=user.uuid)
-        return response.is_deleted
+        response = await self.__client.post(path=f"/users/{user.username}")
+        return response["response"]["is_deleted"]
 
     async def reset_traffic(
         self,
@@ -193,7 +170,6 @@ class RemnawaveClient:
         """
         try:
             user = await self._get_user_or_raise(username)
-            user: UserResponseDto = await self.__client.users.reset_user_traffic(uuid=user.uuid)
             return True
         except Exception:
             self.logger.error(f"Ошибка сброса траффика {username}")
@@ -202,10 +178,10 @@ class RemnawaveClient:
 
     async def disable(self, username: str) -> bool:
         user = await self._get_user_or_raise(username)
-        response: DisableUserResponseDto = await self.__client.users.disable_user(uuid=user.uuid)
-        return response.status == UserStatus.DISABLED
+        response = await self.__client.post(uuid=user.uuid)
+        return response.status == SubscriptionStatus.DISABLED
 
     async def enable(self, username: str) -> bool:
         user = await self._get_user_or_raise(username)
-        response: EnableUserResponseDto = await self.__client.users.enable_user(uuid=user.uuid)
-        return response.status == UserStatus.ACTIVE
+        response = await self.__client.post(uuid=user.uuid)
+        return response.status == SubscriptionStatus.ACTIVE

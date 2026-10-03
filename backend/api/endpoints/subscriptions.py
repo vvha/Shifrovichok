@@ -50,7 +50,6 @@ async def get_subscription(tg_id: int, request: Request):
         sub_service: SubscriptionService = request.app.state.sub_service
 
         user = await sub_service.get(tg_id=tg_id)
-        print(user)
         if not user:
             raise HTTPException(status_code=404, detail="Subscription not found")
         else:
@@ -66,6 +65,7 @@ async def update_subscription(data: SubscriptionRequest, request: Request):
         logger.debug(f"get data: {data}")
         sub_service: SubscriptionService = request.app.state.sub_service
         sub: SubscriptionDto = await sub_service.get(tg_id=data.tg_id)
+
         subscription: SubscriptionDto = await sub_service.renew(
             existing=sub, expires_at=data.expires_at,
             period=data.period, auto_renew=data.auto_renew

@@ -7,18 +7,11 @@
     <list default="true" id="eef03703-7514-4fc1-86a5-a3e478e9ff81" name="Changes" comment="add traffic left display into sub page; Add renew_sub_period">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/backend/Config.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/Config.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/api/BaseModels/Subscriptions.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/api/BaseModels/Subscriptions.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/api/endpoints/clients.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/api/endpoints/clients.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/api/endpoints/essentials.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/api/endpoints/essentials.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/backend/api/endpoints/subscriptions.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/api/endpoints/subscriptions.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/app.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/app.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/scheduledtasks/expiring.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/scheduledtasks/expiring.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/services/SubscriptionService.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/services/SubscriptionService.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/backend/services/database_control/DBManager.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/services/database_control/DBManager.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/backend/services/interfaces.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/services/interfaces.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/services/vpn_management/SubscriptionManager.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/services/vpn_management/SubscriptionManager.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/services/vpn_management/VPNManager.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/services/vpn_management/VPNManager.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/services/vpn_management/factories.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/services/vpn_management/factories.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/requirements.txt" beforeDir="false" afterPath="$PROJECT_DIR$/requirements.txt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/services/vpn_management/RemnawaveClient.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/services/vpn_management/RemnawaveClient.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -330,7 +323,7 @@
                   <entry key="branch">
                     <value>
                       <list>
-                        <option value="master" />
+                        <option value="feature/remna_rework" />
                       </list>
                     </value>
                   </entry>

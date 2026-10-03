@@ -1,14 +1,13 @@
 # application/subscription_service.py
 import logging
 import uuid
-from datetime import timedelta, datetime
+from datetime import timedelta, datetime, timezone
 from typing import Any
 import uuid
 
 import shortuuid
-from remnawave.models import CreateUserResponseDto
 
-from backend.services.interfaces import SubscriptionPeriod, SubscriptionDto, IDBManager
+from backend.services.interfaces import SubscriptionPeriod, SubscriptionDto, IDBManager, RemnawaveUserResponseDto
 from backend.services.vpn_management.RemnawaveClient import RemnawaveClient
 from backend.utils import dt
 
@@ -56,11 +55,12 @@ class SubscriptionService:
     ) -> SubscriptionDto:
 
         new_expires = self._resolve_expiry(existing.expireAt, expires_at, period)
-
+        self.logger.debug(f"new_expires {new_expires}")
         await self._vpn_panel.renew(
             username=str(existing.tgId),
             expires_at=new_expires,
         )
+
         await self._subscriptions.renew_subscription(
             sub_id=existing.uuid,
             expires_at=new_expires,
@@ -74,25 +74,27 @@ class SubscriptionService:
         expires_at: str | None,
         period: SubscriptionPeriod | None,
         auto_renew: bool,
-    ) -> SubscriptionDto:
+        total_gb: int
+    ) -> SubscriptionDto | None:
         new_expires = self._resolve_expiry(None, expires_at, period)
         # 1. Создаём в панели
         try:
-            self.logger.debug("tryoing to create more..")
-            user: CreateUserResponseDto = await self._vpn_panel.create(
+            self.logger.debug("trying to create..")
+            user = await self._vpn_panel.create(
                 username=str(tg_id),
                 expire_at=new_expires,
-                telegram_id=tg_id
+                telegram_id=tg_id,
+                traffic_limit_bytes=total_gb
             )
             # 2. Пишем в БД. Если упадёт — компенсируем удалением из панели.
             try:
                 dto = await self._subscriptions.add_subscription(
                     tg_id=tg_id,
-                    sub_id=user.short_uuid,
-                    email=user.email,
-                    expires_at=new_expires,
+                    sub_id=user.shortUuid,
+                    email=user.shortUuid,
+                    expires_at=user.expireAt,
                     auto_renew=auto_renew,
-                    total_gb=int(user.traffic_limit_bytes)
+                    total_gb=total_gb
                 )
                 return dto
             except Exception:
@@ -154,10 +156,13 @@ class SubscriptionService:
         period: SubscriptionPeriod | None,
     ) -> datetime:
         """Единая точка вычисления даты окончания."""
+        self.logger.debug(f"current expires_at: {current}"
+                          f"\texpires_at: {expires_at}"
+                          f"\tperiod: {period}")
         if expires_at is not None:
             return dt.str_iso_dt(str_datetime=expires_at)
         if period is not None:
-            base = current if (current and current > datetime.now()) else datetime.now()
+            base = current if (current and current > datetime.now(timezone.utc)) else datetime.now(timezone.utc)
             return base + timedelta(days=period.days)
         raise ValueError("Either expires_at or period must be provided")
 

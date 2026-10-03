@@ -3,8 +3,9 @@ from datetime import datetime
 from dataclasses import dataclass, field
 from enum import Enum
 from abc import ABC, abstractmethod
+from uuid import UUID
 
-from remnawave.models import UserResponseDto
+from pydantic import BaseModel, Field
 
 
 class ServerStatus(Enum):
@@ -13,14 +14,19 @@ class ServerStatus(Enum):
     OFFLINE = "offline"
     ERROR = "error"
 
+class TrafficLimitStrategy(str, Enum):
+    MONTH_ROLLING = "MONTH_ROLLING"
+    MONTH="MONTH"
+    WEEK="WEEK"
+    DAY="DAY"
+    NO_RESET="NO_RESET"
 
-class SubscriptionStatus(Enum):
+class SubscriptionStatus(str, Enum):
     """Статус подписки"""
-    ACTIVE = "active"
-    EXPIRED = "expired"
-    DISABLED = "disabled"
-    PENDING = "pending"
-
+    ACTIVE = "ACTIVE"
+    LIMITED = "LIMITED"
+    DISABLED = "DISABLED"
+    EXPIRED = "EXPIRED"
 
 class SubscriptionPeriod(str, Enum):
 
@@ -63,7 +69,6 @@ class TrafficInfo:
 
     traffic_by_sub: int
     traffic_extended: int
-
 
 @dataclass
 class ServerInfo:
@@ -176,32 +181,56 @@ class SubscriptionUpdate:
     flow: str | None = None
     security: str | None = None
 
-    privateKey: str | None = None
-    publicKey: str | None = None
-    allowedIPs: list[str] | None = None
-    preSharedKey: str | None = None
 
-    keepAlive: int | None = None
-    secret: str | None = None
-    adTag: str | None = None
-    limitIp: int | None = None
+class InternalSquadDto(BaseModel):
+    uuid: str
+    name: str
 
-    totalGB: int | None = None
-    expiryTime: int | None = None
-    enable: bool | None = None
-    tgId: int | None = None
-
-    group: str | None = None
-    comment: str | None = None
-    reset: int | None = None
-
-    reverse: Any = None
-
-    externalLinks: list[Any] | None = None
-    inboundIds: list[int] | None = None
+class UserTrafficDto(BaseModel):
+    usedTrafficBytes: int
+    lifetimeUsedTrafficBytes: int
+    onlineAt: Optional[datetime] = None
+    firstConnectedAt: Optional[datetime] = None
+    lastConnectedNodeUuid: Optional[str] = None
 
 
-    usedTraffic: int | None = None
+class RemnawaveUserRequestDto(BaseModel):
+    username: str
+    expireAt: datetime | None = None
+    telegramId: int | None = None
+    hwidDeviceLimit: int | None = None
+    trafficLimitStrategy: str = TrafficLimitStrategy.MONTH_ROLLING
+    status: str = SubscriptionStatus.ACTIVE
+    trafficLimitBytes: int | None = None
+    externalSquadUuid: UUID | None = None
+    activeInternalSquads: list[UUID] | None = None
+
+class RemnawaveUserResponseDto(BaseModel):
+    id: int
+    shortUuid: str
+    username: str
+    status: str
+    trafficLimitBytes: int
+    trafficLimitStrategy: str
+    expireAt: datetime
+    telegramId: Optional[int] = None
+    email: Optional[str] = None
+    description: Optional[str] = None
+    tag: Optional[str] = None
+    hwidDeviceLimit: Optional[int] = None
+    externalSquadUuid: Optional[str] = None
+    trojanPassword: str
+    vlessUuid: str
+    ssPassword: str
+    lastTriggeredThreshold: int
+    subRevokedAt: Optional[datetime] = None
+    lastTrafficResetAt: Optional[datetime] = None
+    createdAt: datetime
+    updatedAt: datetime
+    subscriptionUrl: str
+    activeInternalSquads: list[InternalSquadDto] = Field(default_factory=list)
+    userTraffic: UserTrafficDto
+
 
 @dataclass
 class SubscriptionDto:
@@ -404,7 +433,7 @@ class ISubscriptionManager(ABC):
         ...
 
     @abstractmethod
-    async def renew(self, username: str, expires_at: datetime, **params) -> TrafficInfo | UserResponseDto | bool:
+    async def renew(self, username: str, expires_at: datetime, **params) -> TrafficInfo | SubscriptionDto | bool:
         """Продлить подписку"""
         ...
 
@@ -644,7 +673,7 @@ class IVPNManager(ABC):
         ...
 
     @abstractmethod
-    async def create_subscription(self, **params) -> Subscription | UserResponseDto:
+    async def create_subscription(self, **params) -> Subscription | SubscriptionDto:
         """ Создаёт подписку прикрепляя её к пользователю\n
             :return:
             Subscription: - data struct
@@ -685,7 +714,7 @@ class IVPNManager(ABC):
         ...
 
     @abstractmethod
-    async def get_subscription(self, username: int | str) -> Subscription | UserResponseDto:
+    async def get_subscription(self, username: int | str) -> Subscription | SubscriptionDto:
         ...
 
     @abstractmethod
