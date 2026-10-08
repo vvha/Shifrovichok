@@ -86,9 +86,9 @@
     &quot;RunOnceActivity.typescript.service.memoryLimit.init&quot;: &quot;true&quot;,
     &quot;ai.playground.ignore.import.keys.banner.in.settings&quot;: &quot;true&quot;,
     &quot;codeWithMe.voiceChat.enabledByDefault&quot;: &quot;false&quot;,
-    &quot;git-widget-placeholder&quot;: &quot;feature/remna__rework&quot;,
+    &quot;git-widget-placeholder&quot;: &quot;feature/bot__revision&quot;,
     &quot;ignore.virus.scanning.warn.message&quot;: &quot;true&quot;,
-    &quot;last_opened_file_path&quot;: &quot;E:/projects/Shifrovichok/backend/services/vpn_management&quot;,
+    &quot;last_opened_file_path&quot;: &quot;E:/projects/Shifrovichok&quot;,
     &quot;nodejs_package_manager_path&quot;: &quot;npm&quot;,
     &quot;settings.editor.selected.configurable&quot;: &quot;com.jetbrains.python.configuration.PyActiveSdkModuleConfigurable&quot;,
     &quot;vue.rearranger.settings.migration&quot;: &quot;true&quot;
@@ -96,11 +96,11 @@
 }</component>
   <component name="RecentsManager">
     <key name="CopyFile.RECENT_KEYS">
-      <recent name="E:\projects\Shifrovichok\backend\services\vpn_management" />
       <recent name="E:\projects\Shifrovichok" />
       <recent name="E:\projects\Shifrovichok\bot\utils" />
       <recent name="E:\projects\Shifrovichok\payment\utils" />
       <recent name="E:\projects\shifrovichok_Vless\Shifrovichok" />
+      <recent name="E:\projects\shifrovichok_Vless\Shifrovichok\bot" />
     </key>
     <key name="MoveFile.RECENT_KEYS">
       <recent name="E:\projects\Shifrovichok\bot\utils" />
@@ -331,7 +331,7 @@
                   <entry key="branch">
                     <value>
                       <list>
-                        <option value="feature/remna_rework" />
+                        <option value="master" />
                       </list>
                     </value>
                   </entry>

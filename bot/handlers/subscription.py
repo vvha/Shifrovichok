@@ -8,12 +8,14 @@ from bot.config import Config
 from bot.utils import HTTPClient
 from datetime import datetime
 
+config = Config()
+
 router = Router()
 
 PERIOD_CONFIG = {
     "1": {"price": 179, "plan": "MONTH_1", "label": "1 месяц — 179 ₽"},
     "3": {"price": 499, "plan": "MONTH_3", "label": "3 месяца — 499 ₽"},
-    "6": {"price": 999, "plan": "MONTH_6", "label": "6 месяцев — 999 ₽"},
+    "6": {"price": 849, "plan": "MONTH_6", "label": "6 месяцев — 859 ₽"},
 }
 
 TRAFFIC_TARIFF = {
@@ -85,8 +87,32 @@ async def profile(callback_query: types.CallbackQuery, backend_client: HTTPClien
                 reply_markup=KBM.profile(sub_url), parse_mode="HTML"
             )
         except Exception as e:
-            print(str(e))
-            await select_period(callback_query)
+            await callback_query.message.edit_text(
+                text=text.get_profile_text(),
+                reply_markup=KBM.profile(), parse_mode="HTML"
+            )
+            await callback_query.answer(text="У вас нет подписки. Сначала оформите её.\n\nЕсли это ошибка - обратитесь в тех. Поддержку 💻", show_alert=True)
+
+@router.callback_query(lambda c: c.data == "trial")
+async def create_trial(callback_query: types.CallbackQuery, backend_client: HTTPClient):
+    tg_id = callback_query.from_user.id
+
+    await callback_query.message.edit_text(text="создание пробной подписки... ⏳")
+    async with backend_client:
+        try:
+            response = await backend_client.post(url=f"/subscriptions", json={"tg_id": tg_id, "period": "DAYS_3"})
+            admin_msg = f"Пробная подписка клиента {tg_id} активирована" if response.status_code == 200 else f"Ошибка при создании подписки {tg_id}"
+            if not (response.status_code == 200):
+                raise Exception(f"{response.status_code}, {response.json}")
+            for admin in config.ADMIN_IDS:
+                    await callback_query.bot.send_message(chat_id=admin, text=admin_msg)
+            await callback_query.message.edit_text(text=text.START_TRIAL, reply_markup=KBM.main_keyboard(is_admin(tg_id)), parse_mode="HTML")
+        except Exception as e:
+            await callback_query.message.edit_text(text=text.TEXT_START, reply_markup=KBM.main_keyboard(is_admin=is_admin(tg_id)), parse_mode="HTML")
+            await callback_query.answer(text="🚫 Ошибка создания пробной подписки.\nУже работаем над этим", show_alert=True)
+            admin_msg = f"🚫 Ошибка создания пробной подписки у пользователя {tg_id}\n\nОшибка:\n{str(e)}"
+            for admin in config.ADMIN_IDS:
+                await callback_query.bot.send_message(chat_id=admin, text=admin_msg)
 
 
 @router.callback_query(lambda c: c.data == "periods")
@@ -203,7 +229,6 @@ async def sbp_pay(callback_query: types.CallbackQuery, payment_url: str):
         else:
             raise Exception()
     except Exception as e:
-        print(e)
         await callback_query.message.edit_text(
             text="Не удалось создать ссылку для оплаты. Попробуйте позже.",
             reply_markup=KBM.back_keyboard(),

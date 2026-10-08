@@ -1,13 +1,10 @@
-import bot.safe_funcs
 from aiogram import Router, types
 from aiogram.filters import CommandStart
 
-from bot.config import Config
 from bot.keyboards import KeyboardManager as KBM
 import bot.texts as text
 from bot.utils import HTTPClient, is_admin
 
-config = Config()
 
 router = Router()
 
@@ -17,16 +14,11 @@ async def cmd_start(message: types.Message, backend_client: HTTPClient):
         tg_id = message.from_user.id
         response = await backend_client.post(url=f"/clients", json={"tg_id": tg_id})
         is_created = response.json().get("is_created")
-        if is_created:
-            response = await backend_client.post(url=f"/subscriptions", json={"tg_id": tg_id, "period": "DAYS_3"})
-            admin_msg =f"Пробная подписка клиента {tg_id} активирована" if response.status_code == 200 else f"Ошибка при создании подписки {tg_id}"
-            for admin in config.ADMIN_IDS:
-                if response.status_code == 200:
-                    await message.bot.send_message(chat_id=admin, text=admin_msg)
-
+        sub = await backend_client.get(url=f"/subscriptions/{tg_id}")
+        has_sub = False if sub.status_code == 404 else True
         await message.answer(
-            text.TEXT_NEW_CLIENT if is_created else text.TEXT_START,
-            reply_markup=KBM.main_keyboard(is_admin(tg_id)),
+            text=text.TEXT_START,
+            reply_markup=KBM.main_keyboard(is_admin(tg_id), has_sub=has_sub),
             parse_mode="HTML"
         )
 
@@ -67,9 +59,7 @@ async def guide_tv_callback(callback_query: types.CallbackQuery):
 @router.callback_query(lambda c: c.data == "back_to_main")
 async def back_to_main(callback_query: types.CallbackQuery):
     tg_id = callback_query.from_user.id
-    await callback_query.answer()
-    await callback_query.message.delete()
-    await callback_query.message.answer(
+    await callback_query.message.edit_text(
         text.TEXT_START,
         reply_markup=KBM.main_keyboard(is_admin(tg_id)),
         parse_mode="HTML"

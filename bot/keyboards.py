@@ -8,6 +8,7 @@ class TEXT:
     BUTTON_SUBSCIPTION = "🔐Моя подписка"
     BUTTON_SUBSCRIBE = "💳 Оформить/продлить подписку"
     BUTTON_TRAFFIC = "🌐 Докупить трафик"
+    BUTTON_TRIAL = "Пробная подписка"
 
     BUTTON_INFO = "ℹ️ Информация"
     BUTTON_GUIDE = "📖 Инструкция по использованию"
@@ -34,10 +35,13 @@ class TEXT:
 class KeyboardManager:
 
     @staticmethod
-    def main_keyboard(is_admin):
+    def main_keyboard(is_admin=False, has_sub=True):
+        sub_row = [InlineKeyboardButton(text=TEXT.BUTTON_SUBSCIPTION, callback_data="my_subscription", style="success")]
+        if not has_sub:
+            sub_row.append(InlineKeyboardButton(text=TEXT.BUTTON_TRIAL, callback_data="trial", style="success"))
         kb_arr = [
-                [InlineKeyboardButton(text=TEXT.BUTTON_SUBSCIPTION, callback_data="my_subscription")],
-                [InlineKeyboardButton(text=TEXT.BUTTON_INFO, callback_data="info")],
+                sub_row,
+                [InlineKeyboardButton(text=TEXT.BUTTON_INFO, callback_data="info", style="primary")],
                 [InlineKeyboardButton(text=TEXT.BUTTON_PROXIES, callback_data="tg_proxy")]
             ]
         if is_admin:
@@ -52,7 +56,7 @@ class KeyboardManager:
         return InlineKeyboardMarkup(
             inline_keyboard=[
                 # [InlineKeyboardButton(text=TEXT.BUTTON_GUIDE, callback_data="guide")],
-                [InlineKeyboardButton(text=TEXT.BUTTON_GUIDE, url="https://shifrovichok.ru/instructions")],
+                [InlineKeyboardButton(text=TEXT.BUTTON_GUIDE, url="https://file.shifrovichok.com/instructions")],
                 [InlineKeyboardButton(text=TEXT.BUTTON_USAGE_POLICY, callback_data="usage_policy")],
                 [InlineKeyboardButton(text="🧑‍💻Тех. Поддержка", url="https://t.me/shifrsupport")],
                 [InlineKeyboardButton(text=TEXT.BUTTON_PREVIOUS, callback_data='back_to_main')]
@@ -106,7 +110,6 @@ class KeyboardManager:
                 [InlineKeyboardButton(text=TEXT.BUTTON_SUBSCRIBE, callback_data="periods")],
                 [InlineKeyboardButton(text=TEXT.BUTTON_TRAFFIC, callback_data="traffic")],
                 [InlineKeyboardButton(text=TEXT.BUTTON_PREVIOUS, callback_data='back_to_main')]
-
             ]
         )
         # if sub_url:
@@ -125,7 +128,7 @@ class KeyboardManager:
             inline_keyboard=[
                 [InlineKeyboardButton(text="1 месяц — 179 ₽", callback_data="subscription_1")],
                 [InlineKeyboardButton(text="3 месяца — 499 ₽", callback_data="subscription_3")],
-                [InlineKeyboardButton(text="6 месяцев — 999 ₽", callback_data="subscription_6")],
+                [InlineKeyboardButton(text="6 месяцев — 859 ₽", callback_data="subscription_6")],
                 [InlineKeyboardButton(text="⬅️ Назад", callback_data="my_subscription")],
             ]
         )

@@ -668,7 +668,7 @@ class IVPNManager(ABC):
         """ Возвращает id клиента в БД"""
         ...
 
-    @staticmethod
+    @abstractmethod
     async def get_client(self, tg_id) -> int:
         ...
 
