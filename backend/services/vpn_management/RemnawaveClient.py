@@ -157,7 +157,6 @@ class RemnawaveClient:
         """
 
         user = await self._get_user_or_raise(username)
-
         response = await self.__client.post(path=f"/users/{user.username}")
         return response["response"]["is_deleted"]
 
@@ -177,11 +176,11 @@ class RemnawaveClient:
 
 
     async def disable(self, username: str) -> bool:
-        user = await self._get_user_or_raise(username)
-        response = await self.__client.post(uuid=user.uuid)
-        return response.status == SubscriptionStatus.DISABLED
+        user: RemnawaveUserResponseDto = await self._get_user_or_raise(username)
+        response = await self.__client.post(path=f"/users/{user.id}/actions/disable")
+        return True
 
     async def enable(self, username: str) -> bool:
         user = await self._get_user_or_raise(username)
-        response = await self.__client.post(uuid=user.uuid)
-        return response.status == SubscriptionStatus.ACTIVE
+        response = await self.__client.post(path=f"/users/{user.id}/actions/enable")
+        return True

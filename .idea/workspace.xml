@@ -6,12 +6,20 @@
   <component name="ChangeListManager">
     <list default="true" id="eef03703-7514-4fc1-86a5-a3e478e9ff81" name="Changes" comment="add traffic left display into sub page; Add renew_sub_period">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/Config.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/Config.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/api/endpoints/subscriptions.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/api/endpoints/subscriptions.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/api/endpoints/public.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/api/endpoints/public.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/backend/services/SubscriptionService.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/services/SubscriptionService.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/backend/services/database_control/DBManager.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/services/database_control/DBManager.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/services/interfaces.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/services/interfaces.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/services/database_control/models.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/services/database_control/models.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/backend/services/vpn_management/RemnawaveClient.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/services/vpn_management/RemnawaveClient.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/bot/api/BaseModels.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/api/BaseModels.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/bot/api/notifications.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/api/notifications.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/bot/handlers/subscription.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/handlers/subscription.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/bot/models.py" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/bot/texts.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/texts.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/payment/app.py" beforeDir="false" afterPath="$PROJECT_DIR$/payment/app.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/payment/payment_clients/IPayment.py" beforeDir="false" afterPath="$PROJECT_DIR$/payment/payment_clients/IPayment.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/payment/payment_clients/TributePayment.py" beforeDir="false" afterPath="$PROJECT_DIR$/payment/payment_clients/TributePayment.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/payment/utils/__init__.py" beforeDir="false" afterPath="$PROJECT_DIR$/payment/utils/__init__.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />

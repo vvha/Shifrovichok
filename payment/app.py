@@ -5,11 +5,9 @@ import json
 import logging
 import sys
 from logging.handlers import RotatingFileHandler
-from typing import Literal, Optional
 
 import httpx
 from fastapi import FastAPI, Request, HTTPException
-from pydantic import BaseModel, field_validator, ValidationInfo
 
 from .Config import Config
 from payment.payment_clients import IPayment, TributePayment, PlategaPayment
@@ -18,6 +16,7 @@ from platega.platega import Platega
 from platega.exceptions import PlategaAPIError
 
 from .utils import HTTPClient, convert_size
+from .utils.Models import CreatePaymentRequest
 
 
 def verify_signature(payload: bytes, signature: str) -> bool:
@@ -66,29 +65,7 @@ def setup_logging():
     logger.addHandler(file_handler)
 
 
-class CreatePaymentRequest(BaseModel):
-    tg_id: int
-    transaction_type: Literal["subscription", "traffic"]
-    plan: Optional[Literal["MONTH_1", "MONTH_3", "MONTH_6", "WEEK_2", "WEEKS_3", "DAYS_3", "DAYS_1"]] = None
-    totalGB: Optional[int] = None
-    sum: float
-    method: int = Platega.METHOD_SBP_QR | Platega.METHOD_CARDS_RUB | Platega.METHOD_CRYPTO
 
-    @field_validator('plan')
-    @classmethod
-    def validate_plan(cls, v: Optional[str], info: ValidationInfo) -> Optional[str]:
-        transaction_type = info.data.get('transaction_type')
-        if transaction_type == 'subscription' and v is None:
-            raise ValueError('plan is required for subscription type')
-        return v
-
-    @field_validator('totalGB')
-    @classmethod
-    def validate_total_gb(cls, v: Optional[int], info: ValidationInfo) -> Optional[int]:
-        transaction_type = info.data.get('transaction_type')
-        if transaction_type == 'traffic' and v is None:
-            raise ValueError('totalGB is required for traffic type')
-        return v
 
 @app.post("/create_payment")
 async def create_payment(data: CreatePaymentRequest):
@@ -99,8 +76,8 @@ async def create_payment(data: CreatePaymentRequest):
         )
         loop = asyncio.get_event_loop()
         result = await loop.run_in_executor(
-            None,
-            lambda: platega_client.create_payment(
+            executor=None,
+            func=lambda: platega_client.create_payment(
                 amount=data.sum,
                 currency=config.PLATEGA_CURRENCY,
                 payment_method=data.method,

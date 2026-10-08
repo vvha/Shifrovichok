@@ -6,7 +6,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import *
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
 from backend.services.database_control.models import Clients, VPNSubscriptions, Notifications
-from backend.services.interfaces import IDBManager, SubscriptionPeriod
+from backend.services.interfaces import IDBManager, SubscriptionPeriod, SubscriptionStatus
 from backend.services.interfaces import SubscriptionDto
 
 
@@ -165,7 +165,7 @@ class DBManager(IDBManager):
                         subId=sub.sub_id,
                         clientId=sub.client_id,
                         tgId=sub.tg_id,
-                        username=sub.tg_id,
+                        username=str(sub.tg_id),
                         uuid=sub.uuid,
                         expireAt=sub.expires_at,
                         autoRenew=sub.auto_renew,

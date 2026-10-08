@@ -4,9 +4,14 @@ from pydantic import BaseModel
 
 
 class Client(BaseModel):
-    expires_at: str = ""
-    days_remaining: int = 0
+    expireAt: datetime
     client_id: int
+
+class Subscription(BaseModel):
+    tg_id: int
+    expireAt: datetime
+    status: str
+    shortUuid:str
 
 
 class ExpiringNotificationPayload(BaseModel):

@@ -24,8 +24,8 @@ class SubscriptionService:
         self.logger.setLevel(logging.DEBUG)
         self.logger.info("SubscriptionService Started")
 
-    async def get(self, tg_id: int) -> SubscriptionDto:
-        return await self._subscriptions.get_subscription(tg_id=tg_id)
+    async def get(self, tg_id: int = 0, sub_id: str = "") -> SubscriptionDto:
+        return await self._subscriptions.get_subscription(tg_id=tg_id, sub_id=sub_id)
 
     async def create_or_renew(
         self,
@@ -120,7 +120,7 @@ class SubscriptionService:
 
     async def enable(self, tg_id:int) -> bool:
         user: SubscriptionDto = await self._subscriptions.get_subscription(tg_id=tg_id)
-        await self._vpn_panel.remove(username=str(tg_id))
+        await self._vpn_panel.enable(username=str(tg_id))
         try:
             return await self._subscriptions.toggle_subscription(user.uuid, toggle_aim=True)
         except Exception:
@@ -129,7 +129,7 @@ class SubscriptionService:
 
     async def disable(self, tg_id: int) -> bool:
         user: SubscriptionDto = await self._subscriptions.get_subscription(tg_id=tg_id)
-        await self._vpn_panel.remove(username=str(tg_id))
+        await self._vpn_panel.disable(username=str(tg_id))
         try:
             return await self._subscriptions.toggle_subscription(user.uuid, toggle_aim=False)
         except Exception:
@@ -174,7 +174,7 @@ class SubscriptionService:
                 return await self._subscriptions.add_client(tg_id=tg_id)
             return client_id
         except Exception:
-            self.logger.error("Error of creating\getting client")
+            self.logger.error("Error of creating\\getting client")
             raise
 
     async def get_all_users(self):

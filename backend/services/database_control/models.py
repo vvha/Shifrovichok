@@ -114,6 +114,9 @@ class Notifications(Base):
     sub_id: Mapped[int] = mapped_column(ForeignKey("vpn_subscriptions.id", ondelete="CASCADE"), nullable=False, unique=True)
 
 
+
+
+
 class Payment(Base):
     __tablename__ = "payments"
 
@@ -126,6 +129,7 @@ class Payment(Base):
     issued_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(UTC), nullable=False)
     is_returned: Mapped[bool] = mapped_column(nullable=False, default=False)
     returned_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    status: Mapped[str] = mapped_column(String, nullable=False, default="pending")
 
 
 class Tariffs(Base):

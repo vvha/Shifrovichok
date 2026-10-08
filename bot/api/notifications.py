@@ -14,8 +14,6 @@ router = APIRouter()
 def get_bot(request):
     return request.app.state.bot
 
-
-
 @router.post("/increase_notify")
 async def increase_notify(data: IncreaseNotificationPayload, request:Request):
     try:

@@ -81,3 +81,6 @@ class TributePayment(IPayment):
             else:
                 self.logger.error(f"Create subscription error. {response.status_code}")
                 return {}
+
+    async def pend_adding_traffic(self, tg_id: int, total_gb: int) -> dict:
+        pass

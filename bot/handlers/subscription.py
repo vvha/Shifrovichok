@@ -1,9 +1,11 @@
 import httpx
 from aiogram import Router, types
+
+from bot.Models import SubscriptionResponse
 from bot.keyboards import KeyboardManager as KBM
 import bot.texts as text
 from bot.config import Config
-from bot.utils import HTTPClient, bytes2gb
+from bot.utils import HTTPClient
 from datetime import datetime
 
 router = Router()
@@ -16,8 +18,8 @@ PERIOD_CONFIG = {
 
 TRAFFIC_TARIFF = {
     "5": {"price": 30, "plan": "5", "label": "5 ГБ — 30₽"},
-    "10": {"price": 50, "plan": "10", "label": "10 ГБ —  50₽"},
-    "20": {"price": 90, "plan": "20", "label": "20 ГБ — 90 ₽"},
+    "10": {"price": 50, "plan": "10", "label": "10 ГБ — 50₽"},
+    "20": {"price": 90, "plan": "20", "label": "20 ГБ — 90₽"},
 }
 
 METHODS = {
@@ -65,11 +67,10 @@ async def profile(callback_query: types.CallbackQuery, backend_client: HTTPClien
     async with backend_client:
         try:
             response = await backend_client.get(url=f"/subscriptions/{tg_id}")
-            sub = response.json()
-            if response.status_code != 200:
-                raise Exception("Subscription not found")
+            response.raise_for_status()
+            sub: SubscriptionResponse = SubscriptionResponse.model_validate(response.json())
 
-            expiry_datetime = datetime.fromisoformat(sub["expiryTime"])
+            expiry_datetime = sub.expireAt
 
             if expiry_datetime.tzinfo is not None:
                 expiry_datetime = expiry_datetime.replace(tzinfo=None)
@@ -77,12 +78,10 @@ async def profile(callback_query: types.CallbackQuery, backend_client: HTTPClien
             expiry_date = expiry_datetime.strftime("%d.%m.%Y %H:%M")
             days_left = (expiry_datetime - datetime.now()).days
 
-            sub_url = f"{Config.SUB_CONV_URL}{sub['subId']}"
-            is_active = sub["enable"]
-            traffic_left = bytes2gb((sub["totalGB"] - sub["usedTraffic"]) or 0)
+            sub_url = f"{Config.SUB_CONV_URL}{sub.uuid}"
 
             await callback_query.message.edit_text(
-                text=text.get_profile_text(is_active, sub_url, expiry_date, days_left, traffic_left),
+                text=text.get_profile_text(sub.isActive, sub_url, expiry_date, days_left),
                 reply_markup=KBM.profile(sub_url), parse_mode="HTML"
             )
         except Exception as e:
@@ -150,7 +149,8 @@ async def card_pay(callback_query: types.CallbackQuery, payment_url: str):
         tg_id=tg_id,
         period=period,
         method=METHODS["card"],
-        payment_url=payment_url
+        payment_url=payment_url,
+        transaction_type=10
     )
 
     if url:
