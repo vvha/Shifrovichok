@@ -6,20 +6,28 @@
   <component name="ChangeListManager">
     <list default="true" id="eef03703-7514-4fc1-86a5-a3e478e9ff81" name="Changes" comment="add traffic left display into sub page; Add renew_sub_period">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/api/endpoints/public.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/api/endpoints/public.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/api/endpoints/subscriptions.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/api/endpoints/subscriptions.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/scheduledtasks/expiring.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/scheduledtasks/expiring.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/backend/services/SubscriptionService.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/services/SubscriptionService.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/backend/services/database_control/DBManager.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/services/database_control/DBManager.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/backend/services/database_control/models.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/services/database_control/models.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/services/interfaces.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/services/interfaces.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/backend/services/vpn_management/RemnawaveClient.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/services/vpn_management/RemnawaveClient.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/bot/api/BaseModels.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/api/BaseModels.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/bot/api/expiring.py" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/bot/api/main.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/api/main.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/bot/api/notifications.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/api/notifications.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/bot/bot_manager.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/bot_manager.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/bot/handlers/admin.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/handlers/admin.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/bot/handlers/subscription.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/handlers/subscription.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/bot/models.py" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/bot/keyboards.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/keyboards.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/bot/safe_funcs.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/safe_funcs.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/bot/texts.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/texts.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/payment/app.py" beforeDir="false" afterPath="$PROJECT_DIR$/payment/app.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/payment/payment_clients/IPayment.py" beforeDir="false" afterPath="$PROJECT_DIR$/payment/payment_clients/IPayment.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/payment/payment_clients/PlategaPayment.py" beforeDir="false" afterPath="$PROJECT_DIR$/payment/payment_clients/PlategaPayment.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/payment/payment_clients/TributePayment.py" beforeDir="false" afterPath="$PROJECT_DIR$/payment/payment_clients/TributePayment.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/payment/utils/__init__.py" beforeDir="false" afterPath="$PROJECT_DIR$/payment/utils/__init__.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/payment/utils/Models.py" beforeDir="false" afterPath="$PROJECT_DIR$/payment/utils/Models.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -66,34 +74,34 @@
     <option name="hideEmptyMiddlePackages" value="true" />
     <option name="showLibraryContents" value="true" />
   </component>
-  <component name="PropertiesComponent">{
-  &quot;keyToString&quot;: {
-    &quot;ASKED_MARK_IGNORED_FILES_AS_EXCLUDED&quot;: &quot;true&quot;,
-    &quot;Python.DBManager.executor&quot;: &quot;Run&quot;,
-    &quot;Python.VPNManager.executor&quot;: &quot;Run&quot;,
-    &quot;Python.XUIServerClient.executor&quot;: &quot;Run&quot;,
-    &quot;Python.gg.executor&quot;: &quot;Run&quot;,
-    &quot;Python.interfaces.executor&quot;: &quot;Run&quot;,
-    &quot;Python.main.executor&quot;: &quot;Run&quot;,
-    &quot;Python.manual.executor&quot;: &quot;Run&quot;,
-    &quot;Python.models.executor&quot;: &quot;Run&quot;,
-    &quot;Python.subscription.executor&quot;: &quot;Run&quot;,
-    &quot;Python.test.executor&quot;: &quot;Run&quot;,
-    &quot;RunOnceActivity.OpenProjectViewOnStart&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.TerminalTabsStorage.copyFrom.TerminalArrangementManager.252&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.git.unshallow&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.typescript.service.memoryLimit.init&quot;: &quot;true&quot;,
-    &quot;ai.playground.ignore.import.keys.banner.in.settings&quot;: &quot;true&quot;,
-    &quot;codeWithMe.voiceChat.enabledByDefault&quot;: &quot;false&quot;,
-    &quot;git-widget-placeholder&quot;: &quot;feature/bot__revision&quot;,
-    &quot;ignore.virus.scanning.warn.message&quot;: &quot;true&quot;,
-    &quot;last_opened_file_path&quot;: &quot;E:/projects/Shifrovichok&quot;,
-    &quot;nodejs_package_manager_path&quot;: &quot;npm&quot;,
-    &quot;settings.editor.selected.configurable&quot;: &quot;com.jetbrains.python.configuration.PyActiveSdkModuleConfigurable&quot;,
-    &quot;vue.rearranger.settings.migration&quot;: &quot;true&quot;
+  <component name="PropertiesComponent"><![CDATA[{
+  "keyToString": {
+    "ASKED_MARK_IGNORED_FILES_AS_EXCLUDED": "true",
+    "Python.DBManager.executor": "Run",
+    "Python.VPNManager.executor": "Run",
+    "Python.XUIServerClient.executor": "Run",
+    "Python.gg.executor": "Run",
+    "Python.interfaces.executor": "Run",
+    "Python.main.executor": "Run",
+    "Python.manual.executor": "Run",
+    "Python.models.executor": "Run",
+    "Python.subscription.executor": "Run",
+    "Python.test.executor": "Run",
+    "RunOnceActivity.OpenProjectViewOnStart": "true",
+    "RunOnceActivity.ShowReadmeOnStart": "true",
+    "RunOnceActivity.TerminalTabsStorage.copyFrom.TerminalArrangementManager.252": "true",
+    "RunOnceActivity.git.unshallow": "true",
+    "RunOnceActivity.typescript.service.memoryLimit.init": "true",
+    "ai.playground.ignore.import.keys.banner.in.settings": "true",
+    "codeWithMe.voiceChat.enabledByDefault": "false",
+    "git-widget-placeholder": "feature/remna__rework",
+    "ignore.virus.scanning.warn.message": "true",
+    "last_opened_file_path": "E:/projects/Shifrovichok",
+    "nodejs_package_manager_path": "npm",
+    "settings.editor.selected.configurable": "preferences.pluginManager",
+    "vue.rearranger.settings.migration": "true"
   }
-}</component>
+}]]></component>
   <component name="RecentsManager">
     <key name="CopyFile.RECENT_KEYS">
       <recent name="E:\projects\Shifrovichok" />
@@ -233,11 +241,11 @@
     </configuration>
     <recent_temporary>
       <list>
-        <item itemvalue="Python.manual" />
-        <item itemvalue="Python.manual_scripts" />
         <item itemvalue="Python.XUIServerClient" />
-        <item itemvalue="Python.gg" />
+        <item itemvalue="Python.manual_scripts" />
+        <item itemvalue="Python.manual" />
         <item itemvalue="Python.main" />
+        <item itemvalue="Python.gg" />
       </list>
     </recent_temporary>
   </component>
@@ -346,17 +354,6 @@
   <component name="VcsManagerConfiguration">
     <MESSAGE value="add traffic left display into sub page; Add renew_sub_period" />
     <option name="LAST_COMMIT_MESSAGE" value="add traffic left display into sub page; Add renew_sub_period" />
-  </component>
-  <component name="XDebuggerManager">
-    <breakpoint-manager>
-      <breakpoints>
-        <line-breakpoint enabled="true" suspend="THREAD" type="python-line">
-          <url>file://$PROJECT_DIR$/bot/keyboards.py</url>
-          <line>149</line>
-          <option name="timeStamp" value="1" />
-        </line-breakpoint>
-      </breakpoints>
-    </breakpoint-manager>
   </component>
   <component name="com.intellij.coverage.CoverageDataManagerImpl">
     <SUITE FILE_PATH="coverage/Shifrovichok$test.coverage" NAME="test Coverage Results" MODIFIED="1785500309724" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$" />

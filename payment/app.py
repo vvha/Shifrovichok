@@ -14,6 +14,7 @@ from payment.payment_clients import IPayment, TributePayment, PlategaPayment
 from platega.callback import PlategaCallback
 from platega.platega import Platega
 from platega.exceptions import PlategaAPIError
+from .models import PlategaPaymentPayload
 
 from .utils import HTTPClient, convert_size
 from .utils.Models import CreatePaymentRequest
@@ -104,7 +105,6 @@ async def create_payment(data: CreatePaymentRequest):
         logger.error(f"create_payment error: {e}")
         raise HTTPException(status_code=500, detail="Some Error")
 
-
 @app.post(config.TRIBUTE_WEBHOOK_PATH)
 async def tribute_webhook(request: Request):
 
@@ -185,6 +185,7 @@ async def tribute_webhook(request: Request):
             await client.post(url=f"{config.BOT_URL}/admin_notify", json=bot_payload)
         return HTTPException(status_code=500, detail=f"Tribute webhook processing error")
 
+
 @app.post(config.PLATEGA_WEBHOOK_PATH)
 async def platega_webhook(request: Request):
     body = await request.body()
@@ -199,64 +200,57 @@ async def platega_webhook(request: Request):
     if not callback.validate_raw(headers=dict(request.headers), body=body_str):
         logger.error(f"Platega validation failed: {callback.get_validation_error()}")
         raise HTTPException(status_code=401, detail="Invalid callback")
-    
-    
-    payload = callback.get_custom_payload()
+
+    payload = PlategaPaymentPayload.model_validate_json(callback.get_custom_payload())
     if payload is None:
         logger.warning(f"Platega callback has no payload, status={callback.get_status()}")
         return {"status": "ok"}
 
     bot_client = HTTPClient(base_url=config.BOT_URL, secret_token=config.BOT_X_SECRET_KEY)
-    tg_id = 0
 
     try:
-        data = json.loads(payload)
-        tg_id = data["tg_id"]
-        transaction_type = data["transaction_type"]
         platega: IPayment = PlategaPayment(url=config.BACKEND_URL, secret_token=config.BACKEND_X_SECRET_KEY)
 
         if callback.is_success():
-            logger.info(f"Platega CONFIRMED for tg_id={tg_id} plan={data.get('plan', '')} type={data['transaction_type']}")
-            match transaction_type:
+            logger.info(f"Platega CONFIRMED for tg_id={payload.tg_id} plan={payload.plan} type={payload.transaction_type}")
+            match payload.transaction_type:
                 case "subscription":
-                    response = await platega.pend_new_sub(tg_id=tg_id, plan=data['plan'])
+                    response = await platega.pend_new_sub(tg_id=payload.tg_id, plan=payload.plan)
                     if response:
                         async with bot_client as client:
                             bot_payload = {
-                                "client_id": tg_id,
-                                "expires_at": response.get("expiryTime")
+                                "tgId": payload.tg_id,
+                                "expireAt": response.get("expireAt")
                             }
                             await client.post(url=f"{config.BOT_URL}/renew", json=bot_payload)
-                case "traffic":
+                case "reset-traffic":
 
-                    response = await platega.pend_adding_traffic(tg_id=tg_id, totalGB=int(data['totalGB']))
+                    response = await platega.pend_reset_traffic(tg_id=payload.tg_id)
                     if response:
                         async with bot_client as client:
                             bot_payload = {
-                                "client_id": tg_id,
-                                "totalGB": convert_size(response.get("new_limit")),
+                                "tgId": payload.tg_id,
                             }
-                            await client.post(url=f"{config.BOT_URL}/increase_notify", json=bot_payload)
+                            await client.post(url=f"{config.BOT_URL}/traffic_reset", json=bot_payload)
         elif callback.is_canceled() or callback.is_chargeback():
-            logger.info(f"Platega CANCELED/CHARGEBACKED for tg_id={tg_id}")
-            response = await platega.pend_cancel(tg_id=tg_id)
+            logger.info(f"Platega CANCELED/CHARGEBACK for tg_id={payload.tg_id}")
+            response = await platega.pend_cancel(tg_id=payload.tg_id)
         else:
-            logger.warning(f"Platega unhandled status: {callback.get_status()} for tg_id={tg_id}")
+            logger.warning(f"Platega unhandled status: {callback.get_status()} for tg_id={payload.tg_id}")
             async with bot_client as client:
                 bot_payload = {
-                    "client_id": tg_id,
-                    "totalGB": int(data['plan']),
+                    "client_id": payload.tg_id,
                 }
                 await client.post(url=f"{config.BOT_URL}/increase_notify/error", json=bot_payload)
             return HTTPException(status_code=404, detail="Unhandled")
 
-        logger.info(f"Platega {callback.get_status()} tg_id={tg_id} result={response}")
+        logger.info(f"Platega {callback.get_status()} tg_id={payload.tg_id} result={response}")
         return {"status": "ok"}
 
     except Exception as e:
         logger.error(f"Platega webhook processing error: {e}")
         async with bot_client as client:
-            bot_payload = {"message": f"Platega webhook processing error: {e} on tg_id={tg_id}"}
+            bot_payload = {"message": f"Platega webhook processing error: {e} on tg_id={payload.tg_id}"}
             await client.post(url=f"{config.BOT_URL}/admin_notify", json=bot_payload)
         return HTTPException(status_code=500, detail=f"Platega webhook processing error")
 

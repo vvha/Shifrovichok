@@ -1,5 +1,7 @@
 from aiogram import Bot, Dispatcher
 from aiogram.fsm.storage.memory import MemoryStorage
+from aiogram.types import ReplyMarkupUnion
+
 import bot.handlers.start as start
 import bot.handlers.subscription as subscription
 import bot.handlers.admin as admin
@@ -61,8 +63,8 @@ class BotManager:
     def get_bot(self):
         return self._bot
 
-    async def send_message(self, tg_id: int, text: str):
-        await safe_func.send_message_to_user(bot=self._bot, user_id=tg_id, text=text)
+    async def send_message(self, tg_id: int, text: str, buttons: ReplyMarkupUnion | None = None):
+        await safe_func.send_message_to_user(bot=self._bot, user_id=tg_id, text=text, reply_markup=buttons)
 
     async def send_message_to_admin(self, text: str):
         for admin_id in config.ADMIN_IDS:

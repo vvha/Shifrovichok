@@ -168,10 +168,11 @@ class RemnawaveClient:
         Сбросить использованный трафик пользователя.
         """
         try:
-            user = await self._get_user_or_raise(username)
+            user: RemnawaveUserResponseDto = await self._get_user_or_raise(username)
+            response = await self.__client.post(path=f"/users/{user.id}/actions/reset-traffic")
             return True
-        except Exception:
-            self.logger.error(f"Ошибка сброса траффика {username}")
+        except Exception as e:
+            self.logger.error(f"Ошибка сброса траффика {username}: {e}")
             raise
 
 

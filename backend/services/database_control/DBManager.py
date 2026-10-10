@@ -325,7 +325,7 @@ class DBManager(IDBManager):
                 "days_remaining": str(sub.days_remaining)
             }
 
-    async def get_expired_subscriptions(self, days: int = 3) -> list[Dict]:
+    async def get_expired_subscriptions(self, days: int = 3) -> List[SubscriptionDto]:
         threshold = datetime.now(UTC) + timedelta(days=days)
 
         async with self.SessionLocal() as session:
@@ -340,16 +340,16 @@ class DBManager(IDBManager):
             result = (await session.execute(stmt)).all()
 
             return [
-                {
-                    "subscription_id": sub.id,
-                    "user_id": client.id,
-                    "tg_id": client.tg_id,
-                    "sub_id": sub.sub_id,
-                    "expires_at": str(sub.expires_at),
-                    "is_active": sub.is_active,
-                    "is_expired": sub.is_expired,
-                    "days_remaining": sub.days_remaining
-                }
+                SubscriptionDto(
+                        subId=sub.id,
+                        clientId=client.id,
+                        tgId=client.tg_id,
+                        username=str(client.tg_id),
+                        uuid=sub.sub_id,
+                        expireAt=sub.expires_at,
+                        autoRenew=sub.auto_renew,
+                        isActive=sub.is_active
+                )
                 for sub, client in result
             ]
 
@@ -443,7 +443,7 @@ class DBManager(IDBManager):
     async def check_last_notify_date(self, sub_id: int) -> datetime:
         """
 
-        :param sub_uid: str uuid
+        :param sub_id: int
         :return:
         """
         async with self.SessionLocal() as session:
@@ -480,39 +480,26 @@ class DBManager(IDBManager):
             self.logger.error(f"{str(e)}")
             return False
 
-    async def add_or_update_notified(self, sub_id: int):
+    async def add_or_update_notified(self, sub_id: int) -> bool:
         """
-        sub_id - PK
-        Обновляет запись или добавляет её.
-        Обазательна проверка существования подписки в таблице перед вызовом функции
+            sub_id - PK
+            Обновляет запись или добавляет её.
+            Обазательна проверка существования подписки в таблице перед вызовом функции
         """
+
         async with self.SessionLocal() as session:
-            # Получаем ID подписки
-            stmt = select(VPNSubscriptions.id).where(VPNSubscriptions.id == sub_id)
-
-            result = await session.execute(stmt)
-            subscription_id = result.scalar_one()  # сразу int
-
             now = datetime.now(UTC)
 
-            result = await session.execute(stmt)
-            subscription_id = result.scalar_one()  # вернёт int
-
-            # UPSERT в notifications
             stmt = insert(Notifications).values(
-                sub_id=subscription_id,
-                last_notify=datetime.now(UTC)
+                sub_id=sub_id,
+                last_notify=now
+            ).on_conflict_do_update(
+                index_elements=[Notifications.sub_id],
+                set_={"last_notify": now}
             )
-
-            stmt = stmt.on_conflict_do_update(
-                index_elements=[Notifications.sub_id],  # ⚠ конфликт по unique sub_id
-                set_={
-                    "last_notify": datetime.now(UTC)
-                }
-            )
-
             await session.execute(stmt)
             await session.commit()
+            return True
 
     async def increaseTraffic(self, email: str, extended_gb: int) -> bool:
         """
@@ -597,16 +584,3 @@ class DBManager(IDBManager):
             self.logger.error(f"Error updating traffic for {email}: {str(e)}")
             await session.rollback()  # Откат в случае ошибки
             return False
-
-
-# # 3. Утилиты для работы с датами
-# from datetime import timedelta
-#
-#
-# async def add_days_to_now(days: int) -> datetime:
-#     """Добавить дни к текущей дате"""
-#     return datetime.utcnow() + timedelta(days=days)
-#
-# async def timestamp_to_datetime(timestamp: int) -> datetime:
-#     """Конвертировать timestamp в datetime"""
-#     return datetime.fromtimestamp(timestamp)

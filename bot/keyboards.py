@@ -7,7 +7,7 @@ class TEXT:
 
     BUTTON_SUBSCIPTION = "🔐Моя подписка"
     BUTTON_SUBSCRIBE = "💳 Оформить/продлить подписку"
-    BUTTON_TRAFFIC = "🌐 Докупить трафик"
+    BUTTON_TRAFFIC = "🌐 Сбросить трафик"
     BUTTON_TRIAL = "Пробная подписка"
 
     BUTTON_INFO = "ℹ️ Информация"
@@ -58,7 +58,7 @@ class KeyboardManager:
                 # [InlineKeyboardButton(text=TEXT.BUTTON_GUIDE, callback_data="guide")],
                 [InlineKeyboardButton(text=TEXT.BUTTON_GUIDE, url="https://file.shifrovichok.com/instructions")],
                 [InlineKeyboardButton(text=TEXT.BUTTON_USAGE_POLICY, callback_data="usage_policy")],
-                [InlineKeyboardButton(text="🧑‍💻Тех. Поддержка", url="https://t.me/shifrsupport")],
+                [InlineKeyboardButton(text="🧑‍💻Тех. Поддержка", url="https://t.me/shifrovichok_sup")],
                 [InlineKeyboardButton(text=TEXT.BUTTON_PREVIOUS, callback_data='back_to_main')]
             ]
         )
@@ -107,8 +107,8 @@ class KeyboardManager:
 
         kb = InlineKeyboardMarkup(
             inline_keyboard=[
-                [InlineKeyboardButton(text=TEXT.BUTTON_SUBSCRIBE, callback_data="periods")],
-                [InlineKeyboardButton(text=TEXT.BUTTON_TRAFFIC, callback_data="traffic")],
+                [InlineKeyboardButton(text=TEXT.BUTTON_SUBSCRIBE, callback_data="periods", style="success")],
+                [InlineKeyboardButton(text=TEXT.BUTTON_TRAFFIC, callback_data="reset-traffic")],
                 [InlineKeyboardButton(text=TEXT.BUTTON_PREVIOUS, callback_data='back_to_main')]
             ]
         )
@@ -145,7 +145,7 @@ class KeyboardManager:
         )
 
     @staticmethod
-    def method_keyboard(transaction_type:str, value: str):
+    def method_keyboard(transaction_type: str, value: str):
         return InlineKeyboardMarkup(
             inline_keyboard=[
                 # [InlineKeyboardButton(text="💳 Банковская карта", callback_data=f"platega_card_{period}")],

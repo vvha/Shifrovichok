@@ -84,3 +84,6 @@ class TributePayment(IPayment):
 
     async def pend_adding_traffic(self, tg_id: int, total_gb: int) -> dict:
         pass
+
+    async def pend_reset_traffic(self, tg_id: int) -> bool:
+        pass

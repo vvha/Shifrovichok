@@ -1,11 +1,11 @@
 import httpx
 from aiogram import Router, types
 
-from bot.Models import SubscriptionResponse
+from bot.models import SubscriptionResponse, SubscriptionRequest
 from bot.keyboards import KeyboardManager as KBM
 import bot.texts as text
 from bot.config import Config
-from bot.utils import HTTPClient
+from bot.utils import HTTPClient, is_admin
 from datetime import datetime
 
 config = Config()
@@ -24,6 +24,8 @@ TRAFFIC_TARIFF = {
     "20": {"price": 90, "plan": "20", "label": "20 ГБ — 90₽"},
 }
 
+RESET_TRAFFIC_PRICE = "70"
+
 METHODS = {
     "card": 10,  # METHOD_CARDS_RUB
     "sbp": 2,    # METHOD_SBP_QR
@@ -32,27 +34,26 @@ METHODS = {
 
 async def _call_payment_api(
         tg_id: int, transaction_type: str, method: int,
-        payment_url: str, period: str = "", total_gb: str = ""
+        payment_url: str, period: str = ""
 ) -> str | None:
     payload = {}
-    if period:
-        config = PERIOD_CONFIG[period]
-        payload = {
-            "tg_id": tg_id,
-            "transaction_type": transaction_type,
-            "plan": config["plan"],
-            "sum": config["price"],
-            "method": method,
-        }
-    elif total_gb:
-        config = TRAFFIC_TARIFF[total_gb]
-        payload = {
-            "tg_id": tg_id,
-            "transaction_type": transaction_type,
-            "totalGB": int(config["plan"]),
-            "sum": config["price"],
-            "method": method,
-        }
+    match transaction_type:
+        case "subscription":
+            config = PERIOD_CONFIG[period]
+            payload = {
+                "tg_id": tg_id,
+                "transaction_type": transaction_type,
+                "plan": config["plan"],
+                "sum": config["price"],
+                "method": method,
+            }
+        case "reset-traffic":
+            payload = {
+                "tg_id": tg_id,
+                "transaction_type": transaction_type,
+                "sum": RESET_TRAFFIC_PRICE,
+                "method": method,
+            }
     async with httpx.AsyncClient() as client:
         response = await client.post(
             url=f"{payment_url}/webhook/create_payment",
@@ -133,8 +134,17 @@ async def select_traffic(callback_query: types.CallbackQuery):
     )
     await callback_query.answer()
 
+@router.callback_query(lambda c: c.data == "reset-traffic")
+async def reset_traffic(callback_query: types.CallbackQuery):
+    await callback_query.message.edit_text(
+        text=text.TEXT_RESET_TRAFFIC_LIMIT,
+        reply_markup=KBM.method_keyboard(transaction_type="reset-traffic", value=RESET_TRAFFIC_PRICE),
+        parse_mode="HTML"
+    )
+    await callback_query.answer()
 
-@router.callback_query(lambda c: c.data.startswith(("subscription_", "traffic_")))
+
+@router.callback_query(lambda c: c.data.startswith(("subscription_", "reset-traffic_")))
 async def selected(callback_query: types.CallbackQuery):
 
     transaction_type = callback_query.data.split("_")[0]
@@ -153,18 +163,6 @@ async def selected(callback_query: types.CallbackQuery):
     )
     await callback_query.answer()
 
-# @router.callback_query(lambda c: c.data.startswith("gb_"))
-# async def selected_traffic(callback_query: types.CallbackQuery):
-#     traffic_amount = callback_query.data.split("_")[-1]
-#     cfg = TRAFFIC_TARIFF[traffic_amount]
-#     await callback_query.message.delete()
-#     await callback_query.message.answer(
-#         text=f"{text.TEXT_SELECT_METHOD}\n\n<b>{cfg['label']}</b>",
-#         reply_markup=KBM.method_keyboard(period),
-#         parse_mode="HTML",
-#     )
-#     await callback_query.answer()
-
 @router.callback_query(lambda c: c.data.startswith("card_"))
 async def card_pay(callback_query: types.CallbackQuery, payment_url: str):
     period = callback_query.data.split("_")[-1]
@@ -176,7 +174,7 @@ async def card_pay(callback_query: types.CallbackQuery, payment_url: str):
         period=period,
         method=METHODS["card"],
         payment_url=payment_url,
-        transaction_type=10
+        transaction_type="subscription"
     )
 
     if url:
@@ -212,8 +210,8 @@ async def sbp_pay(callback_query: types.CallbackQuery, payment_url: str):
         match transaction_type:
             case "subscription":
                 kwargs["period"] = value
-            case "traffic":
-                kwargs["total_gb"] = value
+            case "reset-traffic":
+                pass
         url = await _call_payment_api(**kwargs)
 
         if url:

@@ -1,6 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.security import APIKeyHeader
-import bot.api.expiring as expiring
 import bot.api.notifications as notifications
 from bot.config import Config
 
@@ -17,5 +16,4 @@ router = APIRouter(
    dependencies=[Depends(verify_secret)],
 )
 
-router.include_router(expiring.router, tags=["Expiring"])
 router.include_router(notifications.router, tags=["Notifications"])

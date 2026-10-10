@@ -2,7 +2,7 @@
 import logging
 import uuid
 from datetime import timedelta, datetime, timezone
-from typing import Any
+from typing import Any, List
 import uuid
 
 import shortuuid
@@ -187,6 +187,41 @@ class SubscriptionService:
     async def get_all_clients_subscriptions(self) -> dict[str, Any] | None:
         try:
             return await self._subscriptions.get_all_clients_subscriptions()
-        except Exception:
+        except Exception as e:
             self.logger.error("Error of getting all clients subscriptions")
-            raise
+
+    async def get_expired_subscriptions(self, days_threshold: int) -> List[SubscriptionDto]:
+        try:
+            subscriptions = await self._subscriptions.get_expired_subscriptions(days_threshold)
+            return subscriptions
+        except Exception:
+            self.logger.error("Error of getting expired subscriptions")
+            raise Exception("Error of getting expired subscriptions")
+
+    async def check_last_notify_date(self, sub_id: int):
+        """
+        :param sub_id: int
+        :return: bool
+        """
+        try:
+            notification = await self._subscriptions.check_last_notify_date(sub_id=sub_id)
+            return notification
+        except Exception as e:
+            self.logger.error(f"Error of Getting last notify date: {e}")
+            raise Exception("Error of Getting last notify date")
+
+    async def add_or_update_notified(self, sub_id: int):
+
+        try:
+            notification = await self._subscriptions.add_or_update_notified(sub_id=sub_id)
+            return notification
+        except Exception as e:
+            self.logger.error(f"Error of Updating last notify date: {e}")
+            raise Exception("Error of Updating last notify date")
+
+    async def notify(self, subs: list[SubscriptionDto]):
+        try:
+            for sub in subs:
+                pass
+        except Exception as e:
+            pass

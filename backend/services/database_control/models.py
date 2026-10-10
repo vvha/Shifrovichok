@@ -114,9 +114,6 @@ class Notifications(Base):
     sub_id: Mapped[int] = mapped_column(ForeignKey("vpn_subscriptions.id", ondelete="CASCADE"), nullable=False, unique=True)
 
 
-
-
-
 class Payment(Base):
     __tablename__ = "payments"
 

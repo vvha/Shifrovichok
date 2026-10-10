@@ -1,3 +1,5 @@
+from httpx import HTTPStatusError
+
 from .IPayment import IPayment
 from payment.utils import HTTPClient
 import httpx
@@ -24,8 +26,6 @@ class PlategaPayment(IPayment):
 
             self.logger.info(f"Pending new subscription: {payload}")
             response = await client.post(url=f"{self.backend_url}/subscriptions", json=payload)
-            if response.status_code == 200:
-                self.logger.info(f"Renew subscription success.")
             if response.status_code == 200:
                 self.logger.info(f"Create subscription success.")
                 return response.json()
@@ -81,3 +81,15 @@ class PlategaPayment(IPayment):
             else:
                 self.logger.error(f"Increase traffic error. {response.status_code}")
                 return response.json()
+
+    async def pend_reset_traffic(self, tg_id: int) -> bool:
+        try:
+            async with self.client as client:
+                self.logger.info(f"Pending reset traffic on {tg_id}")
+                response = await client.post(url=f"{self.backend_url}/subscriptions/{tg_id}/resetTraffic")
+                response.raise_for_status()
+                self.logger.info(f"Reset traffic success.")
+                return response.json()
+        except HTTPStatusError as e:
+            self.logger.error(f"Reset traffic error. {response.status_code}\n{e}")
+            return response.json()

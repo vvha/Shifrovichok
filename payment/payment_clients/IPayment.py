@@ -23,3 +23,6 @@ class IPayment(ABC):
     async def pend_adding_traffic(self, tg_id: int, total_gb: int) -> dict:
         pass
 
+    @abstractmethod
+    async def pend_reset_traffic(self, tg_id: int) -> bool:
+        pass

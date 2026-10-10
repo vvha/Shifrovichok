@@ -22,6 +22,18 @@ TEXT_SELECT_TRAFFIC_AMOUNT = ''' 🌐 Докупка трафика
 Выберите желаемое количество Гигабайт:
 '''
 
+TEXT_RESET_TRAFFIC_LIMIT = ''' 🌐 Сброс лимита трафика
+
+Цена: 70 рублей
+
+Текущий лимит сбросится. Следующий сброс трафика произойдёт от дня создания ключа.
+
+* Сумма указана без учёта коммиссии
+'''
+
+START_TRIAL = '''🎉 Пробная подписка создана!\n\n
+Чтобы активировать доступ, перейдите в раздел <b>«Моя подписка»</b> и получите её.'''
+
 TEXT_SELECT_METHOD = '💳 Выберите способ оплаты:'
 
 TEXT_USAGE_POLICY = '''<b>Правила сервиса</b> 📜
@@ -142,7 +154,7 @@ GUIDE_TV = '''📺 <b>Как подключить VPN на Android TV:</b>
 ✅ <b>Готово! Теперь смотрите любой контент без ограничений.</b>'''
 
 
-def get_profile_text(is_active: bool,  sub_link: str, expiry_date: str, days_left: int) -> str:
+def get_profile_text(is_active: bool = False,  sub_link: str = "", expiry_date: str = "N/A", days_left: int = 0) -> str:
     return f"""<b>🔐 Моя подписка</b>
 
 ━━━━━━━━━━━━━━━

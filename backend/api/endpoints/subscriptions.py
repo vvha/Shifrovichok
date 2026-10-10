@@ -65,7 +65,8 @@ async def update_subscription(data: SubscriptionRequest, request: Request):
         logger.debug(f"get data: {data}")
         sub_service: SubscriptionService = request.app.state.sub_service
         sub: SubscriptionDto = await sub_service.get(tg_id=data.tg_id)
-
+        if sub is None:
+            raise HTTPException(status_code=404, detail="Subscription not found")
         subscription: SubscriptionDto = await sub_service.renew(
             existing=sub, expires_at=data.expires_at,
             period=data.period, auto_renew=data.auto_renew
@@ -76,6 +77,8 @@ async def update_subscription(data: SubscriptionRequest, request: Request):
             return subscription
         else:
             raise Exception("Ошибка обновления подписки")
+    except HTTPException as e:
+        raise e
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"{str(e)}")
 
@@ -111,7 +114,7 @@ async def delete_subscription(tg_id: int, request: Request):
     else:
         return HTTPException(status_code=500, detail=f"Subscription not found")
 
-@router.post("/{tg_id}/ressetTraffic")
+@router.post("/{tg_id}/resetTraffic")
 async def reset_traffic(tg_id: int, request: Request):
     try:
         sub_service: SubscriptionService = request.app.state.sub_service

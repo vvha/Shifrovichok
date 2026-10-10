@@ -540,7 +540,7 @@ class IDBManager(ABC):
     @abstractmethod
     async def add_client(self, tg_id: int) -> int:
         """Добавляет нового клиента по tg_id, возвращает client.id"""
-        ...
+        raise NotImplementedError
 
     @abstractmethod
     async def get_client(
@@ -549,7 +549,7 @@ class IDBManager(ABC):
             client_id: int | None = None,
     ) -> int | None:
         """Получить клиента по TG ID или внутреннему ID."""
-        ...
+        raise NotImplementedError
 
     @abstractmethod
     async def add_subscription(
@@ -557,7 +557,7 @@ class IDBManager(ABC):
             plan: SubscriptionPeriod = None, auto_renew: bool = False, total_gb: int = 21474836480
     ) -> SubscriptionDto | None:
         """Добавляет подписку и возвращает subscription.id"""
-        ...
+        raise NotImplementedError
 
     @abstractmethod
     async def get_subscription(self, tg_id: int = 0, sub_id: str = "") -> SubscriptionDto | None:
@@ -565,7 +565,7 @@ class IDBManager(ABC):
         :param tg_id:
         :param sub_id:
         """
-        ...
+        raise NotImplementedError
 
     @abstractmethod
     async def renew_subscription(
@@ -573,64 +573,64 @@ class IDBManager(ABC):
             auto_renew: bool = False, total_gb: int = 0, extended_gb: int = 0
     ) -> tuple[datetime | None, bool]:
         """Продлевает все подписки пользователя"""
-        ...
+        raise NotImplementedError
 
     @abstractmethod
     async def remove_subscription(self, uid: int) -> bool:
         """Удаляет все подписки пользователя"""
-        ...
+        raise NotImplementedError
 
     @abstractmethod
     async def get_subscription_by_user_id(self, user_id: int) -> dict | None:
         """Возвращает данные подписки пользователя"""
-        ...
+        raise NotImplementedError
 
     @abstractmethod
-    async def get_expired_subscriptions(self, days: int = 3) -> List[Dict]:
+    async def get_expired_subscriptions(self, days: int = 3) -> List[SubscriptionDto]:
         """
         Возвращает подписки, которые:
         - уже истекли
         - или истекают в ближайшие N дней
         """
-        ...
+        raise NotImplementedError
 
     @abstractmethod
     async def toggle_subscription(self, sub_id: str, toggle_aim: bool,uid: int = 0) -> bool:
-        ...
+        raise NotImplementedError
 
     @abstractmethod
     async def get_all_clients_tg(self) -> list[int]:
-        ...
+        raise NotImplementedError
 
     @abstractmethod
     async def get_all_clients_subscriptions(self) -> list[dict[str, Any]] | None:
         """ For summary in general """
-        ...
+        raise NotImplementedError
 
     @abstractmethod
     async def check_last_notify_date(self, sub_id: int) -> datetime:
         """
 
-        :param sub_uid:
+        :param sub_id:
         :return:
         """
-        ...
+        raise NotImplementedError
 
     @abstractmethod
     async def is_autorenew(self, sub_id: int) -> bool:
-        ...
+        raise NotImplementedError
 
     @abstractmethod
     async def toggle_autorenew(self, sub_id: int, state: bool) -> bool:
-        ...
+        raise NotImplementedError
 
     @abstractmethod
-    async def add_or_update_notified(self, sub_id: int):
+    async def add_or_update_notified(self, sub_id: int) -> bool:
         """
         Обновляет записть или добавляет её.
         Обазательна проверка существования подписки в таблице перед вызовом функции
         """
-        ...
+        raise NotImplementedError
 
     @abstractmethod
     async def increaseTraffic(self, email: str, extended_gb: int) -> bool:
@@ -640,7 +640,7 @@ class IDBManager(ABC):
         :param extended_gb:
         :return: bool
         """
-        ...
+        raise NotImplementedError
 
     @abstractmethod
     async def setTraffic(self, email: str, total_gb: int) -> bool:
@@ -650,7 +650,7 @@ class IDBManager(ABC):
         :param total_gb:
         :return: bool
         """
-        ...
+        raise NotImplementedError
 
 class IVPNManager(ABC):
 

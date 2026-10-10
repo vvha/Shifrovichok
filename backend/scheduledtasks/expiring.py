@@ -6,10 +6,12 @@ from backend.services.vpn_management.VPNManager import VPNManager
 import logging
 
 logger = logging.getLogger("Expiring Handler")
+logger.setLevel(logging.INFO)
 
 
 class ExpiringTaskHandler:
 
+    @staticmethod
     async def check_expiring(days: int):
         # Логируем старт проверки подписок
         logger.info("Started checking")
@@ -26,16 +28,15 @@ class ExpiringTaskHandler:
         # Проходимся по всем найденным подпискам
         for sub in subs:
             # если подписка с автоплатежом, то скипаем оповещения
-            if await sub_service.is_autorenew(sub_id=sub["subscription_id"]):
-                print(sub["subscription_id"])
-                continue
+            if await sub_service.is_autorenew(tg_id=sub.tgId):
+                logger.debug(sub)
             # Проверяем дату последнего уведомления
-            last_notify_date = await sub_service.check_last_notify_date(sub_id=sub["subscription_id"])
+            last_notify_date = await sub_service.check_last_notify_date(sub_id=sub.subId)
 
             # Если уведомление ещё никогда не отправлялось
             if last_notify_date is None:
                 # Создаём или обновляем запись об уведомлении
-                await sub_service.add_or_update_notified(sub_id=sub["subscription_id"])
+                await sub_service.add_or_update_notified(sub_id=sub.subId)
                 # Добавляем подписку в список на уведомление
                 subs_to_notify.append(sub)
             else:
@@ -43,11 +44,11 @@ class ExpiringTaskHandler:
                 # прошло ли больше суток с прошлого уведомления
                 if datetime.now(UTC) - last_notify_date > timedelta(days=1):
                     # Обновляем дату последнего уведомления
-                    await sub_service.add_or_update_notified(sub_id=sub["subscription_id"])
+                    await sub_service.add_or_update_notified(sub_id=sub.subId)
                     # Добавляем подписку в список на уведомление
                     subs_to_notify.append(sub)
         # Логируем итоговый список подписок для уведомления
         logger.info(f"subscriptions to notify: "f"{subs_to_notify or 'No subscriptions'}")
         # Если есть подписки для уведомления — отправляем уведомления пользователям
         if subs_to_notify:
-            await sub_service.notify(data=subs_to_notify)
+            await sub_service.notify(subs=subs_to_notify)

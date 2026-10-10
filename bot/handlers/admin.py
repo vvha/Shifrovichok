@@ -2,6 +2,8 @@ import logging
 from datetime import datetime
 
 from aiogram.types import BufferedInputFile
+
+from bot.models import SubscriptionResponse
 from bot.safe_funcs import *
 from aiogram import Router, types
 from aiogram.filters import Command
@@ -25,7 +27,6 @@ logger.setLevel(logging.INFO)
 async def check_admins(message: types.Message):
     await message.answer(f"{config.ADMIN_IDS}")
 
-
 @router.message(Command("create_sub"))
 @admin_required
 async def create_subscription(message: types.Message, backend_client: HTTPClient):
@@ -41,12 +42,11 @@ async def create_subscription(message: types.Message, backend_client: HTTPClient
                 "period": "MONTH_1"
             }
             response = await backend_client.post(url=f"/subscriptions", json=data)
-            sub = response.json()
+            sub: SubscriptionResponse = SubscriptionResponse.model_validate(response.json())
             if sub:
-                print(f"sub: {sub}")
-                expiry_date = datetime.fromtimestamp(float(sub["expiryTime"]) / 1000).strftime("%Y.%m.%d")
-                await message.answer(f"✅ Подписка для пользователя {user_id} создана\n\n"
-                                     f"Ссылка <code>{config.SUB_CONV_URL}{sub["subId"]}</code>\n\n"
+                expiry_date = sub.expireAt.strftime("%d.%m.%Y %H:%M")
+                await message.answer(f"✅ Подписка для пользователя {sub.tgId} создана\n\n"
+                                     f"Ссылка <code>{config.SUB_CONV_URL}{sub.uuid}</code>\n\n"
                                      f"📅 подписка активна до {expiry_date}", parse_mode="HTML")
             else:
                 await message.answer(f"❌ Ошибка при создании подписки")
@@ -68,18 +68,15 @@ async def get_sub(message: types.Message, backend_client: HTTPClient):
             user_id = int(args[1].strip())
             # sub = await vpn_manager.get_subscription(user_id)
             response = await backend_client.get(url=f"/subscriptions/{user_id}")
-            sub = response.json()
+            sub: SubscriptionResponse = SubscriptionResponse.model_validate(response.json())
             logger.info(sub)
             if not sub:
                 raise Exception("подписка отсутствует")
-            expiry_date = datetime.fromisoformat(
-                sub["expiryTime"].replace('Z', '+00:00')
-            ).strftime("%Y.%m.%d")
-            traffic_left = bytes2gb((sub["totalGB"] - sub["usedTraffic"]) or 0)
-            await message.answer(f"✅ Подписка для пользователя {user_id}\n\n"
-                                 f"ссылка <code>{Config.SUB_CONV_URL}{sub['subId']}</code>\n\n"
-                                 f"📅 подписка активна до {expiry_date}"
-                                 f"📲 Остаток трафика обхода: {traffic_left} ГБ", parse_mode="HTML")
+
+            expiry_date = sub.expireAt.strftime("%d.%m.%Y %H:%M")
+            await message.answer(f"✅ Подписка для пользователя {sub.tgId}\n\n"
+                                 f"ссылка <code>{Config.SUB_CONV_URL}{sub.uuid}</code>\n\n"
+                                 f"📅 подписка активна до {expiry_date}", parse_mode="HTML")
         except Exception as e:
             await message.answer(f"❌ Ошибка при получении подписки: {e}")
 
@@ -94,17 +91,16 @@ async def renew_subscription(message: types.Message, backend_client: HTTPClient)
             user_id = int(args[1].strip())
 
             response = await backend_client.get(url=f"/subscriptions/{user_id}")
-            sub = response.json()
+            response.raise_for_status()
             payload = {
                 "period": "MONTH_1",
                 "tg_id": user_id,
             }
             response = await backend_client.put(url=f"/subscriptions", json=payload)
-            expiry_date_str = response.json()["expiryTime"]
-            if expiry_date_str:
-                # expiry_date = datetime.fromtimestamp(float(expiry_date_str)/1000).strftime("%Y.%m.%d")
-                expiry_date = datetime.fromisoformat(expiry_date_str).strftime("%d.%m.%Y")
-                await message.answer(f"✅ Подписка для пользователя {user_id} обновлена\n\n"
+            sub: SubscriptionResponse = SubscriptionResponse.model_validate(response.json())
+            if sub:
+                expiry_date = sub.expireAt.strftime("%d.%m.%Y %H:%M")
+                await message.answer(f"✅ Подписка для пользователя {sub.tgId} обновлена\n\n"
                                      f"📅 подписка активна до {expiry_date}", parse_mode="HTML")
                 client_message = (f"Подписка успешно продлена до {expiry_date}\n\n"
                            f"Спасибо, что выбрали меня!😊")
@@ -128,28 +124,28 @@ async def renew_subscription(message: types.Message, backend_client: HTTPClient)
             plan = str(args[2].strip())
             if plan not in periods:
                 raise Exception(f"Неверный период, возможные значения: {periods}")
-            response = await backend_client.get(url=f"/subscriptions/{user_id}")
-            sub = response.json()
             payload = {
                 "period": plan,
                 "tg_id": user_id,
             }
             response = await backend_client.put(url=f"/subscriptions", json=payload)
-            expiry_date_str = response.json()["expiryTime"]
-            if expiry_date_str:
-                # expiry_date = datetime.fromtimestamp(float(expiry_date_str)/1000).strftime("%Y.%m.%d")
-                expiry_date = datetime.fromisoformat(expiry_date_str).strftime("%d.%m.%Y")
-                await message.answer(f"✅ Подписка для пользователя {user_id} обновлена\n\n"
+            sub: SubscriptionResponse = SubscriptionResponse.model_validate(response.json())
+
+            if sub:
+                expiry_date = sub.expireAt.strftime("%d.%m.%Y %H:%M")
+                await message.answer(f"✅ Подписка для пользователя {sub.tgId} обновлена\n\n"
                                      f"📅 подписка активна до {expiry_date}", parse_mode="HTML")
                 client_message = (f"Подписка успешно продлена до {expiry_date}\n\n"
                            f"Спасибо, что выбрали меня!😊")
-                await message.bot.send_message(user_id, client_message)
+                try:
+                    await message.bot.send_message(user_id, client_message)
+                except Exception as e:
+                    raise Exception("Ошибка отправки собщения пользователю")
             else:
                 raise Exception("Ошибка при выдаче даты истечения из БД")
 
-
         except Exception as e:
-            await message.answer(f"❌ Ошибка при продлении подписки, чекай логи: {e}")
+            await message.bot.send_message(message.chat.id, f"❌ Ошибка при продлении подписки, чекай {e}")
 
 @router.message(Command("remove_sub"))
 @admin_required
