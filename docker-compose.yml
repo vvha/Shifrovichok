@@ -19,9 +19,9 @@ services:
       - shifrovichok-network
 
   backend:
-    # build:
-    #   context: .
-    #   dockerfile: backend/Dockerfile
+#     build:
+#       context: .
+#       dockerfile: backend/Dockerfile
     image: vvha/shifrovichok:backend
     container_name: backend
     depends_on:
@@ -38,9 +38,9 @@ services:
       - shifrovichok-network
 
   bot:
-    # build:
-    #   context: .
-    #   dockerfile: bot/Dockerfile
+#     build:
+#       context: .
+#       dockerfile: bot/Dockerfile
     image: vvha/shifrovichok:bot
     container_name: bot
     depends_on:

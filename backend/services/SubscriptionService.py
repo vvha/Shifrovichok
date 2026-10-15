@@ -43,7 +43,7 @@ class SubscriptionService:
         if existing is not None and existing.isActive:
             return await self.renew(existing, expires_at, period, auto_renew)
         self.logger.debug("creating..")
-        return await self.create(tg_id, expires_at, period, auto_renew)
+        return await self.create(tg_id, expires_at, period, auto_renew, total_gb=536870912000)
 
     async def renew(
         self,
