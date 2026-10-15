@@ -55,6 +55,8 @@ class VPNSubscriptions(Base):
     total_gb: Mapped[float] = mapped_column(Float, nullable=False,default=10737418240, server_default="10737418240")
     extended_gb: Mapped[float] = mapped_column(Float, nullable=False, default=0, server_default="0")
 
+    last_expire_notify: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(UTC), nullable=True)
+
 
     def __repr__(self):
         return f"<VPNSubscription(id={self.id}, uid={self.uid}, email={self.email[:8]}..., active={self.is_active})>"

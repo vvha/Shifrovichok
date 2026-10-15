@@ -1,3 +1,5 @@
+import aiogram
+from aiogram.exceptions import TelegramBadRequest
 from fastapi import APIRouter, Request, HTTPException
 from fastapi.responses import JSONResponse
 import logging
@@ -69,6 +71,7 @@ async def admin_notify(payload: AdminNotifyPayload, request:Request):
 @router.post("/expires")
 async def send_expires(data: ExpiringNotificationPayload, request: Request):
     bot: BotManager = get_bot(request)
+    failed_tgIds = []
     for client in data.clients:
         message = ""
         match client.days_remaining():
@@ -80,8 +83,15 @@ async def send_expires(data: ExpiringNotificationPayload, request: Request):
                            f"Продлите подписку заранее, чтобы сохранить доступ к сервису!🛜\n\n")
 
         logger.info(client.tgId)
-        status = await bot.send_message(tg_id=client.tgId, text=message, buttons=KBM.profile())
-        logger.warning(f"Messages didnt sent to users: {status}")
+        try:
+            status = await bot.send_message(tg_id=client.tgId, text=message, buttons=KBM.profile())
+        except TelegramBadRequest:
+            failed_tgIds.append(client.tgId)
+
+    if failed_tgIds:
+        logger.warning(f"Messages didnt sent to users: {failed_tgIds}")
+        await bot.send_message_to_admin(text=f"Ошибка отправки сообщения пользователям: {failed_tgIds}")
+
     return {"status": "ok"}
 
 

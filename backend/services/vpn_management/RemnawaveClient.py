@@ -7,6 +7,7 @@ from uuid import UUID
 from dataclasses import asdict
 from backend.Config import Config
 from backend.services.HTTPService import HTTPService
+from backend.services.TgBot import TgBot
 from backend.services.interfaces import SubscriptionDto, TrafficLimitStrategy, \
     RemnawaveUserRequestDto, SubscriptionStatus, RemnawaveUserResponseDto
 

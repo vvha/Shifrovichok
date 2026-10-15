@@ -1,13 +1,10 @@
 # application/subscription_service.py
 import logging
-import uuid
 from datetime import timedelta, datetime, timezone
-from typing import Any, List
-import uuid
+from typing import Any, List, Optional
 
-import shortuuid
-
-from backend.services.interfaces import SubscriptionPeriod, SubscriptionDto, IDBManager, RemnawaveUserResponseDto
+from backend.services.TgBot import TgBot, Client
+from backend.services.interfaces import SubscriptionPeriod, SubscriptionDto, IDBManager, ExpiringSubscriptionDto
 from backend.services.vpn_management.RemnawaveClient import RemnawaveClient
 from backend.utils import dt
 
@@ -17,9 +14,11 @@ class SubscriptionService:
         self,
         vpn_panel: RemnawaveClient,
         subscriptions: IDBManager,
+        tg_bot: TgBot
     ) -> None:
         self._vpn_panel = vpn_panel
         self._subscriptions = subscriptions
+        self._tg_bot = tg_bot
         self.logger = logging.getLogger(f"SubscriptionService")
         self.logger.setLevel(logging.DEBUG)
         self.logger.info("SubscriptionService Started")
@@ -190,9 +189,9 @@ class SubscriptionService:
         except Exception as e:
             self.logger.error("Error of getting all clients subscriptions")
 
-    async def get_expired_subscriptions(self, days_threshold: int) -> List[SubscriptionDto]:
+    async def get_expired_subscriptions(self, days_threshold: int) -> List[ExpiringSubscriptionDto]:
         try:
-            subscriptions = await self._subscriptions.get_expired_subscriptions(days_threshold)
+            subscriptions: List[ExpiringSubscriptionDto] = await self._subscriptions.get_expired_subscriptions(days_threshold)
             return subscriptions
         except Exception:
             self.logger.error("Error of getting expired subscriptions")
@@ -210,18 +209,42 @@ class SubscriptionService:
             self.logger.error(f"Error of Getting last notify date: {e}")
             raise Exception("Error of Getting last notify date")
 
-    async def add_or_update_notified(self, sub_id: int):
+    async def mark_notified(self, sub_id: int):
 
         try:
-            notification = await self._subscriptions.add_or_update_notified(sub_id=sub_id)
+            notification = await self._subscriptions.mark_notified(sub_id=sub_id)
             return notification
         except Exception as e:
             self.logger.error(f"Error of Updating last notify date: {e}")
             raise Exception("Error of Updating last notify date")
 
-    async def notify(self, subs: list[SubscriptionDto]):
+    async def mark_notified_many(self, sub_ids: list[int], when: datetime | None) -> int:
         try:
-            for sub in subs:
-                pass
+            return await self._subscriptions.mark_notified_many(sub_ids=sub_ids, when=when)
         except Exception as e:
-            pass
+            self.logger.error(f"Error of Updating last notify date: {e}")
+            raise Exception("Error of Updating list last notify date")
+
+
+# ========================================================================
+# ==                         Для общения с ботом                        ==
+# ========================================================================
+
+    async def notify(self, sub: Optional[ExpiringSubscriptionDto, Client]) -> bool:
+        try:
+            client: list[Client] = []
+            match type(sub):
+                case ExpiringSubscriptionDto():
+                    client: list[Client] = [Client(expireAt=sub.expireAt, tgId=sub.tgId)]
+                case Client():
+                    client: list[Client] = list(sub)
+            return await self._tg_bot.send_expires(client)
+        except Exception as e:
+            return False
+
+    async def notify_many(self, subs: list[ExpiringSubscriptionDto]) -> bool:
+        try:
+            clients: list[Client] = [Client(expireAt=sub.expireAt, tgId=sub.tgId) for sub in subs]
+            return await self._tg_bot.send_expires(clients)
+        except Exception as e:
+            return False

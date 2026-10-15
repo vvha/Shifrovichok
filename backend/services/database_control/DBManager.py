@@ -6,7 +6,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import *
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
 from backend.services.database_control.models import Clients, VPNSubscriptions, Notifications
-from backend.services.interfaces import IDBManager, SubscriptionPeriod, SubscriptionStatus
+from backend.services.interfaces import IDBManager, SubscriptionPeriod, SubscriptionStatus, ExpiringSubscriptionDto
 from backend.services.interfaces import SubscriptionDto
 
 
@@ -325,22 +325,25 @@ class DBManager(IDBManager):
                 "days_remaining": str(sub.days_remaining)
             }
 
-    async def get_expired_subscriptions(self, days: int = 3) -> List[SubscriptionDto]:
-        threshold = datetime.now(UTC) + timedelta(days=days)
+    async def get_expired_subscriptions(self, days: int = 3) -> List[ExpiringSubscriptionDto]:
+        now = datetime.now(UTC)
+        threshold = now + timedelta(days=days)
 
         async with self.SessionLocal() as session:
             stmt = (
                 select(VPNSubscriptions, Clients)
                 .join(Clients, VPNSubscriptions.uid == Clients.id)
                 .where(
+                    VPNSubscriptions.expires_at >= now,
                     VPNSubscriptions.expires_at <= threshold,
-                    VPNSubscriptions.is_active.is_(True))
+                    VPNSubscriptions.is_active.is_(True),
+                )
             )
 
             result = (await session.execute(stmt)).all()
 
             return [
-                SubscriptionDto(
+                ExpiringSubscriptionDto(
                         subId=sub.id,
                         clientId=client.id,
                         tgId=client.tg_id,
@@ -348,7 +351,8 @@ class DBManager(IDBManager):
                         uuid=sub.sub_id,
                         expireAt=sub.expires_at,
                         autoRenew=sub.auto_renew,
-                        isActive=sub.is_active
+                        isActive=sub.is_active,
+                        lastNotify=sub.last_expire_notify
                 )
                 for sub, client in result
             ]
@@ -480,26 +484,32 @@ class DBManager(IDBManager):
             self.logger.error(f"{str(e)}")
             return False
 
-    async def add_or_update_notified(self, sub_id: int) -> bool:
-        """
-            sub_id - PK
-            Обновляет запись или добавляет её.
-            Обазательна проверка существования подписки в таблице перед вызовом функции
-        """
-
+    async def mark_notified(self, sub_id: int) -> bool:
         async with self.SessionLocal() as session:
             now = datetime.now(UTC)
 
-            stmt = insert(Notifications).values(
-                sub_id=sub_id,
-                last_notify=now
-            ).on_conflict_do_update(
-                index_elements=[Notifications.sub_id],
-                set_={"last_notify": now}
+            stmt = (
+                update(VPNSubscriptions)
+                .where(VPNSubscriptions.id == sub_id)
+                .values(last_expire_notify=now)
             )
-            await session.execute(stmt)
+            result = await session.execute(stmt)
             await session.commit()
-            return True
+            return result.rowcount > 0
+
+    async def mark_notified_many(self, sub_ids: list[int], when: datetime) -> int:
+        if not sub_ids:
+            return 0
+
+        async with self.SessionLocal() as session:
+            stmt = (
+                update(VPNSubscriptions)
+                .where(VPNSubscriptions.id.in_(sub_ids))
+                .values(last_expire_notify=when)
+            )
+            result = await session.execute(stmt)
+            await session.commit()
+            return result.rowcount
 
     async def increaseTraffic(self, email: str, extended_gb: int) -> bool:
         """

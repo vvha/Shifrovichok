@@ -108,7 +108,7 @@ class KeyboardManager:
         kb = InlineKeyboardMarkup(
             inline_keyboard=[
                 [InlineKeyboardButton(text=TEXT.BUTTON_SUBSCRIBE, callback_data="periods", style="success")],
-                [InlineKeyboardButton(text=TEXT.BUTTON_TRAFFIC, callback_data="reset-traffic")],
+                # [InlineKeyboardButton(text=TEXT.BUTTON_TRAFFIC, callback_data="reset-traffic")],
                 [InlineKeyboardButton(text=TEXT.BUTTON_PREVIOUS, callback_data='back_to_main')]
             ]
         )

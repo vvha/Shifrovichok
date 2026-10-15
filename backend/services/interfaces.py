@@ -244,6 +244,10 @@ class SubscriptionDto:
     autoRenew: bool = False
     isActive: bool = True
 
+@dataclass
+class ExpiringSubscriptionDto(SubscriptionDto):
+    lastNotify: datetime | None = None
+
 # ========== ИНТЕРФЕЙСЫ ==========
 
 class IServerClient(ABC):
@@ -586,7 +590,7 @@ class IDBManager(ABC):
         raise NotImplementedError
 
     @abstractmethod
-    async def get_expired_subscriptions(self, days: int = 3) -> List[SubscriptionDto]:
+    async def get_expired_subscriptions(self, days: int = 3) -> List[ExpiringSubscriptionDto]:
         """
         Возвращает подписки, которые:
         - уже истекли
@@ -625,11 +629,15 @@ class IDBManager(ABC):
         raise NotImplementedError
 
     @abstractmethod
-    async def add_or_update_notified(self, sub_id: int) -> bool:
+    async def mark_notified(self, sub_id: int) -> bool:
         """
         Обновляет записть или добавляет её.
         Обазательна проверка существования подписки в таблице перед вызовом функции
         """
+        raise NotImplementedError
+
+    @abstractmethod
+    async def mark_notified_many(self, sub_ids: list[int], when: datetime) -> int:
         raise NotImplementedError
 
     @abstractmethod

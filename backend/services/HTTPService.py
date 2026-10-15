@@ -13,6 +13,7 @@ class HTTPService:
             "Authorization": f"Bearer {self.token}",
             "Content-Type": "application/json",
             "Accept": "application/json",
+            "X-Secret-Token": self.token,
         }
 
     async def _request(self,method: str,path: str,**kwargs: Any) -> Any:
