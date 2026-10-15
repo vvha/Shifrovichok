@@ -57,7 +57,7 @@ async def lifespan(app: FastAPI):
 
     print("Subscription Service is started")
     app.state.sub_service = sub_service
-
+    app.state.config = config
     scheduler = AsyncIOScheduler()
     if config.CHECK_EXPIRY_SERVICE:
         scheduler.add_job(

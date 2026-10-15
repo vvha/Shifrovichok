@@ -36,6 +36,7 @@ from pydantic import (
 from pydantic.alias_generators import to_camel
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from backend.Config import Config
 from backend.services.SubscriptionService import SubscriptionService
 from backend.services.TgBot import Client
 
@@ -321,7 +322,7 @@ def verify_signature(raw_body: bytes, signature: str, secret: str) -> bool:
 # Обработчики событий — сюда добавляйте свою логику
 # --------------------------------------------------------------------------- #
 async def on_user_event(p: UserWebhook, sub_service: "SubscriptionService") -> None:
-    logger.info("user event %s: %s (%s)", p.event, p.data.username, p.data.uuid)
+    logger.info("user event %s: %s (%s)", p.event, p.data.username, p.data.shortUuid)
 
     if p.event == UserEvent.CREATED:
         ...  # например, отправить приветствие
@@ -378,7 +379,33 @@ async def process_event(payload: _WebhookBase, sub_service: "SubscriptionService
 # --------------------------------------------------------------------------- #
 router = APIRouter(prefix="/webhooks", tags=["Webhooks"])
 
-@router.post("/remnawave", response_model=WebhookAck, status_code=status.HTTP_200_OK)
+@router.post(
+    "/remnawave",
+    response_model=WebhookAck,
+    status_code=status.HTTP_200_OK,
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {
+                "application/json": {
+                    "schema": {"type": "object"},
+                    "example": {
+                        "scope": "user",
+                        "event": "user.limited",
+                        "timestamp": "2026-10-15T07:54:30.221Z",
+                        "data": {
+                            "uuid": "123e4567-e89b-12d3-a456-426614174000",
+                            "username": "test_user",
+                            "status": "LIMITED",
+                            "usedTrafficBytes": "107374182400",
+                        },
+                        "meta": None,
+                    },
+                }
+            },
+        }
+    },
+)
 async def receive_webhook(
     request: Request,
     background_tasks: BackgroundTasks,
@@ -386,18 +413,19 @@ async def receive_webhook(
     x_remnawave_signature: Annotated[str, Header()],
     x_remnawave_timestamp: Annotated[str | None, Header()] = None,
 ) -> WebhookAck:
+    config: Config = request.app.state.config
     raw_body = await request.body()
-    sub_service = request.state.sub_service
     if not verify_signature(
-        raw_body, x_remnawave_signature, settings.webhook_secret_header.get_secret_value()
+        raw_body, x_remnawave_signature, config.WEBHOOK_SECRET_HEADER
     ):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid signature")
 
+    sub_service = request.app.state.sub_service
     try:
         payload = payload_adapter.validate_json(raw_body)
     except ValidationError as exc:
         raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
             json.loads(exc.json(include_url=False, include_input=False)),
         )
 

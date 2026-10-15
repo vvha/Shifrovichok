@@ -110,6 +110,8 @@ async def tribute_webhook(request: Request):
 
     tg_id = 0
 
+    bot_client = HTTPClient(base_url=config.BOT_URL, secret_token=config.BOT_X_SECRET_KEY)
+
     try:
         payload = await request.body()
         tribute: IPayment = TributePayment(url=config.BACKEND_URL, secret_token=config.BACKEND_X_SECRET_KEY)
@@ -136,6 +138,7 @@ async def tribute_webhook(request: Request):
                 plan = "MONTH_3"
             case "semiannual":
                 plan = "MONTH_6"
+
         tg_id = int(payload.get("telegram_user_id", 0))
         match payload["type"]:
             case "trial":
@@ -152,12 +155,12 @@ async def tribute_webhook(request: Request):
                     plan=plan,
                 )
                 if response:
-                    async with httpx.AsyncClient(timeout=60.0) as client:
+                    async with bot_client as client:
                         bot_payload = {
-                            "client_id": int(payload["telegram_user_id"]),
-                            "expires_at": payload["expires_at"]
+                            "tgId": payload["telegram_user_id"],
+                            "expireAt": payload["expires_at"]
                         }
-                        await client.post(url=f"{config.BOT_URL}/issued_sub", json=bot_payload, headers={"X-Secret-Token": config.BOT_X_SECRET_KEY})
+                        await client.post(url=f"{config.BOT_URL}/issued_sub", json=bot_payload)
                 return {"status": response}
             case "renewed_subscription":
                 response = await tribute.pend_update_sub(
@@ -165,12 +168,11 @@ async def tribute_webhook(request: Request):
                     plan=plan,
                 )
                 if response:
-                    async with httpx.AsyncClient(timeout=60.0) as client:
+                    async with bot_client as client:
                         bot_payload = {
-                            "client_id": payload["telegram_user_id"],
-                            "expires_at": payload["expires_at"]
+                            "tgId": payload["telegram_user_id"],
+                            "expireAt": payload["expires_at"]
                         }
-                        print(bot_payload)
                         await client.post(url=f"{config.BOT_URL}/renew", json=bot_payload)
 
                 return {"status": response}

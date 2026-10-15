@@ -44,5 +44,6 @@ class Config:
 
     REMNAWAVE_BASE_URL: str = str(os.getenv("REMNAWAVE_BASE_URL"))
     REMNAPANEL_X_SECRET_KEY: str = str(os.getenv("REMNAPANEL_X_SECRET_KEY"))
+    WEBHOOK_SECRET_HEADER: str = str(os.getenv("WEBHOOK_SECRET_HEADER"))
     EXTERNAL_SQUAD_UUID: UUID = UUID(os.getenv("EXTERNAL_SQUAD_UUID"))
     INTERNAL_SQUADS_UUID: list[UUID] = field(default_factory=lambda: list(map(UUID, os.getenv("INTERNAL_SQUADS_UUID", "").split(","))))

@@ -133,14 +133,14 @@ class TgBot:
         POST /expires
         Уведомления о скором истечении подписки.
         """
-        return await self._send_clients("/expires", clients)
+        return await self._send_clients(path="/expires", clients=clients)
 
     async def send_expired(self, clients: list[Client] | list[dict]) -> bool:
         """
         POST /expired
         Уведомления об уже истёкшей подписке.
         """
-        return await self._send_clients("/expired", clients)
+        return await self._send_clients(path="/expired", clients=clients)
 
     async def issued_sub(self, tg_id: int, expire_at: datetime) -> bool:
         """
@@ -170,8 +170,10 @@ class TgBot:
         Принимает либо список pydantic-моделей Client, либо список dict'ов
         (удобно передавать результат маппинга из БД без промежуточной конвертации).
         """
-        if clients and isinstance(clients[0], dict):
-            clients = [Client(**c) for c in clients]
-
-        payload = ExpiringNotificationPayload(clients=clients)
-        return await self._post(path, payload)
+        try:
+            if clients and isinstance(clients[0], dict):
+                clients = [Client(**c) for c in clients]
+            payload = ExpiringNotificationPayload(clients=clients)
+            return await self._post(path, payload)
+        except Exception as e:
+            raise

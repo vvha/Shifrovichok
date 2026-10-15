@@ -233,11 +233,12 @@ class SubscriptionService:
     async def notify(self, sub: Optional[ExpiringSubscriptionDto, Client]) -> bool:
         try:
             client: list[Client] = []
-            match type(sub):
+            match sub:
                 case ExpiringSubscriptionDto():
                     client: list[Client] = [Client(expireAt=sub.expireAt, tgId=sub.tgId)]
                 case Client():
-                    client: list[Client] = list(sub)
+                    client: list[Client] = [Client(expireAt=sub.expireAt, tgId=sub.tgId)]
+
             return await self._tg_bot.send_expires(client)
         except Exception as e:
             return False

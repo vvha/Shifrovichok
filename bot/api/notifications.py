@@ -71,6 +71,7 @@ async def admin_notify(payload: AdminNotifyPayload, request:Request):
 @router.post("/expires")
 async def send_expires(data: ExpiringNotificationPayload, request: Request):
     bot: BotManager = get_bot(request)
+    print(data.model_validate(data))
     failed_tgIds = []
     for client in data.clients:
         message = ""

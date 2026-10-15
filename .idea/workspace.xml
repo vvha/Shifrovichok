@@ -7,20 +7,14 @@
     <list default="true" id="eef03703-7514-4fc1-86a5-a3e478e9ff81" name="Changes" comment="add traffic left display into sub page; Add renew_sub_period">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/backend/Config.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/Config.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/api/endpoints/public.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/api/endpoints/public.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/api/main.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/api/main.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/api/endpoints/remna_webhooks.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/api/endpoints/remna_webhooks.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/backend/app.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/app.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/scheduledtasks/expiring.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/scheduledtasks/expiring.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/services/HTTPService.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/services/HTTPService.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/backend/services/SubscriptionService.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/services/SubscriptionService.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/services/database_control/DBManager.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/services/database_control/DBManager.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/services/database_control/models.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/services/database_control/models.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/services/interfaces.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/services/interfaces.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/services/vpn_management/RemnawaveClient.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/services/vpn_management/RemnawaveClient.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/bot/api/BaseModels.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/api/BaseModels.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/services/TgBot.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/services/TgBot.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/bot/api/notifications.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/api/notifications.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/bot/keyboards.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/keyboards.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/bot/handlers/admin.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/handlers/admin.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/docker-compose.yml" beforeDir="false" afterPath="$PROJECT_DIR$/docker-compose.yml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/payment/app.py" beforeDir="false" afterPath="$PROJECT_DIR$/payment/app.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -234,9 +228,9 @@
     </configuration>
     <recent_temporary>
       <list>
+        <item itemvalue="Python.manual" />
         <item itemvalue="Python.XUIServerClient" />
         <item itemvalue="Python.manual_scripts" />
-        <item itemvalue="Python.manual" />
         <item itemvalue="Python.main" />
         <item itemvalue="Python.gg" />
       </list>

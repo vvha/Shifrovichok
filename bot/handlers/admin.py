@@ -198,13 +198,12 @@ async def enable_subscription(message: types.Message, backend_client: HTTPClient
             args = message.text.split(maxsplit=2)
             user_id = int(args[1].strip())
 
-            async with httpx.AsyncClient() as client:
 
-                response = (await backend_client.put(url=f"/subscriptions/{user_id}/enable")).json()["status"]
-                if response:
-                    await message.answer(f"✅ Подписка для пользователя {user_id} включена\n\n")
-                else:
-                    raise Exception("Ошибка при отключении подписки")
+            response = (await backend_client.put(url=f"/subscriptions/{user_id}/enable")).json()["status"]
+            if response:
+                await message.answer(f"✅ Подписка для пользователя {user_id} включена\n\n")
+            else:
+                raise Exception("Ошибка при отключении подписки")
 
         except Exception as e:
             await message.answer(f"❌ Ошибка при отключении подписки, чекай логи: {e}")
