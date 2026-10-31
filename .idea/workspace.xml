@@ -6,7 +6,15 @@
   <component name="ChangeListManager">
     <list default="true" id="eef03703-7514-4fc1-86a5-a3e478e9ff81" name="Changes" comment="add traffic left display into sub page; Add renew_sub_period">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/bot/safe_funcs.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/safe_funcs.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/services/entities.py" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/services/vpn_management/HealthChecker.py" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/services/vpn_management/ServerPool.py" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/services/vpn_management/SubscriptionManager.py" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/services/vpn_management/VPNManager.py" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/services/vpn_management/XUIServerClient.py" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/services/vpn_management/__init__.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/services/vpn_management/__init__.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/services/vpn_management/factories.py" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/payment/app.py" beforeDir="false" afterPath="$PROJECT_DIR$/payment/app.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />

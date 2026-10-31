@@ -6,7 +6,6 @@ from fastapi import FastAPI
 from contextlib import asynccontextmanager
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 import logging
-from backend.services.vpn_management.VPNManager import VPNManager
 from backend.api.main import router
 from backend.scheduledtasks.expiring import ExpiringTaskHandler
 from .services import DBManager

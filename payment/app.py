@@ -76,6 +76,9 @@ async def create_payment(data: CreatePaymentRequest):
             secret=config.PLATEGA_SECRET_KEY,
         )
         loop = asyncio.get_event_loop()
+        metadata = {
+            "user_email": f"{data.tg_id}@telegram.org"
+        }
         result = await loop.run_in_executor(
             executor=None,
             func=lambda: platega_client.create_payment(
@@ -86,6 +89,7 @@ async def create_payment(data: CreatePaymentRequest):
                 return_url=config.PLATEGA_RETURN_URL or None,
                 failed_url=config.PLATEGA_FAILED_URL or None,
                 payload=json.dumps(data.model_dump()),
+                metadata=metadata,
             )
         )
 
