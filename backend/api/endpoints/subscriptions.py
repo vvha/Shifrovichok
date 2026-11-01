@@ -7,8 +7,9 @@ import logging
 
 from backend.Config import Config
 from backend.api.BaseModels import SubscriptionRequest, SubscriptionTraffic
+from backend.api.BaseModels.Subscriptions import DeviceRevokeRequest
 from backend.services.SubscriptionService import SubscriptionService
-from backend.services.interfaces import SubscriptionDto
+from backend.services.interfaces import SubscriptionDto, DevicesListDto
 import backend.utils.dt as dt
 from backend.api.dependencies import logger
 
@@ -122,6 +123,24 @@ async def reset_traffic(tg_id: int, request: Request):
         return {"status": "ok"}
     except Exception:
         return HTTPException(status_code=500, detail=f"Internal server error")
+
+@router.get("/devices/{tg_id}", response_model=DevicesListDto)
+async def get_devices(tg_id:int, request: Request):
+    try:
+        sub_service: SubscriptionService = request.app.state.sub_service
+        devices: DevicesListDto = await sub_service.get_devices(username=str(tg_id))
+        return devices
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"{str(e)}")
+
+@router.delete("/devices/revoke", response_model=DevicesListDto)
+async def revoke_devices(data: DeviceRevokeRequest, request: Request):
+    try:
+        sub_service: SubscriptionService = request.app.state.sub_service
+        devices: DevicesListDto = await sub_service.revoke_device(username=str(data.tg_id), hwid=data.hwid)
+        return devices
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error device revoke: {str(e)}")
 
 
 

@@ -1,5 +1,6 @@
 from aiogram.types import InlineKeyboardMarkup, ReplyKeyboardMarkup, KeyboardButton, InlineKeyboardButton, WebAppInfo
 from .config import Config
+from .dto import DeviceDto
 
 config = Config()
 
@@ -7,7 +8,9 @@ class TEXT:
 
     BUTTON_SUBSCIPTION = "🔐Моя подписка"
     BUTTON_SUBSCRIBE = "💳 Оформить/продлить подписку"
+    BUTTON_DEVICES = "📱 Устройства"
     BUTTON_TRAFFIC = "🌐 Сбросить трафик"
+
     BUTTON_TRIAL = "Пробная подписка"
 
     BUTTON_INFO = "ℹ️ Информация"
@@ -42,7 +45,7 @@ class KeyboardManager:
         kb_arr = [
                 sub_row,
                 [InlineKeyboardButton(text=TEXT.BUTTON_INFO, callback_data="info", style="primary")],
-                [InlineKeyboardButton(text=TEXT.BUTTON_PROXIES, callback_data="tg_proxy")]
+                [InlineKeyboardButton(text=TEXT.BUTTON_PROXIES, callback_data="tg_proxy", style="danger")]
             ]
         if is_admin:
             kb_arr.append([InlineKeyboardButton(text=TEXT.ADMIN_PANEL, callback_data="admin_panel")])
@@ -51,14 +54,29 @@ class KeyboardManager:
             inline_keyboard=kb_arr
         )
 
+    @classmethod
+    def devices_keyboard(cls, devices: list[DeviceDto]) -> InlineKeyboardMarkup:
+        keyboard = []
+        for device in devices:
+            model = device.device_model or "Устройство"
+            platform = device.platform or "—"
+            agent = (device.user_agent or "").split("/", 1)[0]
+            extra = f"({device.hwid[:6]}...)"
+            label = " ".join(part for part in (model, platform, agent, extra) if part)
+            keyboard.append([InlineKeyboardButton(text=label, callback_data=f"device_revoke:{device.hwid}", style="success")])
+        keyboard.append([InlineKeyboardButton(text="⬅️ Назад", callback_data="my_subscription", style="primary")])
+        return InlineKeyboardMarkup(inline_keyboard=keyboard)
+
+
+
     @staticmethod
     def info():
         return InlineKeyboardMarkup(
             inline_keyboard=[
                 # [InlineKeyboardButton(text=TEXT.BUTTON_GUIDE, callback_data="guide")],
-                [InlineKeyboardButton(text=TEXT.BUTTON_GUIDE, url="https://file.shifrovichok.com/instructions")],
+                [InlineKeyboardButton(text=TEXT.BUTTON_GUIDE, url="https://file.shifrovichok.com/instructions", style="primary")],
+                [InlineKeyboardButton(text="🧑‍💻Тех. Поддержка", url="https://t.me/shifrovichok_sup", style="primary")],
                 [InlineKeyboardButton(text=TEXT.BUTTON_USAGE_POLICY, callback_data="usage_policy")],
-                [InlineKeyboardButton(text="🧑‍💻Тех. Поддержка", url="https://t.me/shifrovichok_sup")],
                 [InlineKeyboardButton(text=TEXT.BUTTON_PREVIOUS, callback_data='back_to_main')]
             ]
         )
@@ -109,7 +127,8 @@ class KeyboardManager:
             inline_keyboard=[
                 [InlineKeyboardButton(text=TEXT.BUTTON_SUBSCRIBE, callback_data="periods", style="success")],
                 # [InlineKeyboardButton(text=TEXT.BUTTON_TRAFFIC, callback_data="reset-traffic")],
-                [InlineKeyboardButton(text=TEXT.BUTTON_PREVIOUS, callback_data='back_to_main')]
+                [InlineKeyboardButton(text=TEXT.BUTTON_DEVICES, callback_data="devices")],
+                [InlineKeyboardButton(text=TEXT.BUTTON_PREVIOUS, callback_data='back_to_main', style="primary")]
             ]
         )
         # if sub_url:

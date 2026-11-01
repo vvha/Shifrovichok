@@ -17,3 +17,7 @@ class SubscriptionTraffic(BaseModel):
 class Client(BaseModel):
 
     tg_id: int
+
+class DeviceRevokeRequest(BaseModel):
+    tg_id: int
+    hwid: str

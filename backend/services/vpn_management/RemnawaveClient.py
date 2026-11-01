@@ -9,7 +9,7 @@ from backend.Config import Config
 from backend.services.HTTPService import HTTPService
 from backend.services.TgBot import TgBot
 from backend.services.interfaces import SubscriptionDto, TrafficLimitStrategy, \
-    RemnawaveUserRequestDto, SubscriptionStatus, RemnawaveUserResponseDto
+    RemnawaveUserRequestDto, SubscriptionStatus, RemnawaveUserResponseDto, DevicesListDto, DeleteUserHwidDeviceBodyDto
 
 config: Config = Config()
 
@@ -186,3 +186,24 @@ class RemnawaveClient:
         user = await self._get_user_or_raise(username)
         response = await self.__client.post(path=f"/users/{user.id}/actions/enable")
         return True
+
+    async def get_devices(self, username: str) -> DevicesListDto:
+        try:
+            user = await self._get_user_or_raise(username)
+            payload = await self.__client.get(path=f"/hwid/devices/{user.id}")
+            return DevicesListDto.model_validate(payload["response"])
+        except Exception as e:
+            self.logger.error(f"Ошибка получения списка устройств пользователя {username}: {e}")
+            raise
+
+    async def revoke_device(self, username: str, hwid: str) -> DevicesListDto:
+        try:
+            user = await self._get_user_or_raise(username)
+            payload = await self.__client.post(
+                path="/hwid/devices/delete",
+                data=DeleteUserHwidDeviceBodyDto(userId=user.id, hwid=hwid).model_dump(mode="json", by_alias=True, exclude_none=True),
+            )
+            return DevicesListDto.model_validate(payload["response"])
+        except Exception as e:
+            self.logger.error(f"Ошибка удаления устройства из подписки {username}: {e}")
+            raise

@@ -24,6 +24,7 @@ class Config:
     TELEGRAM_PROXY: list[str] = field(default_factory=lambda: list(
         map(str, os.getenv("TELEGRAM_PROXY", "").split(","))
     ))
+    DEVICES_LIMIT: int = int(os.getenv("DEVICES_LIMIT"))
 
     TELEGRAM_PROXY_FOR_BOT: str = os.getenv("TELEGRAM_PROXY_FOR_BOT")
     USE_PROXY: bool = get_bool_env("USE_PROXY_FOR_BOT")

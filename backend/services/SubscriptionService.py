@@ -4,7 +4,8 @@ from datetime import timedelta, datetime, timezone
 from typing import Any, List, Optional
 
 from backend.services.TgBot import TgBot, Client
-from backend.services.interfaces import SubscriptionPeriod, SubscriptionDto, IDBManager, ExpiringSubscriptionDto
+from backend.services.interfaces import SubscriptionPeriod, SubscriptionDto, IDBManager, ExpiringSubscriptionDto, \
+    DeviceDto, DevicesListDto
 from backend.services.vpn_management.RemnawaveClient import RemnawaveClient
 from backend.utils import dt
 
@@ -224,6 +225,24 @@ class SubscriptionService:
         except Exception as e:
             self.logger.error(f"Error of Updating last notify date: {e}")
             raise Exception("Error of Updating list last notify date")
+
+# ========================================================================
+# ==                         Для Работа с HWID                        ==
+# ========================================================================
+
+    async def get_devices(self, username: str) -> DevicesListDto:
+        try:
+            return await self._vpn_panel.get_devices(username=username)
+        except Exception as e:
+            self.logger.error(f"Error of Getting devices list : {e}")
+            raise Exception("Error of Getting devices list")
+
+    async def revoke_device(self, username: str, hwid: str) -> DevicesListDto:
+        try:
+            return await self._vpn_panel.revoke_device(username=username, hwid=hwid)
+        except Exception as e:
+            self.logger.error(f"Error of Revoking device : {e}")
+            raise Exception("Error of Revoking device list")
 
 
 # ========================================================================

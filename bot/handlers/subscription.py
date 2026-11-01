@@ -1,6 +1,8 @@
 import httpx
-from aiogram import Router, types
+from aiogram import Router, types, F
+from httpx import Response
 
+from bot.dto import DevicesListDto
 from bot.models import SubscriptionResponse, SubscriptionRequest
 from bot.keyboards import KeyboardManager as KBM
 import bot.texts as text
@@ -82,9 +84,9 @@ async def profile(callback_query: types.CallbackQuery, backend_client: HTTPClien
             days_left = (expiry_datetime - datetime.now()).days
 
             sub_url = f"{Config.SUB_CONV_URL}{sub.uuid}"
-
+            devices_limit = config.DEVICES_LIMIT
             await callback_query.message.edit_text(
-                text=text.get_profile_text(sub.isActive, sub_url, expiry_date, days_left),
+                text=text.get_profile_text(sub.isActive, sub_url, expiry_date, days_left, devices_limit),
                 reply_markup=KBM.profile(sub_url), parse_mode="HTML"
             )
         except Exception as e:
@@ -93,6 +95,43 @@ async def profile(callback_query: types.CallbackQuery, backend_client: HTTPClien
                 reply_markup=KBM.profile(), parse_mode="HTML"
             )
             await callback_query.answer(text="У вас нет подписки. Сначала оформите её.\n\nЕсли это ошибка - обратитесь в тех. Поддержку 💻", show_alert=True)
+
+# ===================== DEVICES ======================
+
+@router.callback_query(lambda c: c.data == "devices")
+async def get_devices(callback_query: types.CallbackQuery, backend_client: HTTPClient):
+    tg_id = callback_query.from_user.id
+    async with backend_client:
+        try:
+            response: Response | None = await backend_client.get(url=f"subscriptions/devices/{tg_id}")
+            devices: DevicesListDto = DevicesListDto.model_validate(response.json())
+            if devices is None:
+                raise
+            await callback_query.message.edit_text(
+                text=text.get_devices_text(int(devices.total)),
+                reply_markup=KBM.devices_keyboard(devices.devices),
+                parse_mode="HTML"
+            )
+            await callback_query.answer()
+        except Exception as e:
+            await callback_query.answer(text="❌ Не удалось вывести список устройств 📱", show_alert=False)
+
+@router.callback_query(F.data.startswith("device_revoke:"))
+async def on_revoke_device(callback: types.CallbackQuery, backend_client: HTTPClient):
+    tg_id = callback.from_user.id
+    hwid = callback.data.removeprefix("device_revoke:")
+
+    async with backend_client:
+        devices: DevicesListDto | None = await backend_client.delete(
+            url=f"subscriptions/devices/revoke",
+            json={"tg_id": tg_id, "hwid": hwid}
+        )
+        if devices is None:
+            await callback.answer("❌ Не удалось удалить устройство 📱", show_alert=True)
+        else:
+            await callback.answer("✅ Устройство удалено 📱", show_alert=False)
+            await get_devices(callback, backend_client)
+
 
 @router.callback_query(lambda c: c.data == "trial")
 async def create_trial(callback_query: types.CallbackQuery, backend_client: HTTPClient):
@@ -115,11 +154,10 @@ async def create_trial(callback_query: types.CallbackQuery, backend_client: HTTP
             for admin in config.ADMIN_IDS:
                 await callback_query.bot.send_message(chat_id=admin, text=admin_msg)
 
-
 @router.callback_query(lambda c: c.data == "periods")
 async def select_period(callback_query: types.CallbackQuery):
     await callback_query.message.edit_text(
-        text=text.TEXT_SELECT_PERIOD,
+        text=text.TEXT_SELECT_PERIOD(config.DEVICES_LIMIT),
         reply_markup=KBM.period_keyboard(),
         parse_mode="HTML",
     )
