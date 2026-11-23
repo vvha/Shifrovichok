@@ -17,6 +17,7 @@ class TEXT:
     BUTTON_GUIDE = "📖 Инструкция по использованию"
     BUTTON_USAGE_POLICY = "📄 Правила и документы"
     BUTTON_SUPPORT = "👨‍💻 Тех. Поддержка"
+    BUTTON_MY_ID = "🆔 Мой TelegramID"
 
     BUTTON_PROXIES = "🔓 Прокси для Telegram"
 
@@ -57,14 +58,13 @@ class KeyboardManager:
     @classmethod
     def devices_keyboard(cls, devices: list[DeviceDto]) -> InlineKeyboardMarkup:
         keyboard = []
-        for device in devices:
-            model = device.device_model or "Устройство"
-            platform = device.platform or "—"
-            agent = (device.user_agent or "").split("/", 1)[0]
-            extra = f"({device.hwid[:6]}...)"
-            label = " ".join(part for part in (model, platform, agent, extra) if part)
-            keyboard.append([InlineKeyboardButton(text=label, callback_data=f"device_revoke:{device.hwid}", style="success")])
-        keyboard.append([InlineKeyboardButton(text="⬅️ Назад", callback_data="my_subscription", style="primary")])
+        for idx, device in enumerate(devices, start=1):
+            label = f"Удалить {idx}"
+            keyboard.append([InlineKeyboardButton(text=label, callback_data=f"device_revoke:{device.hwid}", style="danger")])
+        keyboard.extend([
+            [InlineKeyboardButton(text="🔄 Обновить список", callback_data="devices")],
+            [InlineKeyboardButton(text="↩ Назад в «Моя Подписка»", callback_data="my_subscription", style="primary")]
+        ])
         return InlineKeyboardMarkup(inline_keyboard=keyboard)
 
 
@@ -77,6 +77,7 @@ class KeyboardManager:
                 [InlineKeyboardButton(text=TEXT.BUTTON_GUIDE, url="https://file.shifrovichok.com/instructions", style="primary")],
                 [InlineKeyboardButton(text="🧑‍💻Тех. Поддержка", url="https://t.me/shifrovichok_sup", style="primary")],
                 [InlineKeyboardButton(text=TEXT.BUTTON_USAGE_POLICY, callback_data="usage_policy")],
+                [InlineKeyboardButton(text=TEXT.BUTTON_MY_ID, callback_data="check_id")],
                 [InlineKeyboardButton(text=TEXT.BUTTON_PREVIOUS, callback_data='back_to_main')]
             ]
         )
@@ -199,3 +200,13 @@ class KeyboardManager:
                 [InlineKeyboardButton(text=TEXT.BUTTON_PREVIOUS, callback_data='back_to_main')]
             ]
         )
+
+    @classmethod
+    def channel_keyboard(cls, CHANNEL_URL:str):
+        return InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="📢 Перейти в канал", url=CHANNEL_URL)],
+            [InlineKeyboardButton(
+                text="✅ Проверить подписку",
+                callback_data="check_channel_sub",
+            )],
+        ])

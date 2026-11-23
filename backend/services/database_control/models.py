@@ -116,20 +116,27 @@ class Notifications(Base):
     sub_id: Mapped[int] = mapped_column(ForeignKey("vpn_subscriptions.id", ondelete="CASCADE"), nullable=False, unique=True)
 
 
+from sqlalchemy import JSON, Index
+
 class Payment(Base):
     __tablename__ = "payments"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    client_id: Mapped[int] = mapped_column(ForeignKey("clients.id", ondelete="CASCADE"), nullable=False)
-    client: Mapped["Clients"] = relationship("Clients", back_populates="payments")
-    payment_system: Mapped[str] = mapped_column(String, nullable=False)
-    transaction_id: Mapped[str] = mapped_column(String, nullable=False, unique=True)
-    price: Mapped[float] = mapped_column(Float, nullable=False)
-    issued_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(UTC), nullable=False)
-    is_returned: Mapped[bool] = mapped_column(nullable=False, default=False)
-    returned_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
-    status: Mapped[str] = mapped_column(String, nullable=False, default="pending")
 
+    client_id: Mapped[int] = mapped_column(ForeignKey("clients.id", ondelete="CASCADE"),nullable=False)
+    client: Mapped["Clients"] = relationship("Clients",back_populates="payments")
+    payment_system: Mapped[str] = mapped_column(String,nullable=False)# Внутренний идентификатор заказа
+    transaction_id: Mapped[str] = mapped_column(String,nullable=False,unique=True)# Идентификатор платежа у провайдера
+    provider_payment_id: Mapped[Optional[str]] = mapped_column(String,nullable=True,unique=True)
+    price: Mapped[float] = mapped_column(Float,nullable=False)
+    operation_type: Mapped[str] = mapped_column(String,nullable=False)
+    operation_data: Mapped[dict] = mapped_column(JSON,nullable=False,default=dict)
+    status: Mapped[str] = mapped_column(String,nullable=False,default="pending")
+    issued_at: Mapped[datetime] = mapped_column(DateTime(timezone=True),default=lambda: datetime.now(UTC),nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True),default=lambda: datetime.now(UTC),onupdate=lambda: datetime.now(UTC),nullable=False)
+    completed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True),nullable=True)
+    is_returned: Mapped[bool] = mapped_column(default=False,nullable=False)
+    returned_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True),nullable=True)
 
 class Tariffs(Base):
     __tablename__ = "tariffs"

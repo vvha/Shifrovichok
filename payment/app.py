@@ -25,7 +25,7 @@ def verify_signature(payload: bytes, signature: str) -> bool:
     return hmac.compare_digest(computed, signature)
 
 
-app = FastAPI(root_path="/webhook")
+app = FastAPI(root_path="/payment/webhook")
 config = Config()
 
 logging.basicConfig(
@@ -64,8 +64,6 @@ def setup_logging():
 
     logger.addHandler(console_handler)
     logger.addHandler(file_handler)
-
-
 
 
 @app.post("/create_payment")

@@ -1,5 +1,7 @@
+import aiogram
 import httpx
 from aiogram import Router, types, F
+from aiogram.exceptions import TelegramBadRequest
 from httpx import Response
 
 from bot.dto import DevicesListDto
@@ -58,7 +60,7 @@ async def _call_payment_api(
             }
     async with httpx.AsyncClient() as client:
         response = await client.post(
-            url=f"{payment_url}/webhook/create_payment",
+            url=f"{payment_url}/create_payment",
             json=payload,
         )
     if response.status_code == 200:
@@ -101,6 +103,7 @@ async def profile(callback_query: types.CallbackQuery, backend_client: HTTPClien
 @router.callback_query(lambda c: c.data == "devices")
 async def get_devices(callback_query: types.CallbackQuery, backend_client: HTTPClient):
     tg_id = callback_query.from_user.id
+
     async with backend_client:
         try:
             response: Response | None = await backend_client.get(url=f"subscriptions/devices/{tg_id}")
@@ -108,11 +111,13 @@ async def get_devices(callback_query: types.CallbackQuery, backend_client: HTTPC
             if devices is None:
                 raise
             await callback_query.message.edit_text(
-                text=text.get_devices_text(int(devices.total)),
+                text=text.get_devices_text(devices, config.DEVICES_LIMIT),
                 reply_markup=KBM.devices_keyboard(devices.devices),
                 parse_mode="HTML"
             )
             await callback_query.answer()
+        except TelegramBadRequest as e:
+            await callback_query.answer(text="✅ Список устройств актуален 📱", show_alert=False)
         except Exception as e:
             await callback_query.answer(text="❌ Не удалось вывести список устройств 📱", show_alert=False)
 

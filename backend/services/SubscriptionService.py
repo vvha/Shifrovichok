@@ -115,7 +115,7 @@ class SubscriptionService:
         try:
             return await self._subscriptions.remove_subscription(user.clientId)
         except Exception:
-            self.logger.error("Ошибка удаления погдписки из БД")
+            self.logger.error("Ошибка удаления подписки из БД")
             raise
 
     async def enable(self, tg_id:int) -> bool:
@@ -227,7 +227,7 @@ class SubscriptionService:
             raise Exception("Error of Updating list last notify date")
 
 # ========================================================================
-# ==                         Для Работа с HWID                        ==
+# ==                         Для Работы с HWID                        ==
 # ========================================================================
 
     async def get_devices(self, username: str) -> DevicesListDto:
@@ -244,6 +244,12 @@ class SubscriptionService:
             self.logger.error(f"Error of Revoking device : {e}")
             raise Exception("Error of Revoking device list")
 
+# ========================================================================
+# ==                             Уведомления                            ==
+# ========================================================================
+
+    async def updated_last_notified(self, sub: ExpiringSubscriptionDto):
+        pass
 
 # ========================================================================
 # ==                         Для общения с ботом                        ==
@@ -255,6 +261,7 @@ class SubscriptionService:
             match sub:
                 case ExpiringSubscriptionDto():
                     client: list[Client] = [Client(expireAt=sub.expireAt, tgId=sub.tgId)]
+
                 case Client():
                     client: list[Client] = [Client(expireAt=sub.expireAt, tgId=sub.tgId)]
 

@@ -1,5 +1,9 @@
+from bot.dto import DevicesListDto
+
+
 TEXT_START = '''<b>Привет!</b>👋 \n
 Я "Шифровичок" — твой личный VPN-бот. Давай вместе сделаем подключение безопасным!☺️\n\n'''
+
 
 
 TEXT_PROFILE = '''📌 *Профиль*'''
@@ -151,35 +155,67 @@ GUIDE_TV = '''📺 <b>Как подключить VPN на Android TV:</b>
 
 ✅ <b>Готово! Теперь смотрите любой контент без ограничений.</b>'''
 
-def get_devices_text(total: int = 0):
-    return (f'''📱 Мои Устройства\n
-🔐 Устройств подключено: <b>{total}</b>\n
-Нажмите на кнопку, чтобы отвязать <i>устройство</i><b>*</b>.\n 
-При обновлении подписки на этом <i>устройстве</i><b>*</b> оно добавится обратно.\n
-*<i>Устройство = приложение. Два приложения на одном устройстве считаются двумя устройствами.</i>\n\n
-''')
+def get_devices_text(devices: DevicesListDto, avail: int = 0) -> str:
+    devices_list = ""
+
+    for idx, device in enumerate(devices.devices, start=1):
+        agent = (device.user_agent or "Неизвестно").split("/", 1)[0]
+        hwid = device.hwid[:16] + "..." if device.hwid else "Неизвестно"
+
+        devices_list += (
+            f"<b>{idx}. {device.platform} | {device.device_model}</b>\n"
+            f"   🔑 HWID: <code>{hwid}</code>\n"
+            f"   📦 Приложение: <i>{agent}</i>\n"
+            f"   📅 Добавлено: {device.created_at.strftime('%d.%m.%Y %H:%M')}\n\n"
+        )
+
+    if not devices_list:
+        devices_list = "<i>У вас пока нет подключённых устройств.</i>\n\n"
+
+    return (
+        "<b>📱 МОИ УСТРОЙСТВА</b>\n\n"
+        "━━━━━━━━━━━━━━━━━━\n\n"
+        "<b>📊 Использование устройств</b>\n"
+        f"🔐 Подключено: <b>{int(devices.total)} / {avail}</b>\n\n"
+        "━━━━━━━━━━━━━━━━━━\n\n"
+        f"{devices_list}"
+        "━━━━━━━━━━━━━━━━━━\n\n"
+        "<b>ℹ️ Важно знать</b>\n\n"
+        "🔄 При обновлении подписки на текущем устройстве "
+        "оно автоматически добавится обратно.\n\n"
+        "<i>* Устройство — это отдельное приложение. "
+        "Например, два VPN-приложения на одном телефоне "
+        "считаются двумя устройствами.</i>"
+    )
 
 
-def get_profile_text(is_active: bool = False,  sub_link: str = "", expiry_date: str = "N/A", days_left: int = 0, devices_limit: int = 1) -> str:
-    return f"""<b>🔐 Моя подписка</b>
+def get_profile_text(
+    is_active: bool = False,
+    sub_link: str = "",
+    expiry_date: str = "N/A",
+    days_left: int = 0,
+    devices_limit: int = 1
+) -> str:
+    status = "🟢 Активна" if is_active and days_left > 0 else "🔴 Отключена"
 
-━━━━━━━━━━━━━━━
+    return f"""<b>🔐 МОЯ ПОДПИСКА</b>
 
-{"🟢 Статус: активна" if is_active else "🔴 Статус: отключена"}\n
+━━━━━━━━━━━━━━━━━━
 
-📅 <strong>Действует до:{expiry_date}</strong>\n
-⏳ Осталось: {days_left} дн.\n
-🚧 Лимит устройств: {devices_limit}
+<b>📊 Информация о подписке</b>
 
-🔗 <b>Ссылка для подключения:</b>
+├ Статус: {status}
+├ Действует до: <b>{expiry_date}</b>
+├ Осталось: <b>{days_left} дн.</b>
+
+━━━━━━━━━━━━━━━━━━
+
+<b>🔗 Ваша ссылка для подключения</b>
+
 <code>{sub_link}</code>
 
-<i>Скопируйте её в приложение</i>
-
-━━━━━━━━━━━━━━━
-
-<i>⚠️ Не передавайте ссылку другим — она предоставляет доступ к вашей подписке.</i>
-
+<i>👆 Нажмите на ссылку, чтобы скопировать её,
+затем добавьте подписку в VPN-приложение.</i>\n\n
 """
 
 PAYMENT_PLACEHOLDER = """<b>💳 Оформление подписки</b>

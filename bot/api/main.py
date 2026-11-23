@@ -12,7 +12,7 @@ def verify_secret(token: str = Depends(api_key)):
         raise HTTPException(status_code=401)
 
 router = APIRouter(
-    prefix="/bot/api",
+    prefix="",
    dependencies=[Depends(verify_secret)],
 )
 
