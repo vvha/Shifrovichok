@@ -1,6 +1,7 @@
 import aiogram
 from aiogram.exceptions import TelegramBadRequest
-from fastapi import APIRouter, Request, HTTPException
+from aiogram.types import BufferedInputFile
+from fastapi import APIRouter, Request, HTTPException, Form, File, UploadFile
 from fastapi.responses import JSONResponse
 import logging
 from bot.api.BaseModels import Client, IncreaseNotificationPayload, AdminNotifyPayload, ExpiringNotificationPayload, \
@@ -67,6 +68,22 @@ async def admin_notify(payload: AdminNotifyPayload, request:Request):
     except Exception as e:
         logger.error(f"Increase error {e}")
         raise HTTPException(status_code=400, detail="Increase error")
+
+@router.post("/db_dump")
+async def db_dump(request: Request, tg_id: int = Form(...), file: UploadFile = File(...)):
+    try:
+        bot: BotManager = get_bot(request)
+        content = await file.read()
+        await bot.get_bot().send_document(
+            chat_id=tg_id,
+            document=BufferedInputFile(content, filename=file.filename or "dump.sql.gz"),
+            caption="🗄 Дамп БД",
+        )
+        return JSONResponse(status_code=200, content="Ok")
+    except Exception as e:
+        logger.error(f"DB dump send error: {e}")
+        raise HTTPException(status_code=500, detail="DB dump send error")
+
 
 @router.post("/expires")
 async def send_expires(data: ExpiringNotificationPayload, request: Request):

@@ -8,6 +8,7 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 import logging
 from backend.api.main import router
 from backend.scheduledtasks.expiring import ExpiringTaskHandler
+from backend.scheduledtasks.db_dump import DbDumpTaskHandler
 from .services import DBManager
 from .services.SubscriptionService import SubscriptionService
 from .services.TgBot import TgBot
@@ -70,6 +71,25 @@ async def lifespan(app: FastAPI):
 
         if check_expiry_immediately:
             await ExpiringTaskHandler.check_expiring(days=task_days_compare, sub_service=sub_service)
+
+    if config.DB_DUMP_TG_ID:
+        scheduler.add_job(
+            DbDumpTaskHandler.send_dump,
+            trigger="interval",
+            days=2,
+            kwargs={
+                "database_url": config.DATABASE_URL,
+                "tg_bot": container.tg_bot,
+                "tg_id": config.DB_DUMP_TG_ID,
+            },
+        )
+
+        if config.DB_DUMP_IMMEDIATELY:
+            await DbDumpTaskHandler.send_dump(
+                database_url=config.DATABASE_URL,
+                tg_bot=container.tg_bot,
+                tg_id=config.DB_DUMP_TG_ID,
+            )
     scheduler.start()
     yield
 

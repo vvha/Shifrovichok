@@ -7,6 +7,7 @@ config = Config()
 class TEXT:
 
     BUTTON_SUBSCIPTION = "🔐Моя подписка"
+    BUTTON_CHANNEL_URL = "📺 Новостной канал"
     BUTTON_SUBSCRIBE = "💳 Оформить/продлить подписку"
     BUTTON_DEVICES = "📱 Устройства"
     BUTTON_TRAFFIC = "🌐 Сбросить трафик"
@@ -29,6 +30,7 @@ class TEXT:
     BUTTON_GUIDE_PC = "Компьютер (Windows) 💻"
     BUTTON_GUIDE_TV = "ТВ (Android TV) 📺"
 
+
     ADMIN_PANEL = "⚙️ Админ-панель"
 
     USER_SEARCH = "🔎 Поиск пользователя"
@@ -45,7 +47,8 @@ class KeyboardManager:
             sub_row.append(InlineKeyboardButton(text=TEXT.BUTTON_TRIAL, callback_data="trial", style="success"))
         kb_arr = [
                 sub_row,
-                [InlineKeyboardButton(text=TEXT.BUTTON_INFO, callback_data="info", style="primary")],
+                [InlineKeyboardButton(text=TEXT.BUTTON_CHANNEL_URL, url="https://t.me/shifrovichok", style="primary"),
+                InlineKeyboardButton(text=TEXT.BUTTON_INFO, callback_data="info", style="primary")],
                 [InlineKeyboardButton(text=TEXT.BUTTON_PROXIES, callback_data="tg_proxy", style="danger")]
             ]
         if is_admin:

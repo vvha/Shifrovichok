@@ -39,7 +39,7 @@ async def show_main_menu(
         await backend_client.post(url="/clients", json={"tg_id": tg_id})
         sub = await backend_client.get(url=f"/subscriptions/{tg_id}")
 
-    if sub.status_code != 404:
+    if sub.status_code != 404 or sub is None:
         sub.raise_for_status()  # Ошибка бэкенда не означает, что подписка есть.
 
     await message.answer(
@@ -59,19 +59,19 @@ async def cmd_start(message: types.Message, bot: Bot, backend_client: HTTPClient
         subscribed = await is_channel_member(bot, tg_id)
     except TelegramAPIError:
         logger.exception("Не удалось проверить подписку на %s", CHANNEL_ID)
-        await message.answer(
-            "Не удалось проверить подписку. Попробуй ещё раз чуть позже.",
-            reply_markup=channel_keyboard,
-        )
-        return
+        # await message.answer(
+        #     "Не удалось проверить подписку. Попробуй ещё раз чуть позже.",
+        #     reply_markup=channel_keyboard,
+        # )
+        # return
 
-    if not subscribed:
-        await message.answer(
-            "🔐 Чтобы открыть меню Шифровичка, подпишись на наш канал, "
-            "а затем нажми «Проверить подписку».",
-            reply_markup=channel_keyboard,
-        )
-        return
+    # if not subscribed:
+    #     await message.answer(
+    #         "🔐 Чтобы открыть меню Шифровичка, подпишись на наш канал, "
+    #         "а затем нажми «Проверить подписку».",
+    #         reply_markup=channel_keyboard,
+    #     )
+    #     return
 
     await show_main_menu(message, tg_id, backend_client)
 

@@ -239,6 +239,7 @@ async def mass_mail(message: types.Message, backend_client: HTTPClient):
         # TODO: create get req for all sub
         response = await backend_client.get(url=f"/clients")
         clients = (response.json())["clients"]
+
         text = message.text.removeprefix("/massMail").strip()
         if not text:
             await message.answer("❌ Используйте: /massMail <сообщение>")

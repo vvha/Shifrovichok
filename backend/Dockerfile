@@ -4,6 +4,7 @@ FROM python:3.14-slim
 RUN apt-get update && apt-get install -y \
     libpq-dev \
     build-essential \
+    postgresql-client \
  && apt-get clean \
  && rm -rf /var/lib/apt/lists/*
 

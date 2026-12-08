@@ -50,6 +50,34 @@ class HTTPService:
             params=params,
         )
 
+    async def post_file(
+        self,
+        path: str,
+        *,
+        data: dict[str, Any],
+        files: dict[str, Any],
+        timeout: float = 120.0,
+    ) -> Any:
+        url = f"{self.base_url}/{path.lstrip('/')}"
+        # Content-Type выставит httpx сам (multipart boundary)
+        headers = {k: v for k, v in self._headers().items() if k != "Content-Type"}
+
+        async with httpx.AsyncClient(
+            headers=headers,
+            timeout=timeout,
+        ) as client:
+            response = await client.post(
+                url,
+                data=data,
+                files=files,
+            )
+        response.raise_for_status()
+
+        if not response.content:
+            return None
+
+        return response.json()
+
     async def put(self,path: str,*,data: Any | None = None,params: dict[str, Any] | None = None) -> Any:
         return await self._request(
             "PUT",

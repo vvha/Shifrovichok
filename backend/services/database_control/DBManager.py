@@ -438,6 +438,7 @@ class DBManager(IDBManager):
                         username=client.tg_id,
                         uuid=client.uuid,
                         expireAt=client.expires_at,
+                        status=client.is_active,
                         autoRenew=client.auto_renew,
                         isActive=client.is_active
                     )

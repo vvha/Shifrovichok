@@ -128,6 +128,22 @@ class TgBot:
         payload = AdminNotifyPayload(message=message)
         return await self._post("/admin_notify", payload)
 
+    async def send_db_dump(self, tg_id: int, filename: str, content: bytes) -> bool:
+        """
+        POST /db_dump
+        Отправка дампа БД файлом указанному пользователю (multipart).
+        """
+        try:
+            await self.__client.post_file(
+                "/db_dump",
+                data={"tg_id": tg_id},
+                files={"file": (filename, content, "application/gzip")},
+            )
+            return True
+        except Exception:
+            self.logger.exception("TgBot: db dump upload failed")
+            return False
+
     async def send_expires(self, clients: list[Client] | list[dict]) -> bool:
         """
         POST /expires
