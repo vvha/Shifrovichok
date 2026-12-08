@@ -240,14 +240,16 @@ async def mass_mail(message: types.Message, backend_client: HTTPClient):
         response = await backend_client.get(url=f"/clients")
         clients = (response.json())["clients"]
 
-        text = message.text.removeprefix("/massMail").strip()
+        content = message.text or message.caption or ""
+        text = content.removeprefix("/massMail").strip()
+        photo = message.photo[-1].file_id if message.photo else None
         if not text:
-            await message.answer("❌ Используйте: /massMail <сообщение>")
+            await message.answer("❌ Используйте: /massMail <сообщение> (можно прикрепить фото)")
             return
 
         try:
 
-            await mass_mailing(message.bot, clients, text)
+            await mass_mailing(message.bot, clients, text, photo=photo)
             await message.answer("✅ Сообщения были разосланы!")
         except Exception as e:
             await message.answer("❌ Ошибка рассылки сообщений")

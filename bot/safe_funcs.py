@@ -10,10 +10,21 @@ async def send_message_to_user(bot: Bot, user_id: int, text: str, reply_markup =
         raise e
 
 
-async def mass_mailing(bot: Bot, users: list[int], text: str) -> bool:
+async def send_photo_to_user(bot: Bot, user_id: int, photo: str, caption: str = None, reply_markup = None) -> bool:
+    try:
+        await bot.send_photo(chat_id=user_id, photo=photo, caption=caption, reply_markup=reply_markup)
+        return True
+    except Exception as e:
+        raise e
+
+
+async def mass_mailing(bot: Bot, users: list[int], text: str, photo: str = None) -> bool:
     for user in users:
         try:
-            await send_message_to_user(bot, user, text)
+            if photo:
+                await send_photo_to_user(bot, user, photo, caption=text)
+            else:
+                await send_message_to_user(bot, user, text)
         except Exception as e:
             print(str(e))
     return True
