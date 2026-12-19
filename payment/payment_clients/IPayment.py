@@ -26,3 +26,21 @@ class IPayment(ABC):
     @abstractmethod
     async def pend_reset_traffic(self, tg_id: int) -> bool:
         pass
+
+    @abstractmethod
+    async def register_payment(
+            self, tg_id: int, transaction_id: str, price: float,
+            operation_type: str, operation_data: dict,
+    ) -> dict:
+        pass
+
+    @abstractmethod
+    async def report_payment_status(
+            self, transaction_id: str, status: str,
+            payload: str | None, raw: dict,
+    ) -> dict:
+        pass
+
+    @abstractmethod
+    async def mark_payment_fulfilled(self, transaction_id: str) -> bool:
+        pass

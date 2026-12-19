@@ -5,9 +5,9 @@ from sqlalchemy import select, update, or_
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import *
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
-from backend.services.database_control.models import Clients, VPNSubscriptions, Notifications
+from backend.services.database_control.models import Clients, VPNSubscriptions, Notifications, Payment, Tariffs
 from backend.services.interfaces import IDBManager, SubscriptionPeriod, SubscriptionStatus, ExpiringSubscriptionDto
-from backend.services.interfaces import SubscriptionDto
+from backend.services.interfaces import SubscriptionDto, PaymentDto, TariffDto
 
 
 class DBManager(IDBManager):
@@ -595,3 +595,185 @@ class DBManager(IDBManager):
             self.logger.error(f"Error updating traffic for {email}: {str(e)}")
             await session.rollback()  # Откат в случае ошибки
             return False
+
+    @staticmethod
+    def _payment_dto(payment: Payment, tg_id: int) -> PaymentDto:
+        return PaymentDto(
+            id=payment.id,
+            clientId=payment.client_id,
+            tgId=tg_id,
+            paymentSystem=payment.payment_system,
+            transactionId=payment.transaction_id,
+            providerPaymentId=payment.provider_payment_id,
+            price=payment.price,
+            operationType=payment.operation_type,
+            operationData=payment.operation_data,
+            status=payment.status,
+            issuedAt=payment.issued_at,
+            updatedAt=payment.updated_at,
+            completedAt=payment.completed_at,
+            isReturned=payment.is_returned,
+            returnedAt=payment.returned_at,
+        )
+
+    async def add_payment(
+            self, tg_id: int, payment_system: str, transaction_id: str,
+            price: float, operation_type: str, operation_data: dict,
+            provider_payment_id: str | None = None, status: str = "pending",
+    ) -> PaymentDto | None:
+        client_id = await self.get_client(tg_id=tg_id)
+        if client_id is None:
+            client_id = await self.add_client(tg_id=tg_id)
+
+        now = datetime.now(UTC)
+        status = status.lower()
+
+        async with self.SessionLocal() as session:
+            stmt = (
+                insert(Payment)
+                .values(
+                    client_id=client_id,
+                    payment_system=payment_system,
+                    transaction_id=transaction_id,
+                    provider_payment_id=provider_payment_id,
+                    price=price,
+                    operation_type=operation_type,
+                    operation_data=operation_data,
+                    status=status,
+                    issued_at=now,
+                    updated_at=now,
+                    completed_at=now if status == "confirmed" else None,
+                    is_returned=status == "chargebacked",
+                    returned_at=now if status == "chargebacked" else None,
+                )
+                .on_conflict_do_nothing(index_elements=["transaction_id"])
+                .returning(Payment.id)
+            )
+            result = await session.execute(stmt)
+            await session.commit()
+
+            if result.scalar_one_or_none() is None:
+                self.logger.info(f"Payment already registered: transaction_id={transaction_id}")
+
+        return await self.get_payment_by_transaction(transaction_id)
+
+    async def get_payment_by_transaction(self, transaction_id: str) -> PaymentDto | None:
+        async with self.SessionLocal() as session:
+            stmt = (
+                select(Payment, Clients.tg_id)
+                .join(Clients, Payment.client_id == Clients.id)
+                .where(Payment.transaction_id == transaction_id)
+            )
+            row = (await session.execute(stmt)).one_or_none()
+            if row is None:
+                return None
+            payment, tg_id = row
+            return self._payment_dto(payment, tg_id)
+
+    async def update_payment_status(
+            self, transaction_id: str, status: str,
+            provider_payment_id: str | None = None,
+            raw_callback: dict | None = None,
+    ) -> tuple[PaymentDto | None, bool]:
+        status = status.lower()
+
+        async with self.SessionLocal() as session:
+            stmt = (
+                select(Payment, Clients.tg_id)
+                .join(Clients, Payment.client_id == Clients.id)
+                .where(Payment.transaction_id == transaction_id)
+                .with_for_update(of=Payment)
+            )
+            row = (await session.execute(stmt)).one_or_none()
+            if row is None:
+                return None, False
+
+            payment, tg_id = row
+
+            if payment.status == status or payment.status == "chargebacked":
+                return self._payment_dto(payment, tg_id), False
+
+            now = datetime.now(UTC)
+            payment.status = status
+            payment.updated_at = now
+            if provider_payment_id is not None:
+                payment.provider_payment_id = provider_payment_id
+            if raw_callback is not None:
+                payment.operation_data = {**(payment.operation_data or {}), "callback": raw_callback}
+            if status == "confirmed":
+                payment.completed_at = now
+            elif status == "chargebacked":
+                payment.is_returned = True
+                payment.returned_at = now
+
+            await session.commit()
+            self.logger.info(
+                f"Payment status updated: transaction_id={transaction_id}, "
+                f"status={status}"
+            )
+            return self._payment_dto(payment, tg_id), True
+
+    async def mark_payment_fulfilled(self, transaction_id: str) -> bool:
+        async with self.SessionLocal() as session:
+            stmt = (
+                select(Payment)
+                .where(Payment.transaction_id == transaction_id)
+                .with_for_update()
+            )
+            payment = (await session.execute(stmt)).scalar_one_or_none()
+            if payment is None:
+                return False
+
+            payment.operation_data = {**(payment.operation_data or {}), "fulfilled": True}
+            payment.updated_at = datetime.now(UTC)
+            await session.commit()
+            self.logger.info(f"Payment fulfilled: transaction_id={transaction_id}")
+            return True
+
+    @staticmethod
+    def _tariff_dto(tariff: Tariffs) -> TariffDto:
+        return TariffDto(
+            id=tariff.id,
+            plan=tariff.plan,
+            price=tariff.price,
+        )
+
+    async def get_tariffs(self) -> list[TariffDto]:
+        async with self.SessionLocal() as session:
+            stmt = select(Tariffs)
+            tariffs = (await session.execute(stmt)).scalars().all()
+            return [
+                self._tariff_dto(t)
+                for t in sorted(tariffs, key=lambda t: SubscriptionPeriod(t.plan).days)
+            ]
+
+    async def add_tariff(self, plan: str, price: float) -> TariffDto | None:
+        async with self.SessionLocal() as session:
+            tariff = Tariffs(plan=plan, price=price)
+            session.add(tariff)
+            try:
+                await session.commit()
+            except IntegrityError:
+                await session.rollback()
+                self.logger.warning(f"Tariff conflict: plan={plan}")
+                return None
+            await session.refresh(tariff)
+            return self._tariff_dto(tariff)
+
+    async def update_tariff(
+            self, tariff_id: int, plan: str | None = None, price: float | None = None,
+    ) -> TariffDto | None:
+        async with self.SessionLocal() as session:
+            stmt = select(Tariffs).where(Tariffs.id == tariff_id)
+            tariff = (await session.execute(stmt)).scalar_one_or_none()
+            if tariff is None:
+                return None
+
+            if plan is not None:
+                tariff.plan = plan
+            if price is not None:
+                tariff.price = price
+
+            await session.commit()
+            await session.refresh(tariff)
+            return self._tariff_dto(tariff)

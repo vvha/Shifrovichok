@@ -4,6 +4,8 @@ from typing import Callable
 from aiogram.types import Message
 
 from bot.config import Config
+from bot.models import Tariff
+from .HTTPClient import HTTPClient
 
 config = Config()
 
@@ -25,3 +27,33 @@ def admin_required(func: Callable):
 
 def bytes2gb(total_bytes:int):
     return round((total_bytes / (2 ** 30)), 2)
+
+
+async def get_tariffs(backend_client: HTTPClient) -> list[Tariff] | None:
+    async with backend_client as client:
+        response = await client.get(url="/tariffs")
+        if response is None or response.status_code != 200:
+            return None
+        return [Tariff.model_validate(t) for t in response.json()]
+
+
+def plan_label(plan: str) -> str:
+    unit, _, num = plan.partition("_")
+    n = int(num)
+    if unit == "DAYS":
+        forms = ("день", "дня", "дней")
+    elif unit == "WEEKS":
+        forms = ("неделя", "недели", "недель")
+    else:
+        forms = ("месяц", "месяца", "месяцев")
+    if n % 10 == 1 and n % 100 != 11:
+        word = forms[0]
+    elif n % 10 in (2, 3, 4) and n % 100 not in (12, 13, 14):
+        word = forms[1]
+    else:
+        word = forms[2]
+    return f"{n} {word}"
+
+
+def tariff_label(tariff: Tariff) -> str:
+    return f"{plan_label(tariff.plan)} — {tariff.price:g} ₽"

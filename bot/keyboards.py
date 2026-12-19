@@ -1,6 +1,8 @@
 from aiogram.types import InlineKeyboardMarkup, ReplyKeyboardMarkup, KeyboardButton, InlineKeyboardButton, WebAppInfo
 from .config import Config
 from .dto import DeviceDto
+from .models import Tariff
+from .utils import tariff_label, plan_label
 
 config = Config()
 
@@ -36,6 +38,7 @@ class TEXT:
     USER_SEARCH = "🔎 Поиск пользователя"
     SUB_LIST = "📋 Список подписок"
     EXPORT_SUBS = "📤 Выгрузить подписки"
+    BUTTON_PRICES = "💰 Цены подписки"
 
 
 class KeyboardManager:
@@ -146,15 +149,13 @@ class KeyboardManager:
 
 
     @staticmethod
-    def period_keyboard():
-        return InlineKeyboardMarkup(
-            inline_keyboard=[
-                [InlineKeyboardButton(text="1 месяц — 179 ₽", callback_data="subscription_1")],
-                [InlineKeyboardButton(text="3 месяца — 499 ₽", callback_data="subscription_3")],
-                [InlineKeyboardButton(text="6 месяцев — 859 ₽", callback_data="subscription_6")],
-                [InlineKeyboardButton(text="⬅️ Назад", callback_data="my_subscription")],
-            ]
-        )
+    def period_keyboard(tariffs: list[Tariff]):
+        keyboard = [
+            [InlineKeyboardButton(text=tariff_label(t), callback_data=f"subscription_{t.plan}")]
+            for t in tariffs
+        ]
+        keyboard.append([InlineKeyboardButton(text="⬅️ Назад", callback_data="my_subscription")])
+        return InlineKeyboardMarkup(inline_keyboard=keyboard)
 
     @staticmethod
     def traffic_keyboard():
@@ -200,7 +201,35 @@ class KeyboardManager:
                 [InlineKeyboardButton(text=TEXT.USER_SEARCH, callback_data='back_to_main')],
                 [InlineKeyboardButton(text=TEXT.SUB_LIST, callback_data='back_to_main')],
                 [InlineKeyboardButton(text=TEXT.EXPORT_SUBS, callback_data='back_to_main')],
+                [InlineKeyboardButton(text=TEXT.BUTTON_PRICES, callback_data='admin_prices')],
                 [InlineKeyboardButton(text=TEXT.BUTTON_PREVIOUS, callback_data='back_to_main')]
+            ]
+        )
+
+    @staticmethod
+    def prices_keyboard(tariffs: list[Tariff]):
+        keyboard = [
+            [InlineKeyboardButton(text=f"✏️ {tariff_label(t)}", callback_data=f"admin_price:{t.id}")]
+            for t in tariffs
+        ]
+        keyboard.append([InlineKeyboardButton(text="➕ Добавить тариф", callback_data="admin_price_add")])
+        keyboard.append([InlineKeyboardButton(text=TEXT.BUTTON_PREVIOUS, callback_data="admin_panel")])
+        return InlineKeyboardMarkup(inline_keyboard=keyboard)
+
+    @staticmethod
+    def plans_keyboard(plans: list[str]):
+        keyboard = [
+            [InlineKeyboardButton(text=plan_label(p), callback_data=f"admin_plan:{p}")]
+            for p in plans
+        ]
+        keyboard.append([InlineKeyboardButton(text="❌ Отмена", callback_data="admin_price_cancel")])
+        return InlineKeyboardMarkup(inline_keyboard=keyboard)
+
+    @staticmethod
+    def cancel_keyboard():
+        return InlineKeyboardMarkup(
+            inline_keyboard=[
+                [InlineKeyboardButton(text="❌ Отмена", callback_data="admin_price_cancel")]
             ]
         )
 

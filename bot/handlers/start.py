@@ -1,5 +1,6 @@
 from aiogram import Router, types
 from aiogram.filters import CommandStart
+from aiogram.fsm.context import FSMContext
 
 from bot.keyboards import KeyboardManager as KBM
 import bot.texts as text
@@ -144,8 +145,9 @@ async def guide_tv_callback(callback_query: types.CallbackQuery):
 
 
 @router.callback_query(lambda c: c.data == "back_to_main")
-async def back_to_main(callback_query: types.CallbackQuery):
+async def back_to_main(callback_query: types.CallbackQuery, state: FSMContext):
     tg_id = callback_query.from_user.id
+    await state.clear()
     await callback_query.message.edit_text(
         text.TEXT_START,
         reply_markup=KBM.main_keyboard(is_admin(tg_id)),

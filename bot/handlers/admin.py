@@ -5,11 +5,13 @@ from aiogram.types import BufferedInputFile
 
 from bot.models import SubscriptionResponse
 from bot.safe_funcs import *
-from aiogram import Router, types
-from aiogram.filters import Command
+from aiogram import Router, types, F
+from aiogram.filters import Command, StateFilter
+from aiogram.fsm.context import FSMContext
+from aiogram.fsm.state import State, StatesGroup
 from bot.config import Config
 from bot.DocumentController import DocumentController
-from bot.utils import HTTPClient
+from bot.utils import HTTPClient, get_tariffs, tariff_label, plan_label, is_admin
 from bot.keyboards import KeyboardManager as KBM
 import bot.texts as text
 
@@ -21,6 +23,20 @@ router = Router()
 config = Config()
 logger = logging.getLogger("BOT Admin logic")
 logger.setLevel(logging.INFO)
+
+SUBSCRIPTION_PLANS = ["DAYS_1", "DAYS_2", "DAYS_3", "WEEKS_1", "WEEKS_2", "WEEKS_3", "MONTH_1", "MONTH_3", "MONTH_6"]
+
+
+class PriceManagement(StatesGroup):
+    waiting_price = State()
+
+
+def _parse_price(raw: str) -> float | None:
+    try:
+        price = float(raw.strip().replace(",", "."))
+    except ValueError:
+        return None
+    return price if price >= 0 else None
 
 
 @router.message(Command("check_admins"))
@@ -275,6 +291,158 @@ async def get_summary(message: types.Message, backend_client: HTTPClient):
 
 
 @router.callback_query(lambda c: c.data == "admin_panel")
-async def admin_panel(callback_query: types.CallbackQuery):
+async def admin_panel(callback_query: types.CallbackQuery, state: FSMContext):
+    if not is_admin(callback_query.from_user.id):
+        await callback_query.answer(text="⛔ У вас нет прав для использования этой команды.", show_alert=True)
+        return
+    await state.clear()
     await callback_query.message.edit_text(text=text.ADMIN_PANEL_TEXT, reply_markup=KBM.admin_panel_keyboard(), parse_mode="Markdown")
+
+
+# ===================== ЦЕНЫ ПОДПИСКИ =====================
+
+
+async def _render_prices(callback_query: types.CallbackQuery, backend_client: HTTPClient):
+    tariffs = await get_tariffs(backend_client)
+    if tariffs is None:
+        await callback_query.answer(text="❌ Не удалось получить тарифы. Попробуйте позже.", show_alert=True)
+        return
+    lines = "\n".join(f"• {tariff_label(t)}" for t in tariffs) or "Тарифов пока нет."
+    await callback_query.message.edit_text(
+        text=f"{text.ADMIN_PRICES_TEXT}\n\n{lines}\n\nВыберите тариф для изменения цены:",
+        reply_markup=KBM.prices_keyboard(tariffs),
+        parse_mode="HTML",
+    )
+    await callback_query.answer()
+
+
+@router.callback_query(lambda c: c.data == "admin_prices")
+async def admin_prices(callback_query: types.CallbackQuery, backend_client: HTTPClient, state: FSMContext):
+    if not is_admin(callback_query.from_user.id):
+        await callback_query.answer(text="⛔ У вас нет прав для использования этой команды.", show_alert=True)
+        return
+    await state.clear()
+    await _render_prices(callback_query, backend_client)
+
+
+@router.callback_query(F.data.startswith("admin_price:"))
+async def admin_price_edit(callback_query: types.CallbackQuery, backend_client: HTTPClient, state: FSMContext):
+    if not is_admin(callback_query.from_user.id):
+        await callback_query.answer(text="⛔ У вас нет прав для использования этой команды.", show_alert=True)
+        return
+    tariff_id = int(callback_query.data.split(":")[1])
+    tariffs = await get_tariffs(backend_client) or []
+    tariff = next((t for t in tariffs if t.id == tariff_id), None)
+    if tariff is None:
+        await callback_query.answer(text="Тариф не найден. Обновите список.", show_alert=True)
+        return
+    await state.set_state(PriceManagement.waiting_price)
+    await state.update_data(tariff_id=tariff.id, plan=tariff.plan)
+    await callback_query.message.edit_text(
+        text=f"✏️ <b>{tariff_label(tariff)}</b>\n\nВведите новую цену в ₽ (например 179 или 179.5):",
+        reply_markup=KBM.cancel_keyboard(),
+        parse_mode="HTML",
+    )
+    await callback_query.answer()
+
+
+@router.callback_query(lambda c: c.data == "admin_price_add")
+async def admin_price_add(callback_query: types.CallbackQuery, backend_client: HTTPClient, state: FSMContext):
+    if not is_admin(callback_query.from_user.id):
+        await callback_query.answer(text="⛔ У вас нет прав для использования этой команды.", show_alert=True)
+        return
+    tariffs = await get_tariffs(backend_client)
+    if tariffs is None:
+        await callback_query.answer(text="❌ Не удалось получить тарифы. Попробуйте позже.", show_alert=True)
+        return
+    existing = {t.plan for t in tariffs}
+    available = [p for p in SUBSCRIPTION_PLANS if p not in existing]
+    if not available:
+        await callback_query.answer(text="Все доступные периоды уже добавлены.", show_alert=True)
+        return
+    await state.clear()
+    await callback_query.message.edit_text(
+        text="➕ Выберите период нового тарифа:",
+        reply_markup=KBM.plans_keyboard(available),
+        parse_mode="HTML",
+    )
+    await callback_query.answer()
+
+
+@router.callback_query(F.data.startswith("admin_plan:"))
+async def admin_plan_selected(callback_query: types.CallbackQuery, state: FSMContext):
+    if not is_admin(callback_query.from_user.id):
+        await callback_query.answer(text="⛔ У вас нет прав для использования этой команды.", show_alert=True)
+        return
+    plan = callback_query.data.removeprefix("admin_plan:")
+    if plan not in SUBSCRIPTION_PLANS:
+        await callback_query.answer(text="Неизвестный период.", show_alert=True)
+        return
+    await state.set_state(PriceManagement.waiting_price)
+    await state.update_data(tariff_id=None, plan=plan)
+    await callback_query.message.edit_text(
+        text=f"➕ Новый тариф: <b>{plan_label(plan)}</b>\n\nВведите цену в ₽ (например 179 или 179.5):",
+        reply_markup=KBM.cancel_keyboard(),
+        parse_mode="HTML",
+    )
+    await callback_query.answer()
+
+
+@router.callback_query(lambda c: c.data == "admin_price_cancel")
+async def admin_price_cancel(callback_query: types.CallbackQuery, backend_client: HTTPClient, state: FSMContext):
+    if not is_admin(callback_query.from_user.id):
+        await callback_query.answer(text="⛔ У вас нет прав для использования этой команды.", show_alert=True)
+        return
+    await state.clear()
+    await _render_prices(callback_query, backend_client)
+
+
+@router.message(StateFilter(PriceManagement.waiting_price), Command("cancel"))
+@admin_required
+async def cancel_price_input(message: types.Message, state: FSMContext):
+    await state.clear()
+    await message.answer("❌ Изменение цены отменено.")
+
+
+@router.message(StateFilter(PriceManagement.waiting_price))
+@admin_required
+async def process_price_input(message: types.Message, backend_client: HTTPClient, state: FSMContext):
+    price = _parse_price(message.text or "")
+    if price is None:
+        await message.answer(
+            "❌ Некорректная цена. Введите число ≥ 0, например 179 или 179.5:",
+            reply_markup=KBM.cancel_keyboard(),
+        )
+        return
+
+    data = await state.get_data()
+    plan = data.get("plan")
+    tariff_id = data.get("tariff_id")
+
+    async with backend_client:
+        if tariff_id is None:
+            response = await backend_client.post(url="/tariffs", json={"plan": plan, "price": price})
+        else:
+            response = await backend_client.put(url=f"/tariffs/{tariff_id}", json={"price": price})
+
+    if response is not None and response.status_code == 409:
+        await state.clear()
+        await message.answer("❌ Тариф с таким периодом уже существует.")
+        return
+
+    if response is None or response.status_code != 200:
+        code = response.status_code if response is not None else "нет ответа"
+        await message.answer(
+            f"❌ Не удалось сохранить цену (код {code}). Попробуйте ещё раз:",
+            reply_markup=KBM.cancel_keyboard(),
+        )
+        return
+
+    await state.clear()
+    tariffs = await get_tariffs(backend_client)
+    await message.answer(
+        f"✅ Сохранено: <b>{plan_label(plan)} — {price:g} ₽</b>\n\n{text.ADMIN_PRICES_TEXT}",
+        reply_markup=KBM.prices_keyboard(tariffs or []),
+        parse_mode="HTML",
+    )
 

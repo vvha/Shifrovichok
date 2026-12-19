@@ -142,6 +142,6 @@ class Tariffs(Base):
     __tablename__ = "tariffs"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    tariff_name: Mapped[str] = mapped_column(String, nullable=False)
+    plan: Mapped[str] = mapped_column(String, nullable=False, unique=True)
     price: Mapped[float] = mapped_column(Float, nullable=False)
 

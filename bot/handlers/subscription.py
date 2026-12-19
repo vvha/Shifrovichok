@@ -9,18 +9,12 @@ from bot.models import SubscriptionResponse, SubscriptionRequest
 from bot.keyboards import KeyboardManager as KBM
 import bot.texts as text
 from bot.config import Config
-from bot.utils import HTTPClient, is_admin
+from bot.utils import HTTPClient, is_admin, get_tariffs, tariff_label
 from datetime import datetime
 
 config = Config()
 
 router = Router()
-
-PERIOD_CONFIG = {
-    "1": {"price": 179, "plan": "MONTH_1", "label": "1 месяц — 179 ₽"},
-    "3": {"price": 499, "plan": "MONTH_3", "label": "3 месяца — 499 ₽"},
-    "6": {"price": 849, "plan": "MONTH_6", "label": "6 месяцев — 859 ₽"},
-}
 
 TRAFFIC_TARIFF = {
     "5": {"price": 30, "plan": "5", "label": "5 ГБ — 30₽"},
@@ -38,17 +32,20 @@ METHODS = {
 
 async def _call_payment_api(
         tg_id: int, transaction_type: str, method: int,
-        payment_url: str, period: str = ""
+        payment_url: str, backend_client: HTTPClient, plan: str = ""
 ) -> str | None:
     payload = {}
     match transaction_type:
         case "subscription":
-            config = PERIOD_CONFIG[period]
+            tariffs = await get_tariffs(backend_client) or []
+            tariff = next((t for t in tariffs if t.plan == plan), None)
+            if tariff is None:
+                return None
             payload = {
                 "tg_id": tg_id,
                 "transaction_type": transaction_type,
-                "plan": config["plan"],
-                "sum": config["price"],
+                "plan": tariff.plan,
+                "sum": tariff.price,
                 "method": method,
             }
         case "reset-traffic":
@@ -160,10 +157,14 @@ async def create_trial(callback_query: types.CallbackQuery, backend_client: HTTP
                 await callback_query.bot.send_message(chat_id=admin, text=admin_msg)
 
 @router.callback_query(lambda c: c.data == "periods")
-async def select_period(callback_query: types.CallbackQuery):
+async def select_period(callback_query: types.CallbackQuery, backend_client: HTTPClient):
+    tariffs = await get_tariffs(backend_client)
+    if not tariffs:
+        await callback_query.answer(text="Не удалось получить тарифы. Попробуйте позже.", show_alert=True)
+        return
     await callback_query.message.edit_text(
         text=text.TEXT_SELECT_PERIOD(config.DEVICES_LIMIT),
-        reply_markup=KBM.period_keyboard(),
+        reply_markup=KBM.period_keyboard(tariffs),
         parse_mode="HTML",
     )
     await callback_query.answer()
@@ -188,35 +189,44 @@ async def reset_traffic(callback_query: types.CallbackQuery):
 
 
 @router.callback_query(lambda c: c.data.startswith(("subscription_", "reset-traffic_")))
-async def selected(callback_query: types.CallbackQuery):
+async def selected(callback_query: types.CallbackQuery, backend_client: HTTPClient):
 
     transaction_type = callback_query.data.split("_")[0]
-    value = callback_query.data.split("_")[1]
-    cfg = {}
+    value = callback_query.data.split("_", 1)[1]
+    label = ""
     match transaction_type:
         case "subscription":
-            cfg = PERIOD_CONFIG.get(value)
+            tariffs = await get_tariffs(backend_client) or []
+            tariff = next((t for t in tariffs if t.plan == value), None)
+            if tariff is None:
+                await callback_query.answer(text="Тариф недоступен. Обновите список.", show_alert=True)
+                return
+            label = tariff_label(tariff)
         case "traffic":
             cfg = TRAFFIC_TARIFF.get(value)
+            label = cfg["label"] if cfg else ""
+        case "reset-traffic":
+            label = f"Сброс трафика — {RESET_TRAFFIC_PRICE} ₽"
     await callback_query.message.delete()
     await callback_query.message.answer(
-        text=f"{text.TEXT_SELECT_METHOD}\n\n<b>{cfg['label']}</b>",
+        text=f"{text.TEXT_SELECT_METHOD}\n\n<b>{label}</b>",
         reply_markup=KBM.method_keyboard(transaction_type=transaction_type, value=value),
         parse_mode="HTML",
     )
     await callback_query.answer()
 
 @router.callback_query(lambda c: c.data.startswith("card_"))
-async def card_pay(callback_query: types.CallbackQuery, payment_url: str):
-    period = callback_query.data.split("_")[-1]
+async def card_pay(callback_query: types.CallbackQuery, payment_url: str, backend_client: HTTPClient):
+    plan = callback_query.data.removeprefix("card_")
     tg_id = callback_query.from_user.id
     await callback_query.answer()
 
     url = await _call_payment_api(
         tg_id=tg_id,
-        period=period,
+        plan=plan,
         method=METHODS["card"],
         payment_url=payment_url,
+        backend_client=backend_client,
         transaction_type="subscription"
     )
 
@@ -238,9 +248,8 @@ async def card_pay(callback_query: types.CallbackQuery, payment_url: str):
 
 
 @router.callback_query(lambda c: c.data.startswith("platega_sbp_"))
-async def sbp_pay(callback_query: types.CallbackQuery, payment_url: str):
-    transaction_type = callback_query.data.split("_")[-2]
-    value = callback_query.data.split("_")[-1]
+async def sbp_pay(callback_query: types.CallbackQuery, payment_url: str, backend_client: HTTPClient):
+    transaction_type, value = callback_query.data.removeprefix("platega_sbp_").split("_", 1)
     tg_id = callback_query.from_user.id
     await callback_query.answer(text="создание ссылки на оплату... ⏳", show_alert=False)
     try:
@@ -248,11 +257,12 @@ async def sbp_pay(callback_query: types.CallbackQuery, payment_url: str):
             "tg_id": tg_id,
             "transaction_type": transaction_type,
             "method": METHODS["sbp"],
-            "payment_url": payment_url
+            "payment_url": payment_url,
+            "backend_client": backend_client,
         }
         match transaction_type:
             case "subscription":
-                kwargs["period"] = value
+                kwargs["plan"] = value
             case "reset-traffic":
                 pass
         url = await _call_payment_api(**kwargs)

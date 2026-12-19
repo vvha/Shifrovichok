@@ -283,6 +283,32 @@ class SubscriptionDto:
 class ExpiringSubscriptionDto(SubscriptionDto):
     lastNotify: datetime | None = None
 
+
+@dataclass
+class PaymentDto:
+    id: int
+    clientId: int
+    tgId: int
+    paymentSystem: str
+    transactionId: str
+    price: float
+    operationType: str
+    operationData: dict
+    status: str
+    issuedAt: datetime
+    updatedAt: datetime
+    providerPaymentId: str | None = None
+    completedAt: datetime | None = None
+    isReturned: bool = False
+    returnedAt: datetime | None = None
+
+
+@dataclass
+class TariffDto:
+    id: int
+    plan: str
+    price: float
+
 # ========== ИНТЕРФЕЙСЫ ==========
 
 class IServerClient(ABC):
@@ -693,6 +719,55 @@ class IDBManager(ABC):
         :param total_gb:
         :return: bool
         """
+        raise NotImplementedError
+
+    @abstractmethod
+    async def add_payment(
+            self, tg_id: int, payment_system: str, transaction_id: str,
+            price: float, operation_type: str, operation_data: dict,
+            provider_payment_id: str | None = None, status: str = "pending",
+    ) -> PaymentDto | None:
+        """Регистрирует платёж (get-or-create клиента). При дубле transaction_id возвращает существующую запись."""
+        raise NotImplementedError
+
+    @abstractmethod
+    async def get_payment_by_transaction(self, transaction_id: str) -> PaymentDto | None:
+        """Возвращает платёж по идентификатору транзакции провайдера."""
+        raise NotImplementedError
+
+    @abstractmethod
+    async def update_payment_status(
+            self, transaction_id: str, status: str,
+            provider_payment_id: str | None = None,
+            raw_callback: dict | None = None,
+    ) -> tuple[PaymentDto | None, bool]:
+        """
+        Обновляет статус платежа.
+        Возвращает (платёж, changed): changed=False для повторного того же статуса
+        и после терминального chargebacked.
+        """
+        raise NotImplementedError
+
+    @abstractmethod
+    async def mark_payment_fulfilled(self, transaction_id: str) -> bool:
+        """Отмечает, что услуга по платежу выдана. Повторные CONFIRMED больше не должны её выдавать."""
+        raise NotImplementedError
+
+    @abstractmethod
+    async def get_tariffs(self) -> list[TariffDto]:
+        """Возвращает тарифы, отсортированные по длительности периода."""
+        raise NotImplementedError
+
+    @abstractmethod
+    async def add_tariff(self, plan: str, price: float) -> TariffDto | None:
+        """Добавляет тариф. None, если plan уже занят."""
+        raise NotImplementedError
+
+    @abstractmethod
+    async def update_tariff(
+            self, tariff_id: int, plan: str | None = None, price: float | None = None,
+    ) -> TariffDto | None:
+        """Обновляет тариф. None, если не найден; IntegrityError при конфликте unique."""
         raise NotImplementedError
 
 class IVPNManager(ABC):

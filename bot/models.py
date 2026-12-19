@@ -13,3 +13,8 @@ class SubscriptionResponse(BaseModel):
     expireAt: datetime
     autoRenew: bool
     isActive: bool
+
+class Tariff(BaseModel):
+    id: int
+    plan: str
+    price: float
