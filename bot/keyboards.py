@@ -39,6 +39,7 @@ class TEXT:
     SUB_LIST = "📋 Список подписок"
     EXPORT_SUBS = "📤 Выгрузить подписки"
     BUTTON_PRICES = "💰 Цены подписки"
+    BUTTON_BACKUP = "🗄 Сделать backup"
 
 
 class KeyboardManager:
@@ -202,6 +203,7 @@ class KeyboardManager:
                 [InlineKeyboardButton(text=TEXT.SUB_LIST, callback_data='back_to_main')],
                 [InlineKeyboardButton(text=TEXT.EXPORT_SUBS, callback_data='back_to_main')],
                 [InlineKeyboardButton(text=TEXT.BUTTON_PRICES, callback_data='admin_prices')],
+                [InlineKeyboardButton(text=TEXT.BUTTON_BACKUP, callback_data='admin_backup')],
                 [InlineKeyboardButton(text=TEXT.BUTTON_PREVIOUS, callback_data='back_to_main')]
             ]
         )

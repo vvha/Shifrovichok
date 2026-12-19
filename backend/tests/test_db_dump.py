@@ -26,10 +26,11 @@ class SendDumpTests(unittest.IsolatedAsyncioTestCase):
         with patch.object(
             db_dump.asyncio, "create_subprocess_exec", AsyncMock(return_value=proc)
         ) as exec_mock:
-            await DbDumpTaskHandler.send_dump(
+            result = await DbDumpTaskHandler.send_dump(
                 database_url=DATABASE_URL, tg_bot=tg_bot, tg_id=123
             )
 
+        self.assertTrue(result)
         args = exec_mock.call_args.args
         self.assertEqual(args[0], "pg_dump")
         self.assertEqual(args[args.index("--format") + 1], "custom")
@@ -49,10 +50,11 @@ class SendDumpTests(unittest.IsolatedAsyncioTestCase):
         with patch.object(
             db_dump.asyncio, "create_subprocess_exec", AsyncMock(return_value=proc)
         ):
-            await DbDumpTaskHandler.send_dump(
+            result = await DbDumpTaskHandler.send_dump(
                 database_url=DATABASE_URL, tg_bot=tg_bot, tg_id=123
             )
 
+        self.assertFalse(result)
         tg_bot.send_db_dump.assert_not_awaited()
 
     async def test_oversize_dump_notifies_admin(self):
@@ -61,10 +63,11 @@ class SendDumpTests(unittest.IsolatedAsyncioTestCase):
         with patch.object(
             db_dump.asyncio, "create_subprocess_exec", AsyncMock(return_value=proc)
         ), patch.object(db_dump, "TELEGRAM_BOT_UPLOAD_LIMIT", 1):
-            await DbDumpTaskHandler.send_dump(
+            result = await DbDumpTaskHandler.send_dump(
                 database_url=DATABASE_URL, tg_bot=tg_bot, tg_id=123
             )
 
+        self.assertFalse(result)
         tg_bot.send_db_dump.assert_not_awaited()
         tg_bot.admin_notify.assert_awaited_once()
 

@@ -56,4 +56,4 @@ def plan_label(plan: str) -> str:
 
 
 def tariff_label(tariff: Tariff) -> str:
-    return f"{plan_label(tariff.plan)} — {tariff.price:g} ₽"
+    return f"{tariff.name} — {tariff.price:g} ₽"

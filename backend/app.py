@@ -59,6 +59,7 @@ async def lifespan(app: FastAPI):
     app.state.sub_service = sub_service
     app.state.db = container.database
     app.state.config = config
+    app.state.tg_bot = container.tg_bot
     scheduler = AsyncIOScheduler()
     if config.CHECK_EXPIRY_SERVICE:
         scheduler.add_job(

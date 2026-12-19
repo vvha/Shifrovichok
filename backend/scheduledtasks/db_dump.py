@@ -18,7 +18,8 @@ TELEGRAM_BOT_UPLOAD_LIMIT = 50 * 1024 * 1024
 class DbDumpTaskHandler:
 
     @staticmethod
-    async def send_dump(database_url: str, tg_bot: TgBot, tg_id: int) -> None:
+    async def send_dump(database_url: str, tg_bot: TgBot, tg_id: int) -> bool:
+        """Создаёт дамп БД и отправляет его через бота. True, если дамп отправлен."""
         logger.info("Started db dump for tg_id=%s", tg_id)
 
         url = make_url(database_url)
@@ -45,7 +46,7 @@ class DbDumpTaskHandler:
             stdout, stderr = await proc.communicate()
         except Exception:
             logger.exception("pg_dump failed to start")
-            return
+            return False
 
         if proc.returncode != 0:
             logger.error(
@@ -53,7 +54,7 @@ class DbDumpTaskHandler:
                 proc.returncode,
                 stderr.decode(errors="replace"),
             )
-            return
+            return False
 
         dump = gzip.compress(stdout)
         logger.info("dump created: %s bytes (gzip)", len(dump))
@@ -63,7 +64,7 @@ class DbDumpTaskHandler:
             await tg_bot.admin_notify(
                 f"⚠️ Дамп БД не отправлен: размер {len(dump)} байт превышает лимит Telegram (50 МБ)"
             )
-            return
+            return False
 
         filename = f"dump_{datetime.now(UTC):%Y%m%d_%H%M}.dump.gz"
         status = await tg_bot.send_db_dump(tg_id=tg_id, filename=filename, content=dump)
@@ -71,3 +72,4 @@ class DbDumpTaskHandler:
             logger.info("dump sent to tg_id=%s", tg_id)
         else:
             logger.error("dump send to tg_id=%s failed", tg_id)
+        return status

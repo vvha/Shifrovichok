@@ -1,5 +1,6 @@
 import logging
 from datetime import datetime
+from html import escape
 
 from aiogram.types import BufferedInputFile
 
@@ -28,6 +29,7 @@ SUBSCRIPTION_PLANS = ["DAYS_1", "DAYS_2", "DAYS_3", "WEEKS_1", "WEEKS_2", "WEEKS
 
 
 class PriceManagement(StatesGroup):
+    waiting_name = State()
     waiting_price = State()
 
 
@@ -299,6 +301,22 @@ async def admin_panel(callback_query: types.CallbackQuery, state: FSMContext):
     await callback_query.message.edit_text(text=text.ADMIN_PANEL_TEXT, reply_markup=KBM.admin_panel_keyboard(), parse_mode="Markdown")
 
 
+@router.callback_query(lambda c: c.data == "admin_backup")
+async def admin_backup(callback_query: types.CallbackQuery, backend_client: HTTPClient):
+    if not is_admin(callback_query.from_user.id):
+        await callback_query.answer(text="⛔ У вас нет прав для использования этой команды.", show_alert=True)
+        return
+    await callback_query.answer(text="⏳ Создаю бэкап...")
+    async with backend_client:
+        response = await backend_client.post(
+            url="/backup", json={"tg_id": callback_query.from_user.id}, timeout=120,
+        )
+    if response is None or response.status_code != 200:
+        await callback_query.message.answer("❌ Не удалось создать бэкап. Попробуйте позже.")
+        return
+    await callback_query.message.answer("✅ Бэкап создан и отправлен в чат.")
+
+
 # ===================== ЦЕНЫ ПОДПИСКИ =====================
 
 
@@ -307,7 +325,7 @@ async def _render_prices(callback_query: types.CallbackQuery, backend_client: HT
     if tariffs is None:
         await callback_query.answer(text="❌ Не удалось получить тарифы. Попробуйте позже.", show_alert=True)
         return
-    lines = "\n".join(f"• {tariff_label(t)}" for t in tariffs) or "Тарифов пока нет."
+    lines = "\n".join(f"• {escape(tariff_label(t))}" for t in tariffs) or "Тарифов пока нет."
     await callback_query.message.edit_text(
         text=f"{text.ADMIN_PRICES_TEXT}\n\n{lines}\n\nВыберите тариф для изменения цены:",
         reply_markup=KBM.prices_keyboard(tariffs),
@@ -339,7 +357,7 @@ async def admin_price_edit(callback_query: types.CallbackQuery, backend_client: 
     await state.set_state(PriceManagement.waiting_price)
     await state.update_data(tariff_id=tariff.id, plan=tariff.plan)
     await callback_query.message.edit_text(
-        text=f"✏️ <b>{tariff_label(tariff)}</b>\n\nВведите новую цену в ₽ (например 179 или 179.5):",
+        text=f"✏️ <b>{escape(tariff_label(tariff))}</b>\n\nВведите новую цену в ₽ (например 179 или 179.5):",
         reply_markup=KBM.cancel_keyboard(),
         parse_mode="HTML",
     )
@@ -378,10 +396,10 @@ async def admin_plan_selected(callback_query: types.CallbackQuery, state: FSMCon
     if plan not in SUBSCRIPTION_PLANS:
         await callback_query.answer(text="Неизвестный период.", show_alert=True)
         return
-    await state.set_state(PriceManagement.waiting_price)
+    await state.set_state(PriceManagement.waiting_name)
     await state.update_data(tariff_id=None, plan=plan)
     await callback_query.message.edit_text(
-        text=f"➕ Новый тариф: <b>{plan_label(plan)}</b>\n\nВведите цену в ₽ (например 179 или 179.5):",
+        text=f"➕ Новый тариф: <b>{plan_label(plan)}</b>\n\nВведите название тарифа (например, «{plan_label(plan)}»):",
         reply_markup=KBM.cancel_keyboard(),
         parse_mode="HTML",
     )
@@ -404,6 +422,32 @@ async def cancel_price_input(message: types.Message, state: FSMContext):
     await message.answer("❌ Изменение цены отменено.")
 
 
+@router.message(StateFilter(PriceManagement.waiting_name), Command("cancel"))
+@admin_required
+async def cancel_name_input(message: types.Message, state: FSMContext):
+    await state.clear()
+    await message.answer("❌ Добавление тарифа отменено.")
+
+
+@router.message(StateFilter(PriceManagement.waiting_name))
+@admin_required
+async def process_name_input(message: types.Message, state: FSMContext):
+    name = (message.text or "").strip()
+    if not name:
+        await message.answer(
+            "❌ Название не может быть пустым. Введите название тарифа:",
+            reply_markup=KBM.cancel_keyboard(),
+        )
+        return
+    await state.update_data(name=name)
+    await state.set_state(PriceManagement.waiting_price)
+    await message.answer(
+        text=f"➕ Новый тариф: <b>{escape(name)}</b>\n\nВведите цену в ₽ (например 179 или 179.5):",
+        reply_markup=KBM.cancel_keyboard(),
+        parse_mode="HTML",
+    )
+
+
 @router.message(StateFilter(PriceManagement.waiting_price))
 @admin_required
 async def process_price_input(message: types.Message, backend_client: HTTPClient, state: FSMContext):
@@ -421,13 +465,15 @@ async def process_price_input(message: types.Message, backend_client: HTTPClient
 
     async with backend_client:
         if tariff_id is None:
-            response = await backend_client.post(url="/tariffs", json={"plan": plan, "price": price})
+            response = await backend_client.post(
+                url="/tariffs", json={"plan": plan, "price": price, "name": data.get("name")},
+            )
         else:
             response = await backend_client.put(url=f"/tariffs/{tariff_id}", json={"price": price})
 
     if response is not None and response.status_code == 409:
         await state.clear()
-        await message.answer("❌ Тариф с таким периодом уже существует.")
+        await message.answer("❌ Тариф с таким периодом или названием уже существует.")
         return
 
     if response is None or response.status_code != 200:
@@ -440,8 +486,9 @@ async def process_price_input(message: types.Message, backend_client: HTTPClient
 
     await state.clear()
     tariffs = await get_tariffs(backend_client)
+    name = response.json()["name"]
     await message.answer(
-        f"✅ Сохранено: <b>{plan_label(plan)} — {price:g} ₽</b>\n\n{text.ADMIN_PRICES_TEXT}",
+        f"✅ Сохранено: <b>{escape(name)} — {price:g} ₽</b>\n\n{text.ADMIN_PRICES_TEXT}",
         reply_markup=KBM.prices_keyboard(tariffs or []),
         parse_mode="HTML",
     )

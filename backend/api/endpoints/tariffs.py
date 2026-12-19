@@ -26,9 +26,9 @@ async def list_tariffs(request: Request):
 async def add_tariff(data: TariffCreateRequest, request: Request):
     db: IDBManager = request.app.state.db
     try:
-        tariff = await db.add_tariff(plan=data.plan, price=data.price)
+        tariff = await db.add_tariff(plan=data.plan, price=data.price, name=data.name)
         if tariff is None:
-            raise HTTPException(status_code=409, detail="Tariff with this plan already exists")
+            raise HTTPException(status_code=409, detail="Tariff with this plan or name already exists")
         return tariff
     except HTTPException:
         raise
@@ -45,6 +45,7 @@ async def update_tariff(tariff_id: int, data: TariffUpdateRequest, request: Requ
             tariff_id=tariff_id,
             plan=data.plan,
             price=data.price,
+            name=data.name,
         )
         if tariff is None:
             raise HTTPException(status_code=404, detail="Tariff not found")
@@ -52,7 +53,7 @@ async def update_tariff(tariff_id: int, data: TariffUpdateRequest, request: Requ
     except HTTPException:
         raise
     except IntegrityError:
-        raise HTTPException(status_code=409, detail="Tariff with this plan already exists")
+        raise HTTPException(status_code=409, detail="Tariff with this plan or name already exists")
     except Exception as e:
         logger.error(f"Tariff update error: {e}")
         raise HTTPException(status_code=500, detail=f"{str(e)}")

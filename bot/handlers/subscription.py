@@ -1,3 +1,5 @@
+from html import escape
+
 import aiogram
 import httpx
 from aiogram import Router, types, F
@@ -201,7 +203,7 @@ async def selected(callback_query: types.CallbackQuery, backend_client: HTTPClie
             if tariff is None:
                 await callback_query.answer(text="Тариф недоступен. Обновите список.", show_alert=True)
                 return
-            label = tariff_label(tariff)
+            label = escape(tariff_label(tariff))
         case "traffic":
             cfg = TRAFFIC_TARIFF.get(value)
             label = cfg["label"] if cfg else ""

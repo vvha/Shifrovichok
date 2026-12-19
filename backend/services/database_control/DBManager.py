@@ -736,6 +736,7 @@ class DBManager(IDBManager):
             id=tariff.id,
             plan=tariff.plan,
             price=tariff.price,
+            name=tariff.name,
         )
 
     async def get_tariffs(self) -> list[TariffDto]:
@@ -747,21 +748,22 @@ class DBManager(IDBManager):
                 for t in sorted(tariffs, key=lambda t: SubscriptionPeriod(t.plan).days)
             ]
 
-    async def add_tariff(self, plan: str, price: float) -> TariffDto | None:
+    async def add_tariff(self, plan: str, price: float, name: str) -> TariffDto | None:
         async with self.SessionLocal() as session:
-            tariff = Tariffs(plan=plan, price=price)
+            tariff = Tariffs(plan=plan, price=price, name=name)
             session.add(tariff)
             try:
                 await session.commit()
             except IntegrityError:
                 await session.rollback()
-                self.logger.warning(f"Tariff conflict: plan={plan}")
+                self.logger.warning(f"Tariff conflict: plan={plan}, name={name}")
                 return None
             await session.refresh(tariff)
             return self._tariff_dto(tariff)
 
     async def update_tariff(
             self, tariff_id: int, plan: str | None = None, price: float | None = None,
+            name: str | None = None,
     ) -> TariffDto | None:
         async with self.SessionLocal() as session:
             stmt = select(Tariffs).where(Tariffs.id == tariff_id)
@@ -773,6 +775,8 @@ class DBManager(IDBManager):
                 tariff.plan = plan
             if price is not None:
                 tariff.price = price
+            if name is not None:
+                tariff.name = name
 
             await session.commit()
             await session.refresh(tariff)

@@ -18,3 +18,4 @@ class Tariff(BaseModel):
     id: int
     plan: str
     price: float
+    name: str

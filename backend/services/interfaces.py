@@ -308,6 +308,7 @@ class TariffDto:
     id: int
     plan: str
     price: float
+    name: str
 
 # ========== ИНТЕРФЕЙСЫ ==========
 
@@ -759,13 +760,14 @@ class IDBManager(ABC):
         raise NotImplementedError
 
     @abstractmethod
-    async def add_tariff(self, plan: str, price: float) -> TariffDto | None:
-        """Добавляет тариф. None, если plan уже занят."""
+    async def add_tariff(self, plan: str, price: float, name: str) -> TariffDto | None:
+        """Добавляет тариф. None, если plan или name уже занят."""
         raise NotImplementedError
 
     @abstractmethod
     async def update_tariff(
             self, tariff_id: int, plan: str | None = None, price: float | None = None,
+            name: str | None = None,
     ) -> TariffDto | None:
         """Обновляет тариф. None, если не найден; IntegrityError при конфликте unique."""
         raise NotImplementedError
