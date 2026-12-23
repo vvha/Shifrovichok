@@ -22,6 +22,8 @@ class Config:
         self.SMTP_USER = env("SMTP_USER", "")
         self.SMTP_PASSWORD = env("SMTP_PASSWORD", "")
         self.SMTP_FROM = env("SMTP_FROM", "") or self.SMTP_USER
+        # TLS с первого байта: всегда на 465, для другого порта включается этой настройкой
+        self.SMTP_SSL = self.SMTP_PORT == 465 or env("SMTP_SSL", "").lower() == "true"
         # Отключать только для локального тестового сервера
         self.SMTP_STARTTLS = env("SMTP_STARTTLS", "true").lower() != "false"
 

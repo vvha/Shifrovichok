@@ -17,12 +17,12 @@ def _send(config: Config, to: str, code: str) -> None:
         "Если вы не запрашивали код, просто не отвечайте на это письмо."
     )
     context = ssl.create_default_context()
-    if config.SMTP_PORT == 465:
+    if config.SMTP_SSL:
         smtp = smtplib.SMTP_SSL(config.SMTP_HOST, config.SMTP_PORT, timeout=15, context=context)
     else:
         smtp = smtplib.SMTP(config.SMTP_HOST, config.SMTP_PORT, timeout=15)
     with smtp:
-        if config.SMTP_PORT != 465 and config.SMTP_STARTTLS:
+        if not config.SMTP_SSL and config.SMTP_STARTTLS:
             smtp.starttls(context=context)
         if config.SMTP_USER:
             smtp.login(config.SMTP_USER, config.SMTP_PASSWORD)
