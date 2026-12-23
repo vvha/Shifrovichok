@@ -1,3 +1,5 @@
+from httpx import HTTPStatusError
+
 from .IPayment import IPayment
 from payment.utils import HTTPClient
 import httpx
@@ -24,8 +26,6 @@ class PlategaPayment(IPayment):
 
             self.logger.info(f"Pending new subscription: {payload}")
             response = await client.post(url=f"{self.backend_url}/subscriptions", json=payload)
-            if response.status_code == 200:
-                self.logger.info(f"Renew subscription success.")
             if response.status_code == 200:
                 self.logger.info(f"Create subscription success.")
                 return response.json()
@@ -81,3 +81,60 @@ class PlategaPayment(IPayment):
             else:
                 self.logger.error(f"Increase traffic error. {response.status_code}")
                 return response.json()
+
+    async def pend_reset_traffic(self, tg_id: int) -> bool:
+        try:
+            async with self.client as client:
+                self.logger.info(f"Pending reset traffic on {tg_id}")
+                response = await client.post(url=f"{self.backend_url}/subscriptions/{tg_id}/resetTraffic")
+                response.raise_for_status()
+                self.logger.info(f"Reset traffic success.")
+                return response.json()
+        except HTTPStatusError as e:
+            self.logger.error(f"Reset traffic error. {response.status_code}\n{e}")
+            return response.json()
+
+    async def register_payment(
+            self, tg_id: int, transaction_id: str, price: float,
+            operation_type: str, operation_data: dict,
+    ) -> dict:
+        async with self.client as client:
+            payload = {
+                "tg_id": tg_id,
+                "payment_system": "platega",
+                "transaction_id": transaction_id,
+                "price": price,
+                "operation_type": operation_type,
+                "operation_data": operation_data,
+            }
+            self.logger.info(f"Registering payment: transaction_id={transaction_id}")
+            response = await client.post(url=f"{self.backend_url}/payments", json=payload)
+            if response is not None and response.status_code == 200:
+                return response.json()
+            self.logger.error(f"Payment registration failed: transaction_id={transaction_id}")
+            return {}
+
+    async def report_payment_status(
+            self, transaction_id: str, status: str,
+            payload: str | None, raw: dict,
+    ) -> dict:
+        async with self.client as client:
+            body = {
+                "status": status,
+                "payload": payload,
+                "raw": raw,
+            }
+            self.logger.info(f"Reporting payment status: transaction_id={transaction_id} status={status}")
+            response = await client.post(url=f"{self.backend_url}/payments/{transaction_id}/status", json=body)
+            if response is not None and response.status_code == 200:
+                return response.json()
+            self.logger.error(f"Payment status report failed: transaction_id={transaction_id}")
+            return {}
+
+    async def mark_payment_fulfilled(self, transaction_id: str) -> bool:
+        async with self.client as client:
+            response = await client.post(url=f"{self.backend_url}/payments/{transaction_id}/fulfilled")
+            if response is not None and response.status_code == 200:
+                return True
+            self.logger.error(f"Payment fulfilled mark failed: transaction_id={transaction_id}")
+            return False

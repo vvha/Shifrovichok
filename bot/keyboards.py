@@ -1,18 +1,26 @@
 from aiogram.types import InlineKeyboardMarkup, ReplyKeyboardMarkup, KeyboardButton, InlineKeyboardButton, WebAppInfo
 from .config import Config
+from .dto import DeviceDto
+from .models import Tariff
+from .utils import tariff_label, plan_label
 
 config = Config()
 
 class TEXT:
 
     BUTTON_SUBSCIPTION = "🔐Моя подписка"
+    BUTTON_CHANNEL_URL = "📺 Новостной канал"
     BUTTON_SUBSCRIBE = "💳 Оформить/продлить подписку"
-    BUTTON_TRAFFIC = "🌐 Докупить трафик"
+    BUTTON_DEVICES = "📱 Устройства"
+    BUTTON_TRAFFIC = "🌐 Сбросить трафик"
+
+    BUTTON_TRIAL = "Пробная подписка"
 
     BUTTON_INFO = "ℹ️ Информация"
     BUTTON_GUIDE = "📖 Инструкция по использованию"
     BUTTON_USAGE_POLICY = "📄 Правила и документы"
     BUTTON_SUPPORT = "👨‍💻 Тех. Поддержка"
+    BUTTON_MY_ID = "🆔 Мой TelegramID"
 
     BUTTON_PROXIES = "🔓 Прокси для Telegram"
 
@@ -24,21 +32,28 @@ class TEXT:
     BUTTON_GUIDE_PC = "Компьютер (Windows) 💻"
     BUTTON_GUIDE_TV = "ТВ (Android TV) 📺"
 
+
     ADMIN_PANEL = "⚙️ Админ-панель"
 
     USER_SEARCH = "🔎 Поиск пользователя"
     SUB_LIST = "📋 Список подписок"
     EXPORT_SUBS = "📤 Выгрузить подписки"
+    BUTTON_PRICES = "💰 Цены подписки"
+    BUTTON_BACKUP = "🗄 Сделать backup"
 
 
 class KeyboardManager:
 
     @staticmethod
-    def main_keyboard(is_admin):
+    def main_keyboard(is_admin=False, has_sub=True):
+        sub_row = [InlineKeyboardButton(text=TEXT.BUTTON_SUBSCIPTION, callback_data="my_subscription", style="success")]
+        if not has_sub:
+            sub_row.append(InlineKeyboardButton(text=TEXT.BUTTON_TRIAL, callback_data="trial", style="success"))
         kb_arr = [
-                [InlineKeyboardButton(text=TEXT.BUTTON_SUBSCIPTION, callback_data="my_subscription")],
-                [InlineKeyboardButton(text=TEXT.BUTTON_INFO, callback_data="info")],
-                [InlineKeyboardButton(text=TEXT.BUTTON_PROXIES, callback_data="tg_proxy")]
+                sub_row,
+                [InlineKeyboardButton(text=TEXT.BUTTON_CHANNEL_URL, url="https://t.me/shifrovichok", style="primary"),
+                InlineKeyboardButton(text=TEXT.BUTTON_INFO, callback_data="info", style="primary")],
+                [InlineKeyboardButton(text=TEXT.BUTTON_PROXIES, callback_data="tg_proxy", style="danger")]
             ]
         if is_admin:
             kb_arr.append([InlineKeyboardButton(text=TEXT.ADMIN_PANEL, callback_data="admin_panel")])
@@ -47,14 +62,29 @@ class KeyboardManager:
             inline_keyboard=kb_arr
         )
 
+    @classmethod
+    def devices_keyboard(cls, devices: list[DeviceDto]) -> InlineKeyboardMarkup:
+        keyboard = []
+        for idx, device in enumerate(devices, start=1):
+            label = f"Удалить {idx}"
+            keyboard.append([InlineKeyboardButton(text=label, callback_data=f"device_revoke:{device.hwid}", style="danger")])
+        keyboard.extend([
+            [InlineKeyboardButton(text="🔄 Обновить список", callback_data="devices")],
+            [InlineKeyboardButton(text="↩ Назад в «Моя Подписка»", callback_data="my_subscription", style="primary")]
+        ])
+        return InlineKeyboardMarkup(inline_keyboard=keyboard)
+
+
+
     @staticmethod
     def info():
         return InlineKeyboardMarkup(
             inline_keyboard=[
                 # [InlineKeyboardButton(text=TEXT.BUTTON_GUIDE, callback_data="guide")],
-                [InlineKeyboardButton(text=TEXT.BUTTON_GUIDE, url="https://shifrovichok.ru/instructions")],
+                [InlineKeyboardButton(text=TEXT.BUTTON_GUIDE, url="https://file.shifrovichok.com/instructions", style="primary")],
+                [InlineKeyboardButton(text="🧑‍💻Тех. Поддержка", url="https://t.me/shifrovichok_sup", style="primary")],
                 [InlineKeyboardButton(text=TEXT.BUTTON_USAGE_POLICY, callback_data="usage_policy")],
-                [InlineKeyboardButton(text="🧑‍💻Тех. Поддержка", url="https://t.me/shifrsupport")],
+                [InlineKeyboardButton(text=TEXT.BUTTON_MY_ID, callback_data="check_id")],
                 [InlineKeyboardButton(text=TEXT.BUTTON_PREVIOUS, callback_data='back_to_main')]
             ]
         )
@@ -103,15 +133,12 @@ class KeyboardManager:
 
         kb = InlineKeyboardMarkup(
             inline_keyboard=[
-                [InlineKeyboardButton(text=TEXT.BUTTON_SUBSCRIBE, callback_data="periods")],
-                [InlineKeyboardButton(text=TEXT.BUTTON_TRAFFIC, callback_data="traffic")],
-                [InlineKeyboardButton(text=TEXT.BUTTON_PREVIOUS, callback_data='back_to_main')]
-
+                [InlineKeyboardButton(text=TEXT.BUTTON_SUBSCRIBE, callback_data="periods", style="success")],
+                [InlineKeyboardButton(text="Подключить устройство", url=sub_url)],
+                [InlineKeyboardButton(text=TEXT.BUTTON_DEVICES, callback_data="devices")],
+                [InlineKeyboardButton(text=TEXT.BUTTON_PREVIOUS, callback_data='back_to_main', style="primary")]
             ]
         )
-        # if sub_url:
-        #     happ_sub_url = "happ://add/" + sub_url
-        #     kb.inline_keyboard.append([InlineKeyboardButton(text="вставить в Happ", url=happ_sub_url))])
         return kb
 
     @staticmethod
@@ -120,15 +147,13 @@ class KeyboardManager:
 
 
     @staticmethod
-    def period_keyboard():
-        return InlineKeyboardMarkup(
-            inline_keyboard=[
-                [InlineKeyboardButton(text="1 месяц — 179 ₽", callback_data="subscription_1")],
-                [InlineKeyboardButton(text="3 месяца — 499 ₽", callback_data="subscription_3")],
-                [InlineKeyboardButton(text="6 месяцев — 999 ₽", callback_data="subscription_6")],
-                [InlineKeyboardButton(text="⬅️ Назад", callback_data="my_subscription")],
-            ]
-        )
+    def period_keyboard(tariffs: list[Tariff]):
+        keyboard = [
+            [InlineKeyboardButton(text=tariff_label(t), callback_data=f"subscription_{t.plan}")]
+            for t in tariffs
+        ]
+        keyboard.append([InlineKeyboardButton(text="⬅️ Назад", callback_data="my_subscription")])
+        return InlineKeyboardMarkup(inline_keyboard=keyboard)
 
     @staticmethod
     def traffic_keyboard():
@@ -142,7 +167,7 @@ class KeyboardManager:
         )
 
     @staticmethod
-    def method_keyboard(transaction_type:str, value: str):
+    def method_keyboard(transaction_type: str, value: str):
         return InlineKeyboardMarkup(
             inline_keyboard=[
                 # [InlineKeyboardButton(text="💳 Банковская карта", callback_data=f"platega_card_{period}")],
@@ -174,6 +199,45 @@ class KeyboardManager:
                 [InlineKeyboardButton(text=TEXT.USER_SEARCH, callback_data='back_to_main')],
                 [InlineKeyboardButton(text=TEXT.SUB_LIST, callback_data='back_to_main')],
                 [InlineKeyboardButton(text=TEXT.EXPORT_SUBS, callback_data='back_to_main')],
+                [InlineKeyboardButton(text=TEXT.BUTTON_PRICES, callback_data='admin_prices')],
+                [InlineKeyboardButton(text=TEXT.BUTTON_BACKUP, callback_data='admin_backup')],
                 [InlineKeyboardButton(text=TEXT.BUTTON_PREVIOUS, callback_data='back_to_main')]
             ]
         )
+
+    @staticmethod
+    def prices_keyboard(tariffs: list[Tariff]):
+        keyboard = [
+            [InlineKeyboardButton(text=f"✏️ {tariff_label(t)}", callback_data=f"admin_price:{t.id}")]
+            for t in tariffs
+        ]
+        keyboard.append([InlineKeyboardButton(text="➕ Добавить тариф", callback_data="admin_price_add")])
+        keyboard.append([InlineKeyboardButton(text=TEXT.BUTTON_PREVIOUS, callback_data="admin_panel")])
+        return InlineKeyboardMarkup(inline_keyboard=keyboard)
+
+    @staticmethod
+    def plans_keyboard(plans: list[str]):
+        keyboard = [
+            [InlineKeyboardButton(text=plan_label(p), callback_data=f"admin_plan:{p}")]
+            for p in plans
+        ]
+        keyboard.append([InlineKeyboardButton(text="❌ Отмена", callback_data="admin_price_cancel")])
+        return InlineKeyboardMarkup(inline_keyboard=keyboard)
+
+    @staticmethod
+    def cancel_keyboard():
+        return InlineKeyboardMarkup(
+            inline_keyboard=[
+                [InlineKeyboardButton(text="❌ Отмена", callback_data="admin_price_cancel")]
+            ]
+        )
+
+    @classmethod
+    def channel_keyboard(cls, CHANNEL_URL:str):
+        return InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="📢 Перейти в канал", url=CHANNEL_URL)],
+            [InlineKeyboardButton(
+                text="✅ Проверить подписку",
+                callback_data="check_channel_sub",
+            )],
+        ])

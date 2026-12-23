@@ -1,9 +1,10 @@
-FROM python:3.13-slim
+FROM python:3.14-slim
 
 # Системные зависимости
 RUN apt-get update && apt-get install -y \
     libpq-dev \
     build-essential \
+    postgresql-client \
  && apt-get clean \
  && rm -rf /var/lib/apt/lists/*
 
