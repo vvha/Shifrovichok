@@ -19,3 +19,28 @@ class Tariff(BaseModel):
     plan: str
     price: float
     name: str
+
+
+class Payment(BaseModel):
+    id: int
+    transactionId: str
+    price: float
+    operationType: str
+    operationData: dict
+    status: str
+    issuedAt: datetime
+    completedAt: datetime | None = None
+
+
+class PaymentsPage(BaseModel):
+    items: list[Payment]
+    page: int
+    pages: int
+
+
+class ReferralStats(BaseModel):
+    invited: int
+    paid: int
+    active: int
+    earned_days: int
+    pending_days: int

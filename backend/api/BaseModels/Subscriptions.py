@@ -17,6 +17,7 @@ class SubscriptionTraffic(BaseModel):
 class Client(BaseModel):
 
     tg_id: int
+    referrer_tg_id: int | None = None
 
 class DeviceRevokeRequest(BaseModel):
     tg_id: int

@@ -24,6 +24,11 @@ class TEXT:
 
     BUTTON_PROXIES = "🔓 Прокси для Telegram"
 
+    BUTTON_PAYMENTS = "🧾 Платежи"
+    BUTTON_REFERRAL = "🎁 Рефералка"
+    BUTTON_REFERRAL_LINK = "🔗 Реферальная ссылка"
+    BUTTON_REFERRAL_TERMS = "📋 Условия"
+
     BUTTON_BACK = "🔙 Назад в главное меню"
 
     BUTTON_PREVIOUS = "↩️ Назад"
@@ -53,6 +58,7 @@ class KeyboardManager:
                 sub_row,
                 [InlineKeyboardButton(text=TEXT.BUTTON_CHANNEL_URL, url="https://t.me/shifrovichok", style="primary"),
                 InlineKeyboardButton(text=TEXT.BUTTON_INFO, callback_data="info", style="primary")],
+                [InlineKeyboardButton(text=TEXT.BUTTON_REFERRAL, callback_data="referral", style="success")],
                 [InlineKeyboardButton(text=TEXT.BUTTON_PROXIES, callback_data="tg_proxy", style="danger")]
             ]
         if is_admin:
@@ -136,10 +142,54 @@ class KeyboardManager:
                 [InlineKeyboardButton(text=TEXT.BUTTON_SUBSCRIBE, callback_data="periods", style="success")],
                 [InlineKeyboardButton(text="Подключить устройство", url=sub_url)],
                 [InlineKeyboardButton(text=TEXT.BUTTON_DEVICES, callback_data="devices")],
+                [InlineKeyboardButton(text=TEXT.BUTTON_PAYMENTS, callback_data="payments:0")],
                 [InlineKeyboardButton(text=TEXT.BUTTON_PREVIOUS, callback_data='back_to_main', style="primary")]
             ]
         )
         return kb
+
+    @staticmethod
+    def payments_keyboard(buttons: list[tuple[str, int]], page: int, pages: int):
+        keyboard = [
+            [InlineKeyboardButton(text=label, callback_data=f"payment:{payment_id}:{page}")]
+            for label, payment_id in buttons
+        ]
+        if pages > 1:
+            nav = []
+            if page > 0:
+                nav.append(InlineKeyboardButton(text="◀️", callback_data=f"payments:{page - 1}"))
+            nav.append(InlineKeyboardButton(text=f"{page + 1} / {pages}", callback_data="payments_noop"))
+            if page < pages - 1:
+                nav.append(InlineKeyboardButton(text="▶️", callback_data=f"payments:{page + 1}"))
+            keyboard.append(nav)
+        keyboard.append([InlineKeyboardButton(text="↩ Назад в «Моя Подписка»", callback_data="my_subscription", style="primary")])
+        return InlineKeyboardMarkup(inline_keyboard=keyboard)
+
+    @staticmethod
+    def payment_details_keyboard(page: int):
+        return InlineKeyboardMarkup(
+            inline_keyboard=[
+                [InlineKeyboardButton(text="↩ К списку платежей", callback_data=f"payments:{page}", style="primary")]
+            ]
+        )
+
+    @staticmethod
+    def referral_keyboard():
+        return InlineKeyboardMarkup(
+            inline_keyboard=[
+                [InlineKeyboardButton(text=TEXT.BUTTON_REFERRAL_LINK, callback_data="referral_link", style="success")],
+                [InlineKeyboardButton(text=TEXT.BUTTON_REFERRAL_TERMS, callback_data="referral_terms")],
+                [InlineKeyboardButton(text=TEXT.BUTTON_BACK, callback_data="back_to_main", style="primary")]
+            ]
+        )
+
+    @staticmethod
+    def referral_back_keyboard():
+        return InlineKeyboardMarkup(
+            inline_keyboard=[
+                [InlineKeyboardButton(text=TEXT.BUTTON_PREVIOUS, callback_data="referral", style="primary")]
+            ]
+        )
 
     @staticmethod
     def technical_placeholder():

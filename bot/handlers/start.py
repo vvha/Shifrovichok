@@ -1,7 +1,8 @@
 from aiogram import Router, types
-from aiogram.filters import CommandStart
+from aiogram.filters import CommandStart, CommandObject
 from aiogram.fsm.context import FSMContext
 
+from bot.handlers.referral import parse_referrer
 from bot.keyboards import KeyboardManager as KBM
 import bot.texts as text
 from bot.utils import HTTPClient, is_admin
@@ -51,8 +52,14 @@ async def show_main_menu(
 
 
 @router.message(CommandStart())
-async def cmd_start(message: types.Message, bot: Bot, backend_client: HTTPClient):
+async def cmd_start(message: types.Message, command: CommandObject, bot: Bot, backend_client: HTTPClient):
     tg_id = message.from_user.id
+
+    # Пригласившего запоминаем сразу, до любых проверок: параметр есть только в этом /start
+    referrer_tg_id = parse_referrer(command.args)
+    if referrer_tg_id is not None:
+        async with backend_client:
+            await backend_client.post(url="/clients", json={"tg_id": tg_id, "referrer_tg_id": referrer_tg_id})
 
     channel_keyboard = KBM.channel_keyboard(CHANNEL_URL)
 

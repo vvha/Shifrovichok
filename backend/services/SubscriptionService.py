@@ -109,6 +109,44 @@ class SubscriptionService:
             response: bool = await self._vpn_panel.remove(username=str(tg_id))
 
 
+    async def grant_bonus_days(self, tg_id: int, days: int) -> bool:
+        """
+        Начисляет бонусные дни. False - подписка заблокирована, бонус остаётся ждать.
+
+        Намеренно не использует create(): тот при любой ошибке удаляет пользователя из панели.
+        """
+        existing: SubscriptionDto = await self._subscriptions.get_subscription(tg_id=tg_id)
+        now = datetime.now(timezone.utc)
+
+        if existing is not None:
+            if not existing.isActive:
+                return False
+            expires_at = max(existing.expireAt, now) + timedelta(days=days)
+            await self._vpn_panel.renew(username=str(tg_id), expires_at=expires_at)
+            await self._subscriptions.set_subscription_expiry(existing.uuid, expires_at)
+            return True
+
+        # Подписки нет - создаём на бонусные дни. Если в панели такой пользователь уже есть,
+        # create() выбросит ошибку и мы ничего не тронем.
+        total_gb = 536870912000
+        user = await self._vpn_panel.create(
+            username=str(tg_id),
+            expire_at=now + timedelta(days=days),
+            telegram_id=tg_id,
+            traffic_limit_bytes=total_gb,
+        )
+        dto = await self._subscriptions.add_subscription(
+            tg_id=tg_id,
+            sub_id=user.shortUuid,
+            email=user.shortUuid,
+            expires_at=user.expireAt,
+            total_gb=total_gb,
+        )
+        if dto is None:
+            await self._vpn_panel.remove(username=str(tg_id))
+            raise RuntimeError(f"Не удалось сохранить бонусную подписку tg_id={tg_id}")
+        return True
+
     async def delete(self, tg_id:int) -> bool:
         user: SubscriptionDto = await self._subscriptions.get_subscription(tg_id=tg_id)
         await self._vpn_panel.remove(username=str(tg_id))

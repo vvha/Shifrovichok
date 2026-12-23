@@ -1,6 +1,6 @@
 import logging
 
-from fastapi import Request, HTTPException, APIRouter
+from fastapi import Request, HTTPException, APIRouter, Query
 
 from backend.api.BaseModels.Payments import PaymentCreateRequest, PaymentStatusUpdate, PaymentOperationPayload
 from backend.services.interfaces import IDBManager
@@ -9,6 +9,29 @@ router = APIRouter(prefix="/payments", tags=["Payments"])
 
 logger = logging.getLogger("Payments Router")
 logger.setLevel(logging.INFO)
+
+
+@router.get("/user/{tg_id}")
+async def get_user_payments(
+        tg_id: int, request: Request,
+        page: int = Query(0, ge=0), per_page: int = Query(6, ge=1, le=20),
+):
+    db: IDBManager = request.app.state.db
+    try:
+        payments, page, pages = await db.get_client_payments(tg_id=tg_id, page=page, per_page=per_page)
+        return {"items": payments, "page": page, "pages": pages}
+    except Exception as e:
+        logger.error(f"Payments list error: {e}")
+        raise HTTPException(status_code=500, detail=f"{str(e)}")
+
+
+@router.get("/user/{tg_id}/{payment_id}")
+async def get_user_payment(tg_id: int, payment_id: int, request: Request):
+    db: IDBManager = request.app.state.db
+    payment = await db.get_client_payment(tg_id=tg_id, payment_id=payment_id)
+    if payment is None:
+        raise HTTPException(status_code=404, detail="Payment not found")
+    return payment
 
 
 @router.post("")
@@ -77,6 +100,13 @@ async def mark_payment_fulfilled(transaction_id: str, request: Request):
         found = await db.mark_payment_fulfilled(transaction_id)
         if not found:
             raise HTTPException(status_code=404, detail="Payment not found")
+
+        # Услуга выдана - начисляем бонус пригласившему. Его ошибка не должна ломать оплату.
+        try:
+            await request.app.state.referrals.reward_for_payment(transaction_id)
+        except Exception as e:
+            logger.error(f"Referral reward error (transaction={transaction_id}): {e}")
+
         return {"status": "ok"}
     except HTTPException:
         raise

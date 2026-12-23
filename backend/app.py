@@ -11,6 +11,7 @@ from backend.scheduledtasks.expiring import ExpiringTaskHandler
 from backend.scheduledtasks.db_dump import DbDumpTaskHandler
 from .services import DBManager
 from .services.SubscriptionService import SubscriptionService
+from .services.ReferralService import ReferralService
 from .services.TgBot import TgBot
 from .services.vpn_management.RemnawaveClient import RemnawaveClient
 
@@ -57,6 +58,7 @@ async def lifespan(app: FastAPI):
 
     print("Subscription Service is started")
     app.state.sub_service = sub_service
+    app.state.referrals = ReferralService(db=container.database, sub_service=sub_service)
     app.state.db = container.database
     app.state.config = config
     app.state.tg_bot = container.tg_bot

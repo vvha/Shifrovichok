@@ -5,6 +5,8 @@ from aiogram.types import ReplyMarkupUnion
 import bot.handlers.start as start
 import bot.handlers.subscription as subscription
 import bot.handlers.admin as admin
+import bot.handlers.payments as payments
+import bot.handlers.referral as referral
 import bot.safe_funcs as safe_func
 import logging
 import os
@@ -47,6 +49,8 @@ class BotManager:
         self.dp.include_router(start.router)
         self.dp.include_router(subscription.router)
         self.dp.include_router(admin.router)
+        self.dp.include_router(payments.router)
+        self.dp.include_router(referral.router)
 
     async def start(self):
         self.logger.info("Deleting webhook...")

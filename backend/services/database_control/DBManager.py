@@ -1,11 +1,11 @@
 import logging
 from datetime import datetime, timedelta, UTC
 from typing import Dict, Any
-from sqlalchemy import select, update, or_
+from sqlalchemy import select, update, or_, func
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import *
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
-from backend.services.database_control.models import Clients, VPNSubscriptions, Notifications, Payment, Tariffs
+from backend.services.database_control.models import Clients, VPNSubscriptions, Notifications, Payment, Tariffs, ReferralReward
 from backend.services.interfaces import IDBManager, SubscriptionPeriod, SubscriptionStatus, ExpiringSubscriptionDto
 from backend.services.interfaces import SubscriptionDto, PaymentDto, TariffDto
 
@@ -781,3 +781,181 @@ class DBManager(IDBManager):
             await session.commit()
             await session.refresh(tariff)
             return self._tariff_dto(tariff)
+
+    # ============================ История платежей ============================
+
+    async def get_client_payments(self, tg_id: int, page: int, per_page: int) -> tuple[list[PaymentDto], int, int]:
+        """
+        Страница платежей клиента, новые сверху. Неоплаченные ссылки (pending) не показываем.
+        Возвращает (платежи, номер страницы с нуля, всего страниц).
+        """
+        conditions = (Clients.tg_id == tg_id, Payment.status != "pending")
+        async with self.SessionLocal() as session:
+            total = (await session.execute(
+                select(func.count(Payment.id)).join(Clients, Payment.client_id == Clients.id).where(*conditions)
+            )).scalar_one()
+
+            pages = max(1, -(-total // per_page))
+            page = min(max(page, 0), pages - 1)
+
+            payments = (await session.execute(
+                select(Payment)
+                .join(Clients, Payment.client_id == Clients.id)
+                .where(*conditions)
+                .order_by(Payment.issued_at.desc(), Payment.id.desc())
+                .offset(page * per_page)
+                .limit(per_page)
+            )).scalars().all()
+
+            return [self._payment_dto(p, tg_id) for p in payments], page, pages
+
+    async def get_client_payment(self, tg_id: int, payment_id: int) -> PaymentDto | None:
+        """Платёж по id, только если он принадлежит клиенту tg_id."""
+        async with self.SessionLocal() as session:
+            payment = (await session.execute(
+                select(Payment)
+                .join(Clients, Payment.client_id == Clients.id)
+                .where(Payment.id == payment_id, Clients.tg_id == tg_id)
+            )).scalar_one_or_none()
+            return self._payment_dto(payment, tg_id) if payment else None
+
+    # ============================ Рефералы ============================
+
+    async def add_referred_client(self, tg_id: int, referrer_tg_id: int) -> int:
+        """
+        Создаёт клиента с пригласившим. Уже существующему клиенту пригласивший не назначается.
+        """
+        async with self.SessionLocal() as session:
+            referrer_id = None
+            if referrer_tg_id != tg_id:
+                referrer_id = (await session.execute(
+                    select(Clients.id).where(Clients.tg_id == referrer_tg_id)
+                )).scalar_one_or_none()
+
+            await session.execute(
+                insert(Clients)
+                .values(tg_id=tg_id, referrer_id=referrer_id, created_at=datetime.now(UTC))
+                .on_conflict_do_nothing(index_elements=["tg_id"])
+            )
+            await session.commit()
+        return await self.get_client(tg_id=tg_id)
+
+    async def add_referral_reward(self, transaction_id: str, days_per_month: int) -> int | None:
+        """
+        Записывает бонус за выданную подписку. Повторный вызов по тому же платежу ничего не делает.
+        Возвращает tg_id пригласившего, если бонус записан сейчас.
+        """
+        async with self.SessionLocal() as session:
+            row = (await session.execute(
+                select(Payment, Clients.referrer_id)
+                .join(Clients, Payment.client_id == Clients.id)
+                .where(Payment.transaction_id == transaction_id)
+            )).one_or_none()
+            if row is None:
+                return None
+
+            payment, referrer_id = row
+            if referrer_id is None or payment.status != "confirmed" or payment.operation_type != "subscription":
+                return None
+
+            # Бонус даём только за месяцы. Тарифы в днях/неделях засчитывают реферала с 0 дней.
+            unit, _, num = str((payment.operation_data or {}).get("plan", "")).partition("_")
+            days = int(num) * days_per_month if unit == "MONTH" and num.isdigit() else 0
+
+            created = (await session.execute(
+                insert(ReferralReward)
+                .values(
+                    referrer_id=referrer_id,
+                    referred_id=payment.client_id,
+                    payment_id=payment.id,
+                    days=days,
+                    status="pending" if days else "applied",
+                    created_at=datetime.now(UTC),
+                )
+                .on_conflict_do_nothing(index_elements=["payment_id"])
+                .returning(ReferralReward.id)
+            )).scalar_one_or_none()
+            await session.commit()
+            if created is None:
+                return None
+
+            return (await session.execute(
+                select(Clients.tg_id).where(Clients.id == referrer_id)
+            )).scalar_one_or_none()
+
+    async def claim_pending_rewards(self, referrer_tg_id: int) -> tuple[list[int], int]:
+        """Атомарно забирает ожидающие бонусы, чтобы не начислить их дважды. Возвращает (id, дней всего)."""
+        async with self.SessionLocal() as session:
+            rows = (await session.execute(
+                update(ReferralReward)
+                .where(
+                    ReferralReward.status == "pending",
+                    ReferralReward.referrer_id == select(Clients.id).where(Clients.tg_id == referrer_tg_id).scalar_subquery(),
+                    ReferralReward.payment_id.in_(select(Payment.id).where(Payment.is_returned.is_(False))),
+                )
+                .values(status="applied", applied_at=datetime.now(UTC))
+                .returning(ReferralReward.id, ReferralReward.days)
+            )).all()
+            await session.commit()
+            return [r.id for r in rows], sum(r.days for r in rows)
+
+    async def release_rewards(self, reward_ids: list[int]) -> None:
+        """Возвращает бонусы в ожидание, если начислить дни не получилось."""
+        async with self.SessionLocal() as session:
+            await session.execute(
+                update(ReferralReward)
+                .where(ReferralReward.id.in_(reward_ids))
+                .values(status="pending", applied_at=None)
+            )
+            await session.commit()
+
+    async def set_subscription_expiry(self, sub_uuid: str, expires_at: datetime) -> None:
+        """Меняет только дату окончания, не трогая трафик и автопродление."""
+        async with self.SessionLocal() as session:
+            await session.execute(
+                update(VPNSubscriptions)
+                .where(VPNSubscriptions.sub_id == sub_uuid)
+                .values(expires_at=expires_at, updated_at=datetime.now(UTC))
+            )
+            await session.commit()
+
+    async def get_referral_stats(self, tg_id: int) -> dict:
+        async with self.SessionLocal() as session:
+            client_id = (await session.execute(
+                select(Clients.id).where(Clients.tg_id == tg_id)
+            )).scalar_one_or_none()
+            if client_id is None:
+                return {"invited": 0, "paid": 0, "active": 0, "earned_days": 0, "pending_days": 0}
+
+            invited = (await session.execute(
+                select(func.count(Clients.id)).where(Clients.referrer_id == client_id)
+            )).scalar_one()
+
+            # Оплаты с чарджбеком не учитываются
+            valid = (ReferralReward.referrer_id == client_id, Payment.is_returned.is_(False))
+            paid_ids = select(ReferralReward.referred_id).join(Payment, Payment.id == ReferralReward.payment_id).where(*valid)
+
+            paid = (await session.execute(
+                select(func.count(Clients.id)).where(Clients.id.in_(paid_ids))
+            )).scalar_one()
+            active = (await session.execute(
+                select(func.count(func.distinct(VPNSubscriptions.uid))).where(
+                    VPNSubscriptions.uid.in_(paid_ids),
+                    VPNSubscriptions.is_active.is_(True),
+                    VPNSubscriptions.expires_at > datetime.now(UTC),
+                )
+            )).scalar_one()
+            days = dict((await session.execute(
+                select(ReferralReward.status, func.sum(ReferralReward.days))
+                .join(Payment, Payment.id == ReferralReward.payment_id)
+                .where(*valid)
+                .group_by(ReferralReward.status)
+            )).all())
+
+            return {
+                "invited": invited,
+                "paid": paid,
+                "active": active,
+                "earned_days": int(days.get("applied", 0)),
+                "pending_days": int(days.get("pending", 0)),
+            }

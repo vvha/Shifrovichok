@@ -11,7 +11,10 @@ router = APIRouter(
 async def create_clients(client: Client, request: Request, response: Response):
     try:
         sub_service: SubscriptionService = request.app.state.sub_service
-        client_id = await sub_service.get_or_create_client(client.tg_id)
+        if client.referrer_tg_id is not None:
+            client_id = await request.app.state.db.add_referred_client(client.tg_id, client.referrer_tg_id)
+        else:
+            client_id = await sub_service.get_or_create_client(client.tg_id)
         return {"tg_id": client_id}
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"{str(e)}")

@@ -772,6 +772,39 @@ class IDBManager(ABC):
         """Обновляет тариф. None, если не найден; IntegrityError при конфликте unique."""
         raise NotImplementedError
 
+    @abstractmethod
+    async def get_client_payments(self, tg_id: int, page: int, per_page: int) -> tuple[list[PaymentDto], int, int]:
+        raise NotImplementedError
+
+    @abstractmethod
+    async def get_client_payment(self, tg_id: int, payment_id: int) -> PaymentDto | None:
+        raise NotImplementedError
+
+    @abstractmethod
+    async def add_referred_client(self, tg_id: int, referrer_tg_id: int) -> int:
+        raise NotImplementedError
+
+    @abstractmethod
+    async def add_referral_reward(self, transaction_id: str, days_per_month: int) -> int | None:
+        raise NotImplementedError
+
+    @abstractmethod
+    async def claim_pending_rewards(self, referrer_tg_id: int) -> tuple[list[int], int]:
+        raise NotImplementedError
+
+    @abstractmethod
+    async def release_rewards(self, reward_ids: list[int]) -> None:
+        raise NotImplementedError
+
+    @abstractmethod
+    async def set_subscription_expiry(self, sub_uuid: str, expires_at: datetime) -> None:
+        raise NotImplementedError
+
+    @abstractmethod
+    async def get_referral_stats(self, tg_id: int) -> dict:
+        raise NotImplementedError
+
+
 class IVPNManager(ABC):
 
     @abstractmethod
