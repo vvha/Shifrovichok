@@ -7,6 +7,7 @@ logger = logging.getLogger(__name__)
 
 
 class TributePayment(IPayment):
+    payment_system = "tribute"
 
     def __init__(self, url: str, secret_token: str):
         self.backend_url = url
@@ -24,30 +25,16 @@ class TributePayment(IPayment):
 
             self.logger.info(f"Pending new subscription: {payload}")
             response = await client.post(url=f"{self.backend_url}/subscriptions", json=payload)
-            if response.status_code == 200:
+            if response is not None and response.status_code == 200:
                 self.logger.info(f"Renew subscription success.")
                 return response.json()
             else:
-                self.logger.error(f"Create subscription error. {response.status_code}")
+                self.logger.error("Create subscription error.")
                 return {}
 
     async def pend_update_sub(self, tg_id: int, expires_at: str = None, plan: str = None) -> dict:
-        async with self.client as client:
-            payload = {
-                "period": plan,
-                "tg_id": tg_id,
-                "auto_renew": True,
-            }
-
-            self.logger.info(f"Pending renew subscription: {payload}")
-            response = await client.put(url=f"{self.backend_url}/subscriptions", json=payload)
-            if response.status_code == 200:
-                self.logger.info(f"Renew subscription success.")
-                return response.json()
-            else:
-                self.logger.error(f"Renew subscription error. {response.status_code}")
-                return {}
-
+        # POST и продлевает, и создаёт: продление не упадёт, если подписку успели удалить
+        return await self.pend_new_sub(tg_id=tg_id, plan=plan)
 
     async def pend_cancel(self, tg_id: int) -> bool:
         async with self.client as client:
@@ -58,11 +45,11 @@ class TributePayment(IPayment):
             }
             response = await client.put(url=f"{self.backend_url}/subscriptions", json=payload)
 
-            if response.status_code == 200:
+            if response is not None and response.status_code == 200:
                 self.logger.info(f"Delete subscription success.")
                 return True
             else:
-                self.logger.error(f"Delete subscription error. {response.status_code}")
+                self.logger.error("Delete subscription error.")
                 return False
 
     async def pend_trial(self, tg_id: int, expires_at: str = None, plan: str = None) -> dict:
@@ -75,11 +62,11 @@ class TributePayment(IPayment):
 
             self.logger.info(f"Pending new subscription: {payload}")
             response = await client.post(url=f"{self.backend_url}/subscriptions", json=payload)
-            if response.status_code == 200:
+            if response is not None and response.status_code == 200:
                 self.logger.info(f"Renew subscription success.")
                 return response.json()
             else:
-                self.logger.error(f"Create subscription error. {response.status_code}")
+                self.logger.error("Create subscription error.")
                 return {}
 
     async def pend_adding_traffic(self, tg_id: int, total_gb: int) -> dict:
@@ -87,18 +74,3 @@ class TributePayment(IPayment):
 
     async def pend_reset_traffic(self, tg_id: int) -> bool:
         pass
-
-    async def register_payment(
-            self, tg_id: int, transaction_id: str, price: float,
-            operation_type: str, operation_data: dict,
-    ) -> dict:
-        return {}
-
-    async def report_payment_status(
-            self, transaction_id: str, status: str,
-            payload: str | None, raw: dict,
-    ) -> dict:
-        return {}
-
-    async def mark_payment_fulfilled(self, transaction_id: str) -> bool:
-        return False

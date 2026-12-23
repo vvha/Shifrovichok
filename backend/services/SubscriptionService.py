@@ -5,7 +5,7 @@ from typing import Any, List, Optional
 
 from backend.services.TgBot import TgBot, Client
 from backend.services.interfaces import SubscriptionPeriod, SubscriptionDto, IDBManager, ExpiringSubscriptionDto, \
-    DeviceDto, DevicesListDto
+    DeviceDto, DevicesListDto, SubscriptionStatus
 from backend.services.vpn_management.RemnawaveClient import RemnawaveClient
 from backend.utils import dt
 
@@ -41,10 +41,31 @@ class SubscriptionService:
         self.logger.debug("existing")
         self.logger.debug(existing)
 
-        if existing is not None and existing.isActive:
+        if existing is None:
+            self.logger.debug("creating..")
+            return await self.create(tg_id, expires_at, period, auto_renew, total_gb=536870912000)
+        if existing.isActive:
             return await self.renew(existing, expires_at, period, auto_renew)
-        self.logger.debug("creating..")
-        return await self.create(tg_id, expires_at, period, auto_renew, total_gb=536870912000)
+        return await self._extend_disabled(existing, expires_at, period)
+
+    async def _extend_disabled(
+        self,
+        existing: SubscriptionDto,
+        expires_at: str | None,
+        period: SubscriptionPeriod | None,
+    ) -> SubscriptionDto:
+        """
+        Продлевает срок заблокированной подписки, не снимая блокировку:
+        оплаченное время не теряется, а разблокировать решает администратор.
+        """
+        new_expires = self._resolve_expiry(existing.expireAt, expires_at, period)
+        await self._vpn_panel.update(
+            username=str(existing.tgId),
+            expireAt=new_expires,
+            status=SubscriptionStatus.DISABLED,
+        )
+        await self._subscriptions.set_subscription_expiry(existing.uuid, new_expires)
+        return await self._subscriptions.get_subscription(existing.tgId)
 
     async def renew(
         self,
@@ -77,74 +98,52 @@ class SubscriptionService:
         total_gb: int
     ) -> SubscriptionDto | None:
         new_expires = self._resolve_expiry(None, expires_at, period)
-        # 1. Создаём в панели
+        # 1. Создаём в панели. Если не получилось, ничего не удаляем:
+        # пользователь мог существовать там и до этого вызова.
+        user = await self._vpn_panel.create(
+            username=str(tg_id),
+            expire_at=new_expires,
+            telegram_id=tg_id,
+            traffic_limit_bytes=total_gb
+        )
+        # 2. Пишем в БД. Если не записалось - компенсируем удалением только что созданного.
         try:
-            self.logger.debug("trying to create..")
-            user = await self._vpn_panel.create(
-                username=str(tg_id),
-                expire_at=new_expires,
-                telegram_id=tg_id,
-                traffic_limit_bytes=total_gb
+            dto = await self._subscriptions.add_subscription(
+                tg_id=tg_id,
+                sub_id=user.shortUuid,
+                email=user.shortUuid,
+                expires_at=user.expireAt,
+                auto_renew=auto_renew,
+                total_gb=total_gb
             )
-            # 2. Пишем в БД. Если упадёт — компенсируем удалением из панели.
-            try:
-                dto = await self._subscriptions.add_subscription(
-                    tg_id=tg_id,
-                    sub_id=user.shortUuid,
-                    email=user.shortUuid,
-                    expires_at=user.expireAt,
-                    auto_renew=auto_renew,
-                    total_gb=total_gb
-                )
-                return dto
-            except Exception:
-                print("error")
-                response: bool = await self._vpn_panel.remove(username=str(tg_id))
-                if response:
-                    raise
-                else:
-                    self.logger.critical("Ошибка добавления пользователя в БД. ПОЛЬЗОВАТЕЛЬ НЕ УДАЛИЛСЯ С ПАНЕЛИ")
-                    raise
+            if dto is None:
+                raise RuntimeError(f"Не удалось сохранить подписку tg_id={tg_id}")
+            return dto
         except Exception:
-            response: bool = await self._vpn_panel.remove(username=str(tg_id))
-
+            try:
+                await self._vpn_panel.remove(username=str(tg_id))
+            except Exception:
+                self.logger.critical(f"Ошибка добавления в БД. ПОЛЬЗОВАТЕЛЬ {tg_id} НЕ УДАЛИЛСЯ С ПАНЕЛИ")
+            raise
 
     async def grant_bonus_days(self, tg_id: int, days: int) -> bool:
-        """
-        Начисляет бонусные дни. False - подписка заблокирована, бонус остаётся ждать.
-
-        Намеренно не использует create(): тот при любой ошибке удаляет пользователя из панели.
-        """
+        """Начисляет бонусные дни. False - подписка заблокирована, бонус остаётся ждать."""
         existing: SubscriptionDto = await self._subscriptions.get_subscription(tg_id=tg_id)
         now = datetime.now(timezone.utc)
 
-        if existing is not None:
-            if not existing.isActive:
-                return False
-            expires_at = max(existing.expireAt, now) + timedelta(days=days)
-            await self._vpn_panel.renew(username=str(tg_id), expires_at=expires_at)
-            await self._subscriptions.set_subscription_expiry(existing.uuid, expires_at)
+        if existing is None:
+            # Подписки нет - создаём на бонусные дни
+            await self.create(
+                tg_id, (now + timedelta(days=days)).isoformat(), None,
+                auto_renew=False, total_gb=536870912000,
+            )
             return True
+        if not existing.isActive:
+            return False
 
-        # Подписки нет - создаём на бонусные дни. Если в панели такой пользователь уже есть,
-        # create() выбросит ошибку и мы ничего не тронем.
-        total_gb = 536870912000
-        user = await self._vpn_panel.create(
-            username=str(tg_id),
-            expire_at=now + timedelta(days=days),
-            telegram_id=tg_id,
-            traffic_limit_bytes=total_gb,
-        )
-        dto = await self._subscriptions.add_subscription(
-            tg_id=tg_id,
-            sub_id=user.shortUuid,
-            email=user.shortUuid,
-            expires_at=user.expireAt,
-            total_gb=total_gb,
-        )
-        if dto is None:
-            await self._vpn_panel.remove(username=str(tg_id))
-            raise RuntimeError(f"Не удалось сохранить бонусную подписку tg_id={tg_id}")
+        expires_at = max(existing.expireAt, now) + timedelta(days=days)
+        await self._vpn_panel.renew(username=str(tg_id), expires_at=expires_at)
+        await self._subscriptions.set_subscription_expiry(existing.uuid, expires_at)
         return True
 
     async def delete(self, tg_id:int) -> bool:

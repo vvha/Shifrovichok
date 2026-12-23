@@ -25,10 +25,17 @@ STATUSES = {
     "disputed": ("⚠️", "Оспаривается"),
 }
 PAYMENT_METHODS = {2: "СБП / QR-код", 10: "Банковская карта"}
+CURRENCIES = {"rub": "₽", "usd": "$", "eur": "€"}
 
 
 def _date(value: datetime) -> str:
     return value.astimezone(MSK).strftime("%d.%m.%Y %H:%M")
+
+
+def _price(payment: Payment) -> str:
+    # У платежей Platega валюта не записана - это рубли
+    currency = payment.operationData.get("currency") or "rub"
+    return f"{payment.price:g} {CURRENCIES.get(currency, currency.upper())}"
 
 
 def _status(payment: Payment) -> tuple[str, str]:
@@ -38,15 +45,14 @@ def _status(payment: Payment) -> tuple[str, str]:
 def _title(payment: Payment) -> str:
     if payment.operationType == "reset-traffic":
         return "Сброс трафика"
-    try:
-        return f"Подписка, {plan_label(payment.operationData['plan'])}"
-    except (KeyError, ValueError):
-        return "Подписка"
+    name = "Подарочная подписка" if payment.operationData.get("type") == "gift" else "Подписка"
+    plan = payment.operationData.get("plan")
+    return f"{name}, {plan_label(plan)}" if plan else name
 
 
 def _button_label(payment: Payment) -> str:
     day = payment.issuedAt.astimezone(MSK).strftime("%d.%m.%y")
-    return f"{_status(payment)[0]} {day} · {payment.price:g} ₽ · {_title(payment).removeprefix('Подписка, ')}"
+    return f"{_status(payment)[0]} {day} · {_price(payment)} · {_title(payment).removeprefix('Подписка, ')}"
 
 
 def _details(payment: Payment) -> str:
@@ -55,13 +61,16 @@ def _details(payment: Payment) -> str:
         "<b>🧾 ИНФОРМАЦИЯ О ПЛАТЕЖЕ</b>",
         "",
         f"├ Услуга: <b>{escape(_title(payment))}</b>",
-        f"├ Сумма: <b>{payment.price:g} ₽</b>",
+        f"├ Сумма: <b>{escape(_price(payment))}</b>",
         f"├ Статус: {icon} {escape(status)}",
         f"├ Создан: {_date(payment.issuedAt)} МСК",
     ]
     if payment.completedAt:
         lines.append(f"├ Оплачен: {_date(payment.completedAt)} МСК")
-    method = PAYMENT_METHODS.get(payment.operationData.get("method"))
+    if payment.transactionId.startswith("tribute-"):
+        method = "Tribute"
+    else:
+        method = PAYMENT_METHODS.get(payment.operationData.get("method"))
     if method:
         lines.append(f"├ Способ: {method}")
     lines.append(f"└ Номер: <code>{escape(payment.transactionId)}</code>")

@@ -13,17 +13,28 @@ class HTTPClient:
         self.timeout = timeout
         self._client: Optional[httpx.AsyncClient] = None
 
+    def _get_client(self) -> httpx.AsyncClient:
+        if self._client is None or self._client.is_closed:
+            self._client = httpx.AsyncClient(
+                base_url=self.base_url,
+                timeout=self.timeout,
+                # Простаивающее соединение закрываем раньше, чем это сделает uvicorn (5 с)
+                limits=httpx.Limits(max_keepalive_connections=10, keepalive_expiry=3)
+            )
+            # Заголовок устанавливается один раз при создании клиента
+            self._client.headers.update({"X-Secret-Token": self.secret_token})
+        return self._client
+
+    # Один экземпляр HTTPClient обслуживает все апдейты бота одновременно, поэтому
+    # выход из `async with` не закрывает соединения: ими могут пользоваться другие.
     async def __aenter__(self):
-        self._client = httpx.AsyncClient(
-            base_url=self.base_url,
-            timeout=self.timeout,
-            limits=httpx.Limits(max_keepalive_connections=10)
-        )
-        # Заголовок устанавливается один раз при создании клиента
-        self._client.headers.update({"X-Secret-Token": self.secret_token})
+        self._get_client()
         return self
 
     async def __aexit__(self, exc_type, exc_val, exc_tb):
+        pass
+
+    async def aclose(self) -> None:
         if self._client:
             await self._client.aclose()
 
@@ -37,19 +48,13 @@ class HTTPClient:
             timeout: Optional[int] = None
     ) -> httpx.Response | None:
         """Универсальный метод для всех запросов"""
-        if not self._client:
-            raise RuntimeError("Client not initialized. Use 'async with' context manager.")
-
         try:
-            # Можно добавить дополнительные заголовки для конкретного запроса
-            if headers:
-                self._client.headers.update(headers)
-
-            response = await self._client.request(
+            response = await self._get_client().request(
                 method=method,
                 url=url,
                 json=json,
                 params=params,
+                headers=headers,  # только для этого запроса
                 timeout=timeout or self.timeout
             )
 

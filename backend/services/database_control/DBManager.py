@@ -857,6 +857,9 @@ class DBManager(IDBManager):
             payment, referrer_id = row
             if referrer_id is None or payment.status != "confirmed" or payment.operation_type != "subscription":
                 return None
+            # Подарок: неизвестно, платил ли сам реферал, поэтому бонуса нет
+            if (payment.operation_data or {}).get("type") == "gift":
+                return None
 
             # Бонус даём только за месяцы. Тарифы в днях/неделях засчитывают реферала с 0 дней.
             unit, _, num = str((payment.operation_data or {}).get("plan", "")).partition("_")

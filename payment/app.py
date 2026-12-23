@@ -121,22 +121,96 @@ async def create_payment(data: CreatePaymentRequest):
         logger.error(f"create_payment error: {e}")
         raise HTTPException(status_code=500, detail="Some Error")
 
+# Периоды Tribute -> наши тарифы
+TRIBUTE_PLANS = {
+    "weekly": "WEEKS_1",
+    "monthly": "MONTH_1",
+    "quarterly": "MONTH_3",
+    "halfyearly": "MONTH_6",
+    "semiannual": "MONTH_6",
+}
+
+
+async def notify_bot(path: str, payload: dict) -> None:
+    async with HTTPClient(base_url=config.BOT_URL, secret_token=config.BOT_X_SECRET_KEY) as client:
+        await client.post(url=f"{config.BOT_URL}/{path}", json=payload)
+
+
+async def notify_admin(message: str) -> None:
+    await notify_bot("admin_notify", {"message": message})
+
+
+def blocked_payment_message(tg_id: int) -> str:
+    return (f"Оплата от заблокированного пользователя {tg_id}: срок продлён, блокировка сохранена. "
+            f"Разблокировать: /enable {tg_id}")
+
+
+async def process_tribute_payment(tribute: TributePayment, data: dict, tg_id: int) -> dict:
+    """
+    Учитывает оплату и выдаёт подписку ровно один раз.
+    Ответ не 2xx заставляет Tribute повторить вебхук.
+    """
+    payload = data["payload"]
+    plan = TRIBUTE_PLANS.get(payload.get("period"))
+    # transaction_id уникален для каждого списания. Запасной ключ не меняется между повторами.
+    transaction_id = "tribute-" + str(
+        payload.get("transaction_id")
+        or f"{payload.get('subscription_id')}-{tg_id}-{payload.get('expires_at')}"
+    )
+
+    registered = await tribute.register_payment(
+        tg_id=tg_id,
+        transaction_id=transaction_id,
+        price=payload["amount"] / 100,  # Tribute присылает копейки/центы
+        operation_type="subscription",
+        operation_data={
+            "plan": plan,
+            "currency": str(payload.get("currency", "")).lower(),
+            "type": payload.get("type", "regular"),
+        },
+    )
+    report = registered and await tribute.report_payment_status(
+        transaction_id=transaction_id, status="CONFIRMED", payload=None, raw=data
+    )
+    if not report:
+        raise HTTPException(status_code=503, detail="Payment storage unavailable")
+    if not report.get("process"):
+        logger.info(f"Tribute duplicate skipped: {transaction_id}")
+        return {"status": "ok"}
+
+    if plan is None:
+        await notify_admin(f"Tribute: неизвестный период '{payload.get('period')}' у оплаты "
+                           f"{transaction_id} (tg_id={tg_id}). Подписку выдайте вручную.")
+        return {"status": "unsupported_period"}
+
+    response = await tribute.pend_new_sub(tg_id=tg_id, plan=plan)
+    if not response:
+        await notify_admin(f"Tribute: не удалось выдать подписку по оплате {transaction_id} (tg_id={tg_id})")
+        raise HTTPException(status_code=502, detail="Subscription issuance failed")
+
+    # Отмечаем до уведомлений: Tribute ждёт ответ не дольше 10 секунд
+    if not await tribute.mark_payment_fulfilled(transaction_id):
+        await notify_admin(f"Tribute: подписка выдана, но платёж {transaction_id} не отмечен выданным")
+
+    if response.get("isActive") is False:
+        await notify_admin(blocked_payment_message(tg_id))
+    else:
+        path = "issued_sub" if data["name"] == "new_subscription" else "renew"
+        await notify_bot(path, {"tgId": tg_id, "expireAt": response.get("expireAt")})
+    return {"status": "ok"}
+
+
 @app.post(config.TRIBUTE_WEBHOOK_PATH)
 async def tribute_webhook(request: Request):
 
     tg_id = 0
 
-    bot_client = HTTPClient(base_url=config.BOT_URL, secret_token=config.BOT_X_SECRET_KEY)
-
     try:
-        payload = await request.body()
-        tribute: IPayment = TributePayment(url=config.BACKEND_URL, secret_token=config.BACKEND_X_SECRET_KEY)
-
-        logger.info(f"{type(config.REQUIRE_AUTH)} - {config.REQUIRE_AUTH}")
+        body = await request.body()
 
         if config.REQUIRE_AUTH:
             signature = request.headers.get("trbt-signature", "")
-            if not verify_signature(payload, signature):
+            if not verify_signature(body, signature):
                 logger.error("Verify failed")
                 raise HTTPException(status_code=401, detail="Invalid signature")
 
@@ -145,64 +219,34 @@ async def tribute_webhook(request: Request):
         if "test_event" in data:
             return {"test_event": "ok"}
 
+        name = data.get("name")
+        if name not in ("new_subscription", "renewed_subscription", "cancelled_subscription"):
+            return {"status": "ignored"}
+
         payload = data["payload"]
-        plan: str = ""
-        match payload["period"]:
-            case "monthly":
-                plan = "MONTH_1"
-            case "quarterly":
-                plan = "MONTH_3"
-            case "semiannual":
-                plan = "MONTH_6"
+        tg_id = int(payload.get("telegram_user_id") or 0)
+        if not tg_id:
+            await notify_admin(f"Tribute: событие {name} без Telegram ID, обработайте вручную")
+            return {"status": "ignored"}
 
-        tg_id = int(payload.get("telegram_user_id", 0))
-        match payload["type"]:
-            case "trial":
-                response = await tribute.pend_trial(
-                    tg_id=payload["telegram_user_id"],
-                    plan=plan
-                )
-                return {"status": response}
+        tribute = TributePayment(url=config.BACKEND_URL, secret_token=config.BACKEND_X_SECRET_KEY)
 
-        match data["name"]:
-            case "new_subscription":
-                response = await tribute.pend_new_sub(
-                    tg_id=payload["telegram_user_id"],
-                    plan=plan,
-                )
-                if response:
-                    async with bot_client as client:
-                        bot_payload = {
-                            "tgId": payload["telegram_user_id"],
-                            "expireAt": payload["expires_at"]
-                        }
-                        await client.post(url=f"{config.BOT_URL}/issued_sub", json=bot_payload)
-                return {"status": response}
-            case "renewed_subscription":
-                response = await tribute.pend_update_sub(
-                    tg_id=payload["telegram_user_id"],
-                    plan=plan,
-                )
-                if response:
-                    async with bot_client as client:
-                        bot_payload = {
-                            "tgId": payload["telegram_user_id"],
-                            "expireAt": payload["expires_at"]
-                        }
-                        await client.post(url=f"{config.BOT_URL}/renew", json=bot_payload)
+        if name == "cancelled_subscription":
+            return {"status": await tribute.pend_cancel(tg_id=tg_id)}
 
-                return {"status": response}
-            case "cancelled_subscription":
-                response = await tribute.pend_cancel(tg_id=payload["telegram_user_id"])
-                return {"status": response}
+        if payload.get("type") == "trial":
+            response = await tribute.pend_trial(tg_id=tg_id, plan=TRIBUTE_PLANS.get(payload.get("period")))
+            if not response:
+                await notify_admin(f"Tribute: не удалось выдать пробный период tg_id={tg_id}")
+            return {"status": "ok"}
+
+        return await process_tribute_payment(tribute, data, tg_id)
 
     except HTTPException:
         raise
     except Exception as e:
-        bot_client = HTTPClient(config.BOT_URL, config.BOT_X_SECRET_KEY)
-        async with bot_client as client:
-            bot_payload = {"message": f"Platega webhook processing error: {e} on tg_id={tg_id}"}
-            await client.post(url=f"{config.BOT_URL}/admin_notify", json=bot_payload)
+        logger.error(f"Tribute webhook processing error: {e}")
+        await notify_admin(f"Tribute webhook processing error: {e} on tg_id={tg_id}")
         raise HTTPException(status_code=500, detail=f"Tribute webhook processing error")
 
 
@@ -267,12 +311,15 @@ async def platega_webhook(request: Request):
                     response = await platega.pend_new_sub(tg_id=payload.tg_id, plan=payload.plan)
                     if not response:
                         raise Exception(f"Subscription issuance failed for transaction={transaction_id}")
-                    async with bot_client as client:
-                        bot_payload = {
-                            "tgId": payload.tg_id,
-                            "expireAt": response.get("expireAt")
-                        }
-                        await client.post(url=f"{config.BOT_URL}/renew", json=bot_payload)
+                    if response.get("isActive") is False:
+                        await notify_admin(blocked_payment_message(payload.tg_id))
+                    else:
+                        async with bot_client as client:
+                            bot_payload = {
+                                "tgId": payload.tg_id,
+                                "expireAt": response.get("expireAt")
+                            }
+                            await client.post(url=f"{config.BOT_URL}/renew", json=bot_payload)
                 case "reset-traffic":
                     response = await platega.pend_reset_traffic(tg_id=payload.tg_id)
                     if not response:

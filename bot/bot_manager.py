@@ -62,6 +62,7 @@ class BotManager:
         await self.dp.start_polling(self._bot)
 
     async def stop(self):
+        await self.dp["backend_client"].aclose()
         await self._bot.session.close()
 
     def get_bot(self):
