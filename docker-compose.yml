@@ -1,7 +1,7 @@
 services:
 
   db:
-    image: postgres:15-alpine
+    image: postgres:17-alpine
     container_name: db
     restart: always
     env_file:
@@ -11,7 +11,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB}
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      - pgdata:/var/lib/postgresql
       - ./init.sql:/docker-entrypoint-initdb.d/init.sql
     ports:
       - "0.0.0.0:6782:5432"
@@ -19,9 +19,9 @@ services:
       - shifrovichok-network
 
   backend:
-    # build:
-    #   context: .
-    #   dockerfile: backend/Dockerfile
+#     build:
+#       context: .
+#       dockerfile: backend/Dockerfile
     image: vvha/shifrovichok:backend
     container_name: backend
     depends_on:
@@ -38,9 +38,9 @@ services:
       - shifrovichok-network
 
   bot:
-    # build:
-    #   context: .
-    #   dockerfile: bot/Dockerfile
+#     build:
+#       context: .
+#       dockerfile: bot/Dockerfile
     image: vvha/shifrovichok:bot
     container_name: bot
     depends_on:

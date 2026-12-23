@@ -39,7 +39,9 @@ async def lifespan(app: FastAPI):
 
     await bot_manager.stop()
 
-app = FastAPI(lifespan=lifespan)
+app = FastAPI(
+    root_path="/bot",
+    lifespan=lifespan)
 
 app.include_router(router)
 

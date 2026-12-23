@@ -3,7 +3,9 @@ from datetime import datetime
 from dataclasses import dataclass, field
 from enum import Enum
 from abc import ABC, abstractmethod
+from uuid import UUID
 
+from pydantic import BaseModel, Field, ConfigDict
 
 
 class ServerStatus(Enum):
@@ -12,14 +14,19 @@ class ServerStatus(Enum):
     OFFLINE = "offline"
     ERROR = "error"
 
+class TrafficLimitStrategy(str, Enum):
+    MONTH_ROLLING = "MONTH_ROLLING"
+    MONTH="MONTH"
+    WEEK="WEEK"
+    DAY="DAY"
+    NO_RESET="NO_RESET"
 
-class SubscriptionStatus(Enum):
+class SubscriptionStatus(str, Enum):
     """Статус подписки"""
-    ACTIVE = "active"
-    EXPIRED = "expired"
-    DISABLED = "disabled"
-    PENDING = "pending"
-
+    ACTIVE = "ACTIVE"
+    LIMITED = "LIMITED"
+    DISABLED = "DISABLED"
+    EXPIRED = "EXPIRED"
 
 class SubscriptionPeriod(str, Enum):
 
@@ -63,7 +70,6 @@ class TrafficInfo:
     traffic_by_sub: int
     traffic_extended: int
 
-
 @dataclass
 class ServerInfo:
     """Информация о сервере"""
@@ -77,7 +83,7 @@ class ServerInfo:
 
 
 def default_factory(param):
-    pass
+    ...
 
 
 @dataclass
@@ -175,32 +181,134 @@ class SubscriptionUpdate:
     flow: str | None = None
     security: str | None = None
 
-    privateKey: str | None = None
-    publicKey: str | None = None
-    allowedIPs: list[str] | None = None
-    preSharedKey: str | None = None
 
-    keepAlive: int | None = None
-    secret: str | None = None
-    adTag: str | None = None
-    limitIp: int | None = None
+class InternalSquadDto(BaseModel):
+    uuid: str
+    name: str
 
-    totalGB: int | None = None
-    expiryTime: int | None = None
-    enable: bool | None = None
-    tgId: int | None = None
-
-    group: str | None = None
-    comment: str | None = None
-    reset: int | None = None
-
-    reverse: Any = None
-
-    externalLinks: list[Any] | None = None
-    inboundIds: list[int] | None = None
+class UserTrafficDto(BaseModel):
+    usedTrafficBytes: int
+    lifetimeUsedTrafficBytes: int
+    onlineAt: Optional[datetime] = None
+    firstConnectedAt: Optional[datetime] = None
+    lastConnectedNodeUuid: Optional[str] = None
 
 
-    usedTraffic: int | None = None
+class RemnawaveUserRequestDto(BaseModel):
+    username: str
+    expireAt: datetime | None = None
+    telegramId: int | None = None
+    hwidDeviceLimit: int | None = None
+    trafficLimitStrategy: str = TrafficLimitStrategy.MONTH_ROLLING
+    status: str = SubscriptionStatus.ACTIVE
+    trafficLimitBytes: int | None = None
+    externalSquadUuid: UUID | None = None
+    activeInternalSquads: list[UUID] | None = None
+
+class RemnawaveUserResponseDto(BaseModel):
+    id: int
+    shortUuid: str
+    username: str
+    status: str
+    trafficLimitBytes: int
+    trafficLimitStrategy: str
+    expireAt: datetime
+    telegramId: Optional[int] = None
+    email: Optional[str] = None
+    description: Optional[str] = None
+    tag: Optional[str] = None
+    hwidDeviceLimit: Optional[int] = None
+    externalSquadUuid: Optional[str] = None
+    trojanPassword: str
+    vlessUuid: str
+    ssPassword: str
+    lastTriggeredThreshold: int
+    subRevokedAt: Optional[datetime] = None
+    lastTrafficResetAt: Optional[datetime] = None
+    createdAt: datetime
+    updatedAt: datetime
+    subscriptionUrl: str
+    activeInternalSquads: list[InternalSquadDto] = Field(default_factory=list)
+    userTraffic: UserTrafficDto
+
+class DeviceDto(BaseModel):
+    """Элемент списка устройств."""
+
+    model_config = ConfigDict(
+        populate_by_name=True,
+        extra="ignore",
+    )
+
+    hwid: str = Field(..., description="HWID устройства")
+    user_id: int = Field(..., alias="userId", description="ID пользователя")
+    platform: Optional[str] = Field(..., description="Платформа")
+    os_version: Optional[str] = Field(..., alias="osVersion", description="Версия ОС")
+    device_model: Optional[str] = Field(..., alias="deviceModel", description="Модель устройства")
+    user_agent: Optional[str] = Field(..., alias="userAgent", description="User-Agent")
+    request_ip: Optional[str] = Field(..., alias="requestIp", description="IP запроса")
+    created_at: datetime = Field(..., alias="createdAt", description="Дата создания (RFC 3339)")
+    updated_at: datetime = Field(..., alias="updatedAt", description="Дата обновления (RFC 3339)")
+
+class DevicesListDto(BaseModel):
+    """DTO ответа со списком устройств."""
+
+    model_config = ConfigDict(
+        populate_by_name=True,
+        extra="ignore",
+    )
+
+    total: float = Field(..., description="Общее количество устройств")
+    devices: list[DeviceDto] = Field(..., description="Список устройств")
+
+class DeleteUserHwidDeviceBodyDto(BaseModel):
+    userId: int
+    hwid: str
+
+
+@dataclass
+class SubscriptionDto:
+    subId: int # id объекта модели VPNSubscriptions
+    clientId: int
+    tgId: int
+    username: str
+    uuid: str
+    expireAt: datetime
+    status: str = "NONE"
+    autoRenew: bool = False
+    isActive: bool = True
+
+
+
+@dataclass
+class ExpiringSubscriptionDto(SubscriptionDto):
+    lastNotify: datetime | None = None
+
+
+@dataclass
+class PaymentDto:
+    id: int
+    clientId: int
+    tgId: int
+    paymentSystem: str
+    transactionId: str
+    price: float
+    operationType: str
+    operationData: dict
+    status: str
+    issuedAt: datetime
+    updatedAt: datetime
+    providerPaymentId: str | None = None
+    completedAt: datetime | None = None
+    isReturned: bool = False
+    returnedAt: datetime | None = None
+
+
+@dataclass
+class TariffDto:
+    id: int
+    plan: str
+    price: float
+    name: str
 
 # ========== ИНТЕРФЕЙСЫ ==========
 
@@ -211,43 +319,41 @@ class IServerClient(ABC):
     @abstractmethod
     async def get_server_info(self) -> ServerInfo:
         """Получить информацию о сервере"""
-        pass
+        ...
 
     @abstractmethod
-    async def create_subscription(self, uid: str, sub_id: str, expiry_time: int, totalGB: int, user_tg_id: str = "", protocol: str = "vless",
-                                  remark: str = "") -> Subscription | None:
+    async def create_subscription(self, **params) -> Subscription | None:
         """Создать подписку на сервере"""
-        pass
+        ...
 
     @abstractmethod
-    async def get_subscription(self, subscription_id: str = "", tg_id=0) -> Subscription | None:
+    async def get_subscription(self, **params) -> Subscription | None:
         """Получить подписку по ID"""
-        pass
+        ...
 
     @abstractmethod
-    async def update_subscription(self, url: str, new_subscription: Subscription | SubscriptionUpdate, patch: bool = True) -> bool:
+    async def update_subscription(self, **params) -> bool:
         """Обновить подписку"""
-        pass
+        ...
 
     @abstractmethod
-    async def renew_subscription(self, subscription_id: str,  traffic_by_sub: int = 0, traffic_extended: int = 0,
-                                 expires_at: datetime = None, plan: SubscriptionPeriod = None) -> TrafficInfo | bool:
-        pass
+    async def renew_subscription(self, **params) -> TrafficInfo | bool:
+        ...
 
     @abstractmethod
-    async def disable_subscription(self, subscription_id: str) -> bool:
+    async def disable_subscription(self, **params) -> bool:
         """Отключить подписку"""
-        pass
+        ...
 
     @abstractmethod
     async def enable_subscription(self, subscription_id: str) -> bool:
         """Отключить подписку"""
-        pass
+        ...
 
 
     @abstractmethod
     async def delete_subscription(self, subscription_id: str) -> bool:
-        pass
+        ...
 
     @abstractmethod
     async def attach(self, uid: str, inbounds: list[int]) -> bool:
@@ -262,12 +368,12 @@ class IServerClient(ABC):
         pass
 
     @abstractmethod
-    async def detach_bulk(self, uidAr: list[str], inbounds: list[int]) -> bool:
+    async def detach_bulk(self, uidAr: list[str], inbounds: list[int]) -> bool | None:
         pass
 
     @abstractmethod
     async def reset_traffic(self, email:str) -> bool:
-        pass
+        ...
 
     @abstractmethod
     async def increase_traffic(self, uid: str, amount: int) -> int | None:
@@ -281,7 +387,7 @@ class IServerClient(ABC):
         pass
 
     @abstractmethod
-    async def set_traffic(self, email: str, total_bytes: int) -> bool:
+    async def set_traffic(self, email: str, total_bytes: int) -> bool | None:
         """
 
         :param email:
@@ -297,48 +403,48 @@ class IServerPool(ABC):
 
     @abstractmethod
     async def create_subscription(self, user_id: str, subId: str, expiry_time: int, totalGB: int) -> Subscription | None:
-        pass
+        ...
 
     @abstractmethod
     async def get_subscription(self, sub_id: str) -> Subscription:
-        pass
+        ...
 
     @abstractmethod
     async def renew_subscription(self, subId: str, traffic_by_sub: int, traffic_extended: int, expires_at: datetime | None = None,
                                  plan: SubscriptionPeriod | None = None) -> TrafficInfo:
-        pass
+        ...
 
     @abstractmethod
     async def remove_subscription(self, uid: str) -> bool:
-        pass
+        ...
 
     @abstractmethod
     async def disable_subscription(self, sub_id: str) -> bool:
-        pass
+        ...
 
     @abstractmethod
     async def enable_subscription(self, sub_id: str) -> bool:
-        pass
+        ...
 
     @abstractmethod
     async def add_server(self, name: str, clients_config: Dict[str, Any]) -> None:
         """Добавить сервер в пул"""
-        pass
+        ...
 
     @abstractmethod
     async def remove_server(self, name: str) -> None:
         """Удалить сервер из пула"""
-        pass
+        ...
 
     @abstractmethod
     def get_server(self, name: str) -> IServerClient:
         """Получить конкретный сервер"""
-        pass
+        ...
 
     @abstractmethod
     async def get_all_servers(self) -> List[IServerClient]:
         """Получить все серверы"""
-        pass
+        ...
 
     @abstractmethod
     async def increase_traffic(self, email: str, total_bytes: int) -> int | None:
@@ -372,77 +478,86 @@ class IServerPool(ABC):
                 - Warning: Если не удалось обновить трафик на конкретном сервере
                 - Error: Если не удалось обновить трафик ни на одном сервере
             """
-        pass
+        ...
 
     @abstractmethod
     async def set_traffic(self, email: str, total_bytes: int):
-        pass
+        ...
 
     @abstractmethod
     async def get_used_traffic(self, email: str) -> int:
-        pass
+        ...
 
 
 class ISubscriptionManager(ABC):
     """Интерфейс менеджера подписок"""
 
     @abstractmethod
-    async def create_subscription(self, user_id: str, sub_id: str, totalGB: int, expires_at: datetime = None,
-                                  plan: SubscriptionPeriod = None) ->  tuple[Subscription, int] | None:
+    async def create(self, user_id: str, sub_id: str, expires_at: datetime = None,
+                                  plan: SubscriptionPeriod = None, totalGB: int = 0) ->  tuple[Subscription, int] | None:
         """Создать подписку на оптимальном сервере"""
-        pass
+        ...
 
     @abstractmethod
-    async def renew_subscription(self, subscription_id: str, traffic_by_sub: int, traffic_extended: int, expires_at: datetime = None,
-                                 plan: SubscriptionPeriod = None) -> TrafficInfo | bool:
+    async def renew(self, username: str, expires_at: datetime, **params) -> TrafficInfo | SubscriptionDto | bool:
         """Продлить подписку"""
-        pass
+        ...
 
     @abstractmethod
-    async def remove_subscription(self, subscription_id: str) -> bool:
+    async def update(self, username: str, **params) -> bool:
+        '''
+
+        :param username:
+        :param params: use UpdateUserRequestDto
+        :return:
+        '''
+        ...
+
+    @abstractmethod
+    async def remove(self, username: str) -> bool:
         """Удалить подписку"""
-        pass
+        ...
 
     @abstractmethod
-    async def disable_subscription(self, subscription_id: str) -> bool:
+    async def disable(self, subscription_id: str) -> bool:
         """Отключить подписку"""
-        pass
+        ...
 
     @abstractmethod
-    async def enable_subscription(self, subscription_id: str) -> bool:
+    async def enable(self, subscription_id: str) -> bool:
         """Отключить подписку"""
-        pass
+        ...
 
     @abstractmethod
     async def get_user_subscriptions(self, user_id: int) -> List[Subscription]:
         """Получить все подписки пользователя со всех серверов"""
-        pass
+        ...
 
     @abstractmethod
-    async def get_subscription(self, subscription_id: str) -> Subscription:
+    async def get(self, subscription_id: str) -> Subscription:
         """Получить подписку по ID (ищет на всех серверах)"""
-        pass
+        ...
 
     @abstractmethod
     async def change_traffic(self, uid: str, add_gb: int) -> bool:
-        pass
+        ...
 
 
     @abstractmethod
-    async def attach(self, uid: str, inbounds: list[int], server_name:str) -> bool:
-        pass
+    async def attach(self, **params) -> bool:
+        ...
 
     @abstractmethod
-    async def attach_bulk(self, uidAr: list[str], inbounds: list[int], server_name:str) -> bool:
-        pass
+    async def attach_bulk(self, **params) -> bool:
+        ...
 
     @abstractmethod
-    async def detach(self, uid: str, inbounds: list[int], server_name:str) -> bool:
-        pass
+    async def detach(self, **params) -> bool:
+        ...
 
     @abstractmethod
-    async def detach_bulk(self, uidAr: list[str], inbounds: list[int], server_name:str) -> bool:
-        pass
+    async def detach_bulk(self, **params) -> bool:
+        ...
 
     @abstractmethod
     async def increase_traffic(self, email: str, total: int) -> int | None:
@@ -452,7 +567,7 @@ class ISubscriptionManager(ABC):
         :param total:
         :return: int(new totalGB) (in bytes)
         """
-        pass
+        ...
 
     @abstractmethod
     async def set_traffic(self, email: str, total: int) -> bool:
@@ -462,11 +577,11 @@ class ISubscriptionManager(ABC):
         :param total:
         :return: int(new totalGB) (in bytes)
         """
-        pass
+        ...
 
     @abstractmethod
     async def get_used_traffic(self, email: str) -> int:
-        pass
+        ...
 
 class IHealthChecker(ABC):
     """Интерфейс для проверки здоровья серверов"""
@@ -474,109 +589,118 @@ class IHealthChecker(ABC):
     @abstractmethod
     async def check_all_servers(self) -> Dict[str, ServerInfo]:
         """Проверить все серверы в пуле"""
-        pass
+        ...
 
     @abstractmethod
     async def check_server(self, name: str) -> ServerInfo:
         """Проверить конкретный сервер"""
-        pass
+        ...
 
     @abstractmethod
     async def start_monitoring(self, interval_seconds: int) -> None:
         """Запустить мониторинг серверов"""
-        pass
-
+        ...
 
 class IDBManager(ABC):
 
     @abstractmethod
     async def add_client(self, tg_id: int) -> int:
         """Добавляет нового клиента по tg_id, возвращает client.id"""
-        pass
+        raise NotImplementedError
 
     @abstractmethod
-    async def get_client(self, tg_id: int = None, client_id: int = None) -> int:
+    async def get_client(
+            self,
+            tg_id: int | None = None,
+            client_id: int | None = None,
+    ) -> int | None:
         """Получить клиента по TG ID или внутреннему ID."""
-        pass
+        raise NotImplementedError
 
     @abstractmethod
-    async def add_subscription(self, tg_id: int, sub_id: str, email: str, expires_at: datetime = None,
-                               plan: SubscriptionPeriod = None, auto_renew: bool = False, total_gb: int = 21474836480) -> int:
+    async def add_subscription(
+            self, tg_id: int, sub_id: str, email: str, expires_at: datetime = None,
+            plan: SubscriptionPeriod = None, auto_renew: bool = False, total_gb: int = 21474836480
+    ) -> SubscriptionDto | None:
         """Добавляет подписку и возвращает subscription.id"""
-        pass
+        raise NotImplementedError
 
     @abstractmethod
-    async def get_subscription(self, tg_id: int = 0, sub_id: str = "") -> Dict[str, datetime | str | int | bool] | None:
+    async def get_subscription(self, tg_id: int = 0, sub_id: str = "") -> SubscriptionDto | None:
         """Вытаскиевает subscription подписки по тг id
         :param tg_id:
         :param sub_id:
         """
-        pass
+        raise NotImplementedError
 
     @abstractmethod
     async def renew_subscription(
-            self, sub_id: str, total_gb: int, extended_gb: int, expires_at: datetime = None,
-            plan: SubscriptionPeriod = None, auto_renew: bool = False
+            self, sub_id: str, expires_at: datetime = None,
+            auto_renew: bool = False, total_gb: int = 0, extended_gb: int = 0
     ) -> tuple[datetime | None, bool]:
         """Продлевает все подписки пользователя"""
-        pass
+        raise NotImplementedError
 
     @abstractmethod
     async def remove_subscription(self, uid: int) -> bool:
         """Удаляет все подписки пользователя"""
-        pass
+        raise NotImplementedError
 
     @abstractmethod
     async def get_subscription_by_user_id(self, user_id: int) -> dict | None:
         """Возвращает данные подписки пользователя"""
-        pass
+        raise NotImplementedError
 
     @abstractmethod
-    async def get_expired_subscriptions(self, days: int = 3) -> List[Dict]:
+    async def get_expired_subscriptions(self, days: int = 3) -> List[ExpiringSubscriptionDto]:
         """
         Возвращает подписки, которые:
         - уже истекли
         - или истекают в ближайшие N дней
         """
-        pass
+        raise NotImplementedError
 
     @abstractmethod
     async def toggle_subscription(self, sub_id: str, toggle_aim: bool,uid: int = 0) -> bool:
-        pass
+        raise NotImplementedError
 
     @abstractmethod
     async def get_all_clients_tg(self) -> list[int]:
-        pass
+        raise NotImplementedError
 
     @abstractmethod
     async def get_all_clients_subscriptions(self) -> list[dict[str, Any]] | None:
         """ For summary in general """
-        pass
+        raise NotImplementedError
 
     @abstractmethod
     async def check_last_notify_date(self, sub_id: int) -> datetime:
         """
 
-        :param sub_uid:
+        :param sub_id:
         :return:
         """
-        pass
+        raise NotImplementedError
 
     @abstractmethod
     async def is_autorenew(self, sub_id: int) -> bool:
-        pass
+        raise NotImplementedError
 
     @abstractmethod
     async def toggle_autorenew(self, sub_id: int, state: bool) -> bool:
-        pass
+        raise NotImplementedError
 
     @abstractmethod
-    async def add_or_update_notified(self, sub_id: int):
+    async def mark_notified(self, sub_id: int) -> bool:
         """
         Обновляет записть или добавляет её.
         Обазательна проверка существования подписки в таблице перед вызовом функции
         """
-        pass
+        raise NotImplementedError
+
+    @abstractmethod
+    async def mark_notified_many(self, sub_ids: list[int], when: datetime) -> int:
+        raise NotImplementedError
 
     @abstractmethod
     async def increaseTraffic(self, email: str, extended_gb: int) -> bool:
@@ -586,7 +710,7 @@ class IDBManager(ABC):
         :param extended_gb:
         :return: bool
         """
-        pass
+        raise NotImplementedError
 
     @abstractmethod
     async def setTraffic(self, email: str, total_gb: int) -> bool:
@@ -596,37 +720,85 @@ class IDBManager(ABC):
         :param total_gb:
         :return: bool
         """
-        pass
+        raise NotImplementedError
+
+    @abstractmethod
+    async def add_payment(
+            self, tg_id: int, payment_system: str, transaction_id: str,
+            price: float, operation_type: str, operation_data: dict,
+            provider_payment_id: str | None = None, status: str = "pending",
+    ) -> PaymentDto | None:
+        """Регистрирует платёж (get-or-create клиента). При дубле transaction_id возвращает существующую запись."""
+        raise NotImplementedError
+
+    @abstractmethod
+    async def get_payment_by_transaction(self, transaction_id: str) -> PaymentDto | None:
+        """Возвращает платёж по идентификатору транзакции провайдера."""
+        raise NotImplementedError
+
+    @abstractmethod
+    async def update_payment_status(
+            self, transaction_id: str, status: str,
+            provider_payment_id: str | None = None,
+            raw_callback: dict | None = None,
+    ) -> tuple[PaymentDto | None, bool]:
+        """
+        Обновляет статус платежа.
+        Возвращает (платёж, changed): changed=False для повторного того же статуса
+        и после терминального chargebacked.
+        """
+        raise NotImplementedError
+
+    @abstractmethod
+    async def mark_payment_fulfilled(self, transaction_id: str) -> bool:
+        """Отмечает, что услуга по платежу выдана. Повторные CONFIRMED больше не должны её выдавать."""
+        raise NotImplementedError
+
+    @abstractmethod
+    async def get_tariffs(self) -> list[TariffDto]:
+        """Возвращает тарифы, отсортированные по длительности периода."""
+        raise NotImplementedError
+
+    @abstractmethod
+    async def add_tariff(self, plan: str, price: float, name: str) -> TariffDto | None:
+        """Добавляет тариф. None, если plan или name уже занят."""
+        raise NotImplementedError
+
+    @abstractmethod
+    async def update_tariff(
+            self, tariff_id: int, plan: str | None = None, price: float | None = None,
+            name: str | None = None,
+    ) -> TariffDto | None:
+        """Обновляет тариф. None, если не найден; IntegrityError при конфликте unique."""
+        raise NotImplementedError
 
 class IVPNManager(ABC):
 
     @abstractmethod
     async def add_server(self, name: str, config: Dict[str, Any]) -> bool:
-        pass
+        ...
 
     @abstractmethod
     async def remove_server(self, name: str):
         """Удалить сервер из системы"""
-        pass
+        ...
 
     @abstractmethod
     async def add_client(self, tg_id: int) -> tuple[int, bool]:
         """ Возвращает id клиента в БД"""
-        pass
-
-    @staticmethod
-    async def get_client(self, tg_id) -> int:
-        pass
+        ...
 
     @abstractmethod
-    async def create_subscription(self, user_id: int, sub_id: str, expires_at: datetime = None,
-                                  plan: SubscriptionPeriod = None,
-                                  auto_renew: bool = False) -> Subscription | None:
+    async def get_client(self, tg_id) -> int:
+        ...
+
+    @abstractmethod
+    async def create_subscription(self, **params) -> Subscription | SubscriptionDto:
         """ Создаёт подписку прикрепляя её к пользователю\n
             :return:
             Subscription: - data struct
         """
-        pass
+        ...
 
     @abstractmethod
     async def renew_subscription(self, subscription_id: str, expires_at: datetime = None,
@@ -637,7 +809,7 @@ class IVPNManager(ABC):
             :returns \
             expires_at - datetime
         """
-        pass
+        ...
 
     @abstractmethod
     async def delete_subscription(self, tg_id: int) -> bool:
@@ -646,47 +818,32 @@ class IVPNManager(ABC):
         :param tg_id:
         :return:
         """
-        pass
+        ...
 
     @abstractmethod
     async def disable_subscription(self, subscription_id: str) -> bool:
-        pass
+        ...
 
 
     @abstractmethod
     async def enable_subscription(self, subscription_id: str) -> bool:
-        pass
+        ...
 
     @abstractmethod
     async def get_user_subscription(self, user_id: int) -> dict:
-        pass
+        ...
 
     @abstractmethod
-    async def get_subscription(self, tg_id: int = 0, sub_id: str = "") -> Subscription:
-        """
-
-        :param sub_id:
-        :param tg_id: int
-        :returns: id: sub.id,
-        user_id: sub.uid,
-        subId,
-        email,
-        issued_at: datetime,
-        expires_at: datetime,
-        is_active,
-        is_expired,
-        updated_at
-        days_remaining
-        """
-        pass
+    async def get_subscription(self, username: int | str) -> Subscription | SubscriptionDto:
+        ...
 
     @abstractmethod
     async def get_all_users_id(self) -> list[int]:
-        pass
+        ...
 
     @abstractmethod
     async def get_all_clients_subscriptions(self) -> dict[str, Any] | None:
-        pass
+        ...
 
     @abstractmethod
     async def get_expired_subscriptions(self, days_threshold: int) -> list[dict[str, Any]]:
@@ -695,28 +852,28 @@ class IVPNManager(ABC):
         - уже истекли
         - или истекают в ближайшие N дней
         :returns all expired subscriptions"""
-        pass
+        ...
 
     @abstractmethod
     async def check_last_notify_date(self, sub_id: int) -> datetime:
-        pass
+        ...
 
     @abstractmethod
     async def toggle_autorenew(self, sub_id: int, state: bool) -> bool:
-        pass
+        ...
 
     @abstractmethod
     async def is_autorenew(self, sub_id: int) -> bool:
-        pass
+        ...
 
     @abstractmethod
     async def add_or_update_notified(self, sub_id: int):
-        pass
+        ...
 
     @abstractmethod
     async def notify(self, data: list[dict]):
         """отсылает оповещение через api"""
-        pass
+        ...
 
     @abstractmethod
     async def increase_trafficLimit(self, tg_id: int, extended_GB: int) -> int | None:
@@ -726,7 +883,7 @@ class IVPNManager(ABC):
         :param extended_GB: in GB
         :return:
         """
-        pass
+        ...
 
     @abstractmethod
     async def set_trafficLimit(self, tg_id: int, totalGB: int) -> bool:
@@ -736,7 +893,7 @@ class IVPNManager(ABC):
         :param totalGB: in GB
         :return:
         """
-        pass
+        ...
 
 
 

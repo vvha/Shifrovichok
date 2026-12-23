@@ -1,39 +1,119 @@
-import bot.safe_funcs
 from aiogram import Router, types
 from aiogram.filters import CommandStart
+from aiogram.fsm.context import FSMContext
 
-from bot.config import Config
 from bot.keyboards import KeyboardManager as KBM
 import bot.texts as text
 from bot.utils import HTTPClient, is_admin
 
-config = Config()
 
 router = Router()
 
-@router.message(CommandStart())
-async def cmd_start(message: types.Message, backend_client: HTTPClient):
-    async with backend_client:
-        tg_id = message.from_user.id
-        response = await backend_client.post(url=f"/clients", json={"tg_id": tg_id})
-        is_created = response.json().get("is_created")
-        if is_created:
-            response = await backend_client.post(url=f"/subscriptions", json={"tg_id": tg_id, "period": "DAYS_3"})
-            admin_msg =f"Пробная подписка клиента {tg_id} активирована" if response.status_code == 200 else f"Ошибка при создании подписки {tg_id}"
-            for admin in config.ADMIN_IDS:
-                if response.status_code == 200:
-                    await message.bot.send_message(chat_id=admin, text=admin_msg)
+import logging
 
-        await message.answer(
-            text.TEXT_NEW_CLIENT if is_created else text.TEXT_START,
-            reply_markup=KBM.main_keyboard(is_admin(tg_id)),
-            parse_mode="HTML"
+from aiogram import Bot, F, types
+from aiogram.enums import ChatMemberStatus
+from aiogram.exceptions import TelegramAPIError
+from aiogram.filters import CommandStart
+
+logger = logging.getLogger(__name__)
+
+CHANNEL_ID = "@shifrovichok"
+CHANNEL_URL = "https://t.me/shifrovichok"
+
+
+
+
+async def is_channel_member(bot: Bot, tg_id: int) -> bool:
+    member = await bot.get_chat_member(chat_id=CHANNEL_ID, user_id=tg_id)
+    return member.status in {
+        ChatMemberStatus.CREATOR,
+        ChatMemberStatus.ADMINISTRATOR,
+        ChatMemberStatus.MEMBER,
+    }
+
+
+async def show_main_menu(
+    message: types.Message, tg_id: int, backend_client: HTTPClient
+):
+    async with backend_client:
+        await backend_client.post(url="/clients", json={"tg_id": tg_id})
+        sub = await backend_client.get(url=f"/subscriptions/{tg_id}")
+
+    if sub.status_code != 404 or sub is None:
+        sub.raise_for_status()  # Ошибка бэкенда не означает, что подписка есть.
+
+    await message.answer(
+        text=text.TEXT_START,
+        reply_markup=KBM.main_keyboard(is_admin(tg_id), has_sub=sub.is_success),
+        parse_mode="HTML"
+    )
+
+
+@router.message(CommandStart())
+async def cmd_start(message: types.Message, bot: Bot, backend_client: HTTPClient):
+    tg_id = message.from_user.id
+
+    channel_keyboard = KBM.channel_keyboard(CHANNEL_URL)
+
+    try:
+        subscribed = await is_channel_member(bot, tg_id)
+    except TelegramAPIError:
+        logger.exception("Не удалось проверить подписку на %s", CHANNEL_ID)
+        # await message.answer(
+        #     "Не удалось проверить подписку. Попробуй ещё раз чуть позже.",
+        #     reply_markup=channel_keyboard,
+        # )
+        # return
+
+    # if not subscribed:
+    #     await message.answer(
+    #         "🔐 Чтобы открыть меню Шифровичка, подпишись на наш канал, "
+    #         "а затем нажми «Проверить подписку».",
+    #         reply_markup=channel_keyboard,
+    #     )
+    #     return
+
+    await show_main_menu(message, tg_id, backend_client)
+
+
+@router.callback_query(F.data == "check_channel_sub")
+async def check_channel_sub(
+    callback: types.CallbackQuery, bot: Bot, backend_client: HTTPClient
+):
+    tg_id = callback.from_user.id  # Проверяем того, кто нажал кнопку.
+
+    try:
+        subscribed = await is_channel_member(bot, tg_id)
+    except TelegramAPIError:
+        logger.exception("Не удалось проверить подписку на %s", CHANNEL_ID)
+        await callback.answer("Ошибка проверки. Попробуй позже.", show_alert=True)
+        return
+
+    if not subscribed:
+        await callback.answer(
+            "Подписка пока не найдена 😢\n\nПодпишись и нажми ещё раз 🔄",
+            show_alert=True,
         )
+        return
+
+    await callback.answer("Подписка подтверждена ✅")
+    if isinstance(callback.message, types.Message):
+        await show_main_menu(callback.message, tg_id, backend_client)
+        await callback.message.edit_reply_markup(reply_markup=None)
 
 
 @router.callback_query(lambda c: c.data == "info")
 async def info_callback(callback_query: types.CallbackQuery):
     await callback_query.message.edit_text(text=text.TEXT_INFO, reply_markup=KBM.info(), parse_mode="Markdown")
+    await callback_query.answer()
+
+@router.callback_query(lambda c: c.data == "check_id")
+async def check_id_callback(callback_query: types.CallbackQuery):
+    await callback_query.message.edit_text(
+        text=f"🆔 Ваш Telegram ID\n\n<b><code>{callback_query.from_user.id}</code></b>\n\n<i>Нажмите на него, чтобы скопировать</i>\n\n"
+             f"Передайте его в поддержку, чтобы мы могли вам помочь с подпиской 😌",
+        reply_markup=KBM.info(), parse_mode="HTML")
     await callback_query.answer()
 
 @router.callback_query(lambda c: c.data == "guide")
@@ -65,11 +145,10 @@ async def guide_tv_callback(callback_query: types.CallbackQuery):
 
 
 @router.callback_query(lambda c: c.data == "back_to_main")
-async def back_to_main(callback_query: types.CallbackQuery):
+async def back_to_main(callback_query: types.CallbackQuery, state: FSMContext):
     tg_id = callback_query.from_user.id
-    await callback_query.answer()
-    await callback_query.message.delete()
-    await callback_query.message.answer(
+    await state.clear()
+    await callback_query.message.edit_text(
         text.TEXT_START,
         reply_markup=KBM.main_keyboard(is_admin(tg_id)),
         parse_mode="HTML"
@@ -82,44 +161,9 @@ async def usage_policy(callback_query: types.CallbackQuery):
     await callback_query.message.answer(text=text.TEXT_USAGE_POLICY, reply_markup=KBM.usage_policy(), parse_mode="HTML")
     await callback_query.answer()
 
-
-# @router.callback_query(lambda c: c.data == "support")
-# async def support(callback_query: types.CallbackQuery):
-#     await callback_query.message.delete()
-#     await callback_query.message.answer(text=text.get_support_text("@shifrsupport"), reply_markup=KBM.support(), parse_mode="HTML")
-#     await callback_query.answer()
-
 @router.callback_query(lambda c: c.data == "tg_proxy")
 async def tg_proxy_list(callback_query: types.CallbackQuery):
     await callback_query.message.delete()
     await callback_query.message.answer(text=text.TELEGRAM_PROXIES, reply_markup=KBM.telegram_proxies(), parse_mode="HTML")
     await callback_query.answer()
 
-
-# @router.message(F.text == BTN_TEXT.BUTTON_GUIDE)
-# async def guide(message: types.Message):
-#     await message.delete()
-#     await message.answer(text=text.GUIDE_MAIN, reply_markup=KBM.guide(), parse_mode="Markdown")
-#
-#
-# @router.message(F.text == BTN_TEXT.BUTTON_GUIDE_PHONE)
-# async def guide_phone_reply(message: types.Message):
-#     await message.delete()
-#     await message.answer(text=text.GUIDE_PHONE, reply_markup=KBM.guide(), parse_mode="HTML")
-#
-#
-# @router.message(F.text == BTN_TEXT.BUTTON_GUIDE_PC)
-# async def guide_pc_reply(message: types.Message):
-#     await message.delete()
-#     await message.answer(text=text.GUIDE_PC, reply_markup=KBM.guide(), parse_mode="HTML")
-#
-#
-# @router.message(F.text == BTN_TEXT.BUTTON_GUIDE_TV)
-# async def guide_tv_reply(message: types.Message):
-#     await message.delete()
-#     await message.answer(text=text.GUIDE_TV, reply_markup=KBM.guide(), parse_mode="HTML")
-#
-# @router.message(F.text == BTN_TEXT.BUTTON_BACK)
-# async def back_to_main(message: types.Message):
-#     await message.delete()
-#     await cmd_start(message)
