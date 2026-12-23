@@ -32,12 +32,14 @@ class IPayment(ABC):
     # ---------- Учёт платежей в бэкенде (общий для всех платёжных систем) ----------
 
     async def register_payment(
-            self, tg_id: int, transaction_id: str, price: float,
+            self, transaction_id: str, price: float,
             operation_type: str, operation_data: dict,
+            tg_id: int | None = None, client_id: int | None = None,
     ) -> dict:
         async with self.client as client:
             payload = {
                 "tg_id": tg_id,
+                "client_id": client_id,
                 "payment_system": self.payment_system,
                 "transaction_id": transaction_id,
                 "price": price,

@@ -29,6 +29,8 @@ class Config:
     TELEGRAM_PROXY_FOR_BOT: str = os.getenv("TELEGRAM_PROXY_FOR_BOT")
     USE_PROXY: bool = get_bool_env("USE_PROXY_FOR_BOT")
     PAYMENT_URL: str = os.getenv("PAYMENT_URL", "")
+    # Адрес личного кабинета; пусто - кнопку в меню не показываем
+    WEB_URL: str = os.getenv("WEB_URL", "").rstrip("/")
     BACKEND_URL: str = os.getenv("BACKEND_URL", "")
     BACKEND_X_SECRET_KEY: str = str(os.getenv("BACKEND_X_SECRET_KEY"))
     BOT_X_SECRET_KEY: str = str(os.getenv("BOT_X_SECRET_KEY"))

@@ -24,26 +24,23 @@ class SubscriptionService:
         self.logger.setLevel(logging.DEBUG)
         self.logger.info("SubscriptionService Started")
 
-    async def get(self, tg_id: int = 0, sub_id: str = "") -> SubscriptionDto:
-        return await self._subscriptions.get_subscription(tg_id=tg_id, sub_id=sub_id)
+    async def get(
+        self, client_id: int | None = None, tg_id: int | None = None, sub_id: str | None = None,
+    ) -> SubscriptionDto | None:
+        return await self._subscriptions.get_subscription(client_id=client_id, tg_id=tg_id, sub_id=sub_id)
 
     async def create_or_renew(
         self,
-        tg_id: int,
+        client_id: int,
         expires_at: str | None,
         period: SubscriptionPeriod | None,
         auto_renew: bool,
     ) -> SubscriptionDto:
 
-        self.logger.debug("Here1")
-        existing: SubscriptionDto = await self._subscriptions.get_subscription(tg_id=tg_id)
-
-        self.logger.debug("existing")
-        self.logger.debug(existing)
+        existing: SubscriptionDto = await self.get(client_id=client_id)
 
         if existing is None:
-            self.logger.debug("creating..")
-            return await self.create(tg_id, expires_at, period, auto_renew, total_gb=536870912000)
+            return await self.create(client_id, expires_at, period, auto_renew, total_gb=536870912000)
         if existing.isActive:
             return await self.renew(existing, expires_at, period, auto_renew)
         return await self._extend_disabled(existing, expires_at, period)
@@ -60,12 +57,12 @@ class SubscriptionService:
         """
         new_expires = self._resolve_expiry(existing.expireAt, expires_at, period)
         await self._vpn_panel.update(
-            username=str(existing.tgId),
+            username=existing.username,
             expireAt=new_expires,
             status=SubscriptionStatus.DISABLED,
         )
         await self._subscriptions.set_subscription_expiry(existing.uuid, new_expires)
-        return await self._subscriptions.get_subscription(existing.tgId)
+        return await self._subscriptions.get_subscription(client_id=existing.clientId)
 
     async def renew(
         self,
@@ -78,7 +75,7 @@ class SubscriptionService:
         new_expires = self._resolve_expiry(existing.expireAt, expires_at, period)
         self.logger.debug(f"new_expires {new_expires}")
         await self._vpn_panel.renew(
-            username=str(existing.tgId),
+            username=existing.username,
             expires_at=new_expires,
         )
 
@@ -87,29 +84,32 @@ class SubscriptionService:
             expires_at=new_expires,
             auto_renew=auto_renew
         )
-        return await self._subscriptions.get_subscription(existing.tgId)
+        return await self._subscriptions.get_subscription(client_id=existing.clientId)
 
     async def create(
         self,
-        tg_id: int,
+        client_id: int,
         expires_at: str | None,
         period: SubscriptionPeriod | None,
         auto_renew: bool,
         total_gb: int
     ) -> SubscriptionDto | None:
         new_expires = self._resolve_expiry(None, expires_at, period)
+        account = await self._subscriptions.get_account(client_id=client_id)
+        if account is None:
+            raise ValueError(f"Клиент {client_id} не найден")
         # 1. Создаём в панели. Если не получилось, ничего не удаляем:
         # пользователь мог существовать там и до этого вызова.
         user = await self._vpn_panel.create(
-            username=str(tg_id),
+            username=account.panelUsername,
             expire_at=new_expires,
-            telegram_id=tg_id,
+            telegram_id=account.tgId,
             traffic_limit_bytes=total_gb
         )
         # 2. Пишем в БД. Если не записалось - компенсируем удалением только что созданного.
         try:
             dto = await self._subscriptions.add_subscription(
-                tg_id=tg_id,
+                client_id=client_id,
                 sub_id=user.shortUuid,
                 email=user.shortUuid,
                 expires_at=user.expireAt,
@@ -117,24 +117,34 @@ class SubscriptionService:
                 total_gb=total_gb
             )
             if dto is None:
-                raise RuntimeError(f"Не удалось сохранить подписку tg_id={tg_id}")
+                raise RuntimeError(f"Не удалось сохранить подписку client_id={client_id}")
             return dto
         except Exception:
             try:
-                await self._vpn_panel.remove(username=str(tg_id))
+                await self._vpn_panel.remove(username=account.panelUsername)
             except Exception:
-                self.logger.critical(f"Ошибка добавления в БД. ПОЛЬЗОВАТЕЛЬ {tg_id} НЕ УДАЛИЛСЯ С ПАНЕЛИ")
+                self.logger.critical(f"Ошибка добавления в БД. ПОЛЬЗОВАТЕЛЬ {account.panelUsername} НЕ УДАЛИЛСЯ С ПАНЕЛИ")
             raise
 
-    async def grant_bonus_days(self, tg_id: int, days: int) -> bool:
+    async def set_panel_telegram(self, client_id: int) -> None:
+        """После привязки Telegram сообщает его панели (для её уведомлений)."""
+        sub = await self.get(client_id=client_id)
+        if sub is None or sub.tgId is None:
+            return
+        try:
+            await self._vpn_panel.update(username=sub.username, telegramId=sub.tgId)
+        except Exception:
+            self.logger.exception(f"Не удалось передать панели Telegram клиента {client_id}")
+
+    async def grant_bonus_days(self, client_id: int, days: int) -> bool:
         """Начисляет бонусные дни. False - подписка заблокирована, бонус остаётся ждать."""
-        existing: SubscriptionDto = await self._subscriptions.get_subscription(tg_id=tg_id)
+        existing: SubscriptionDto = await self.get(client_id=client_id)
         now = datetime.now(timezone.utc)
 
         if existing is None:
             # Подписки нет - создаём на бонусные дни
             await self.create(
-                tg_id, (now + timedelta(days=days)).isoformat(), None,
+                client_id, (now + timedelta(days=days)).isoformat(), None,
                 auto_renew=False, total_gb=536870912000,
             )
             return True
@@ -142,45 +152,43 @@ class SubscriptionService:
             return False
 
         expires_at = max(existing.expireAt, now) + timedelta(days=days)
-        await self._vpn_panel.renew(username=str(tg_id), expires_at=expires_at)
+        await self._vpn_panel.renew(username=existing.username, expires_at=expires_at)
         await self._subscriptions.set_subscription_expiry(existing.uuid, expires_at)
         return True
 
-    async def delete(self, tg_id:int) -> bool:
-        user: SubscriptionDto = await self._subscriptions.get_subscription(tg_id=tg_id)
-        await self._vpn_panel.remove(username=str(tg_id))
+    async def delete(self, client_id: int) -> bool:
+        user: SubscriptionDto = await self.get(client_id=client_id)
+        await self._vpn_panel.remove(username=user.username)
         try:
-            return await self._subscriptions.remove_subscription(user.clientId)
+            return await self._subscriptions.remove_subscription(client_id)
         except Exception:
             self.logger.error("Ошибка удаления подписки из БД")
             raise
 
-    async def enable(self, tg_id:int) -> bool:
-        user: SubscriptionDto = await self._subscriptions.get_subscription(tg_id=tg_id)
-        await self._vpn_panel.enable(username=str(tg_id))
+    async def enable(self, client_id: int) -> bool:
+        user: SubscriptionDto = await self.get(client_id=client_id)
+        await self._vpn_panel.enable(username=user.username)
         try:
             return await self._subscriptions.toggle_subscription(user.uuid, toggle_aim=True)
         except Exception:
-            self.logger.error("Ошибка удаления погдписки из БД")
+            self.logger.error("Ошибка активации подписки в БД")
             raise
 
-    async def disable(self, tg_id: int) -> bool:
-        user: SubscriptionDto = await self._subscriptions.get_subscription(tg_id=tg_id)
-        await self._vpn_panel.disable(username=str(tg_id))
+    async def disable(self, client_id: int) -> bool:
+        user: SubscriptionDto = await self.get(client_id=client_id)
+        await self._vpn_panel.disable(username=user.username)
         try:
             return await self._subscriptions.toggle_subscription(user.uuid, toggle_aim=False)
         except Exception:
-            self.logger.error("Ошибка удаления погдписки из БД")
+            self.logger.error("Ошибка блокировки подписки в БД")
             raise
 
-    async def reset_traffic(self, tg_id: int) -> None:
-        try:
-            await self._vpn_panel.reset_traffic(username=str(tg_id))
-        except Exception:
-            raise
+    async def reset_traffic(self, client_id: int) -> None:
+        user: SubscriptionDto = await self.get(client_id=client_id)
+        await self._vpn_panel.reset_traffic(username=user.username)
 
-    async def is_autorenew(self, tg_id:int) -> bool:
-        user: SubscriptionDto = await self._subscriptions.get_subscription(tg_id=tg_id)
+    async def is_autorenew(self, client_id: int) -> bool:
+        user: SubscriptionDto = await self.get(client_id=client_id)
         return user.autoRenew
 
     async def get_expiring_subscriptions(self):
@@ -294,6 +302,8 @@ class SubscriptionService:
 
     async def notify(self, sub: Optional[ExpiringSubscriptionDto, Client]) -> bool:
         try:
+            if sub.tgId is None:  # вход только по email: писать в Telegram некуда
+                return False
             client: list[Client] = []
             match sub:
                 case ExpiringSubscriptionDto():
@@ -308,7 +318,7 @@ class SubscriptionService:
 
     async def notify_many(self, subs: list[ExpiringSubscriptionDto]) -> bool:
         try:
-            clients: list[Client] = [Client(expireAt=sub.expireAt, tgId=sub.tgId) for sub in subs]
+            clients: list[Client] = [Client(expireAt=sub.expireAt, tgId=sub.tgId) for sub in subs if sub.tgId is not None]
             return await self._tg_bot.send_expires(clients)
         except Exception as e:
             return False

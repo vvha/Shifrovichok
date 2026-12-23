@@ -4,7 +4,8 @@ from uuid import UUID
 
 
 class PlategaPaymentPayload(BaseModel):
-    tg_id: int
+    tg_id: Optional[int] = None
+    client_id: Optional[int] = None
     transaction_type: str
     plan: Optional[str] = None
     sum: float

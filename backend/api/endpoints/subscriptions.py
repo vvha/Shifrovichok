@@ -12,6 +12,7 @@ from backend.services.SubscriptionService import SubscriptionService
 from backend.services.interfaces import SubscriptionDto, DevicesListDto
 import backend.utils.dt as dt
 from backend.api.dependencies import logger
+from backend.api.resolve import account_by_tg, account_by_id
 
 router = APIRouter(prefix="/subscriptions", tags=["Subscriptions"])
 
@@ -25,13 +26,19 @@ async def create_subscription(data: SubscriptionRequest, request: Request):
     try:
         sub_service: SubscriptionService = request.app.state.sub_service
 
-        logger.info(f"Client:: {data.tg_id}")
+        if data.client_id is not None:
+            account = await account_by_id(request, data.client_id)
+        elif data.tg_id is not None:
+            account = await account_by_tg(request, data.tg_id, create=True)
+        else:
+            raise ValueError("tg_id or client_id is required")
+        logger.info(f"Client:: {account.clientId}")
 
         subscription: SubscriptionDto = await sub_service.create_or_renew(
-            tg_id=data.tg_id, expires_at=data.expires_at, period=data.period, auto_renew=data.auto_renew
+            client_id=account.clientId, expires_at=data.expires_at, period=data.period, auto_renew=data.auto_renew
         )
         if subscription is None:
-            logger.error(f"Ошибка создания/обновления подписки у пользователя: {data.tg_id}")
+            logger.error(f"Ошибка создания/обновления подписки у клиента: {account.clientId}")
         logger.info(f"Подписка пользователя: {subscription.tgId} - {subscription.uuid} создана/обновлена")
         return subscription
 
@@ -88,7 +95,8 @@ async def update_subscription(data: SubscriptionRequest, request: Request):
 async def disable_subscription(tg_id: int, request: Request):
     try:
         sub_service: SubscriptionService = request.app.state.sub_service
-        if await sub_service.disable(tg_id):
+        account = await account_by_tg(request, tg_id)
+        if await sub_service.disable(account.clientId):
             return {"status": "disabled"}
         raise Exception(f"Ошибка блокировки подписки клиента {tg_id}")
     except Exception as e:
@@ -99,7 +107,8 @@ async def disable_subscription(tg_id: int, request: Request):
 async def enable_subscription(tg_id: int, request: Request):
     try:
         sub_service: SubscriptionService = request.app.state.sub_service
-        if await sub_service.enable(tg_id):
+        account = await account_by_tg(request, tg_id)
+        if await sub_service.enable(account.clientId):
             return {"status": "enabled"}
         raise Exception(f"Ошибка активации подписки клиента {tg_id}")
     except Exception as e:
@@ -109,7 +118,8 @@ async def enable_subscription(tg_id: int, request: Request):
 @router.delete("/{tg_id}")
 async def delete_subscription(tg_id: int, request: Request):
     sub_service: SubscriptionService = request.app.state.sub_service
-    status = await sub_service.delete(tg_id=tg_id)
+    account = await account_by_tg(request, tg_id)
+    status = await sub_service.delete(account.clientId)
     if status:
         return {"status": 'ok'}
     else:
@@ -119,7 +129,8 @@ async def delete_subscription(tg_id: int, request: Request):
 async def reset_traffic(tg_id: int, request: Request):
     try:
         sub_service: SubscriptionService = request.app.state.sub_service
-        await sub_service.reset_traffic(tg_id=tg_id)
+        account = await account_by_tg(request, tg_id)
+        await sub_service.reset_traffic(account.clientId)
         return {"status": "ok"}
     except Exception:
         return HTTPException(status_code=500, detail=f"Internal server error")
@@ -128,7 +139,8 @@ async def reset_traffic(tg_id: int, request: Request):
 async def get_devices(tg_id:int, request: Request):
     try:
         sub_service: SubscriptionService = request.app.state.sub_service
-        devices: DevicesListDto = await sub_service.get_devices(username=str(tg_id))
+        account = await account_by_tg(request, tg_id)
+        devices: DevicesListDto = await sub_service.get_devices(username=account.panelUsername)
         return devices
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"{str(e)}")
@@ -137,7 +149,8 @@ async def get_devices(tg_id:int, request: Request):
 async def revoke_devices(data: DeviceRevokeRequest, request: Request):
     try:
         sub_service: SubscriptionService = request.app.state.sub_service
-        devices: DevicesListDto = await sub_service.revoke_device(username=str(data.tg_id), hwid=data.hwid)
+        account = await account_by_tg(request, data.tg_id)
+        devices: DevicesListDto = await sub_service.revoke_device(username=account.panelUsername, hwid=data.hwid)
         return devices
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Error device revoke: {str(e)}")

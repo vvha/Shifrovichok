@@ -9,4 +9,6 @@ doc
 manual.py
 __pycache__
 init.sql
-manual-scripts/
+
+web/frontend/node_modules/
+web/frontend/dist/

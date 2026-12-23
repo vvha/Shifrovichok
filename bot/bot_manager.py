@@ -7,6 +7,7 @@ import bot.handlers.subscription as subscription
 import bot.handlers.admin as admin
 import bot.handlers.payments as payments
 import bot.handlers.referral as referral
+import bot.handlers.cabinet as cabinet
 import bot.safe_funcs as safe_func
 import logging
 import os
@@ -51,6 +52,7 @@ class BotManager:
         self.dp.include_router(admin.router)
         self.dp.include_router(payments.router)
         self.dp.include_router(referral.router)
+        self.dp.include_router(cabinet.router)
 
     async def start(self):
         self.logger.info("Deleting webhook...")

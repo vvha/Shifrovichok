@@ -4,6 +4,7 @@ from fastapi import Request, HTTPException, APIRouter, Query
 
 from backend.api.BaseModels.Payments import PaymentCreateRequest, PaymentStatusUpdate, PaymentOperationPayload
 from backend.services.interfaces import IDBManager
+from backend.api.resolve import account_by_tg, account_by_id
 
 router = APIRouter(prefix="/payments", tags=["Payments"])
 
@@ -17,8 +18,11 @@ async def get_user_payments(
         page: int = Query(0, ge=0), per_page: int = Query(6, ge=1, le=20),
 ):
     db: IDBManager = request.app.state.db
+    account = await db.get_account(tg_id=tg_id)
+    if account is None:
+        return {"items": [], "page": 0, "pages": 1}
     try:
-        payments, page, pages = await db.get_client_payments(tg_id=tg_id, page=page, per_page=per_page)
+        payments, page, pages = await db.get_client_payments(client_id=account.clientId, page=page, per_page=per_page)
         return {"items": payments, "page": page, "pages": pages}
     except Exception as e:
         logger.error(f"Payments list error: {e}")
@@ -28,7 +32,8 @@ async def get_user_payments(
 @router.get("/user/{tg_id}/{payment_id}")
 async def get_user_payment(tg_id: int, payment_id: int, request: Request):
     db: IDBManager = request.app.state.db
-    payment = await db.get_client_payment(tg_id=tg_id, payment_id=payment_id)
+    account = await account_by_tg(request, tg_id)
+    payment = await db.get_client_payment(client_id=account.clientId, payment_id=payment_id)
     if payment is None:
         raise HTTPException(status_code=404, detail="Payment not found")
     return payment
@@ -37,9 +42,15 @@ async def get_user_payment(tg_id: int, payment_id: int, request: Request):
 @router.post("")
 async def register_payment(data: PaymentCreateRequest, request: Request):
     db: IDBManager = request.app.state.db
+    if data.client_id is not None:
+        account = await account_by_id(request, data.client_id)
+    elif data.tg_id is not None:
+        account = await account_by_tg(request, data.tg_id, create=True)
+    else:
+        raise HTTPException(status_code=422, detail="tg_id or client_id is required")
     try:
         payment = await db.add_payment(
-            tg_id=data.tg_id,
+            client_id=account.clientId,
             payment_system=data.payment_system,
             transaction_id=data.transaction_id,
             provider_payment_id=data.provider_payment_id,
@@ -74,8 +85,19 @@ async def set_payment_status(transaction_id: str, data: PaymentStatusUpdate, req
                 logger.warning(f"Callback for unknown payment {transaction_id} with invalid payload")
                 return {"payment_id": None, "status": data.status.lower(), "process": False}
 
+            if payload.client_id is not None:
+                account = await db.get_account(client_id=payload.client_id)
+            elif payload.tg_id is not None:
+                await db.add_client(tg_id=payload.tg_id)
+                account = await db.get_account(tg_id=payload.tg_id)
+            else:
+                account = None
+            if account is None:
+                logger.warning(f"Callback for payment {transaction_id}: client not found")
+                return {"payment_id": None, "status": data.status.lower(), "process": False}
+
             payment = await db.add_payment(
-                tg_id=payload.tg_id,
+                client_id=account.clientId,
                 payment_system="platega",
                 transaction_id=transaction_id,
                 price=payload.sum,
@@ -87,7 +109,9 @@ async def set_payment_status(transaction_id: str, data: PaymentStatusUpdate, req
         # Выдаём услугу только по CONFIRMED и только если она ещё не выдана:
         # повторный CONFIRMED после неудачной выдачи должен повторить выдачу
         process = payment.status == "confirmed" and not (payment.operationData or {}).get("fulfilled")
-        return {"payment_id": payment.id, "status": payment.status, "process": process}
+        # client_id берём из записи платежа: после объединения аккаунтов он мог смениться
+        return {"payment_id": payment.id, "status": payment.status, "process": process,
+                "client_id": payment.clientId, "tg_id": payment.tgId}
     except Exception as e:
         logger.error(f"Payment status update error: {e}")
         raise HTTPException(status_code=500, detail=f"{str(e)}")

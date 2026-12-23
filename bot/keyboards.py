@@ -28,6 +28,7 @@ class TEXT:
     BUTTON_REFERRAL = "🎁 Рефералка"
     BUTTON_REFERRAL_LINK = "🔗 Реферальная ссылка"
     BUTTON_REFERRAL_TERMS = "📋 Условия"
+    BUTTON_CABINET = "👤 Личный кабинет"
 
     BUTTON_BACK = "🔙 Назад в главное меню"
 
@@ -61,6 +62,8 @@ class KeyboardManager:
                 [InlineKeyboardButton(text=TEXT.BUTTON_REFERRAL, callback_data="referral", style="success")],
                 [InlineKeyboardButton(text=TEXT.BUTTON_PROXIES, callback_data="tg_proxy", style="danger")]
             ]
+        if config.WEB_URL:
+            kb_arr.insert(-1, [InlineKeyboardButton(text=TEXT.BUTTON_CABINET, callback_data="cabinet", style="primary")])
         if is_admin:
             kb_arr.append([InlineKeyboardButton(text=TEXT.ADMIN_PANEL, callback_data="admin_panel")])
 

@@ -65,25 +65,13 @@ class TgBot:
         Возвращает True, если HTTP 2xx.
         """
         try:
-            response = await self.__client.post(
-                path,
-                data=payload.model_dump(mode="json"),
-            )
+            # HTTPService сам бросает исключение на не-2xx и возвращает тело ответа, а не Response
+            await self.__client.post(path, data=payload.model_dump(mode="json"))
         except Exception:
             self.logger.exception("TgBot: request to %s failed", path)
             return False
-
-        if 200 <= response.status_code < 300:
-            self.logger.debug("TgBot: %s -> %s", path, response.status_code)
-            return True
-
-        self.logger.warning(
-            "TgBot: %s -> %s, body=%s",
-            path,
-            response.status_code,
-            getattr(response, "text", "<no body>"),
-        )
-        return False
+        self.logger.debug("TgBot: %s ok", path)
+        return True
 
     # ---------- эндпоинты ----------
 

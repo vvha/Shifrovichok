@@ -14,7 +14,8 @@ logger.setLevel(logging.INFO)
 async def get_referral_stats(tg_id: int, request: Request):
     referrals: ReferralService = request.app.state.referrals
     try:
-        return await referrals.get_stats(tg_id)
+        account = await request.app.state.db.get_account(tg_id=tg_id)
+        return await referrals.get_stats(account.clientId if account else 0)
     except Exception as e:
         logger.error(f"Referral stats error: {e}")
         raise HTTPException(status_code=500, detail=f"{str(e)}")

@@ -7,7 +7,7 @@ from sqlalchemy.exc import *
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
 from backend.services.database_control.models import Clients, VPNSubscriptions, Notifications, Payment, Tariffs, ReferralReward
 from backend.services.interfaces import IDBManager, SubscriptionPeriod, SubscriptionStatus, ExpiringSubscriptionDto
-from backend.services.interfaces import SubscriptionDto, PaymentDto, TariffDto
+from backend.services.interfaces import SubscriptionDto, PaymentDto, TariffDto, AccountDto
 
 
 class DBManager(IDBManager):
@@ -35,7 +35,7 @@ class DBManager(IDBManager):
                 if existing:
                     return existing.id
 
-                client = Clients(tg_id=tg_id, created_at=datetime.now(UTC))
+                client = Clients(tg_id=tg_id, panel_username=str(tg_id), created_at=datetime.now(UTC))
                 session.add(client)
                 await session.commit()
                 await session.refresh(client)
@@ -63,14 +63,33 @@ class DBManager(IDBManager):
             client = result.scalar_one_or_none()
             return client.id if client is not None else None
 
-    async def add_subscription(self, tg_id: int, sub_id: str, email: str, expires_at: datetime = None,
+    @staticmethod
+    def _username(panel_username: str | None, tg_id: int | None, client_id: int) -> str:
+        # panel_username пуст только у записей, созданных старым кодом
+        return panel_username or (str(tg_id) if tg_id is not None else f"web_{client_id}")
+
+    async def get_account(self, client_id: int | None = None, tg_id: int | None = None) -> AccountDto | None:
+        if (tg_id is None) == (client_id is None):
+            raise ValueError("Provide exactly one of tg_id or client_id")
+        async with self.SessionLocal() as session:
+            where = Clients.id == client_id if client_id is not None else Clients.tg_id == tg_id
+            c = (await session.execute(select(Clients).where(where))).scalar_one_or_none()
+            if c is None:
+                return None
+            return AccountDto(
+                clientId=c.id, tgId=c.tg_id, email=c.email,
+                panelUsername=self._username(c.panel_username, c.tg_id, c.id),
+                trialUsed=c.trial_used_at is not None,
+            )
+
+    async def add_subscription(self, client_id: int, sub_id: str, email: str, expires_at: datetime = None,
                                plan: SubscriptionPeriod = None, auto_renew: bool = False,
                                total_gb: int = 21474836480) -> SubscriptionDto | None:
 
         # 1. Валидация входных данных
         if expires_at is None and plan is None:
             error_msg = "Either 'plan' or 'expires_at' must be provided"
-            self.logger.error(f"add_subscription failed for tg_id={tg_id}: {error_msg}")
+            self.logger.error(f"add_subscription failed for client_id={client_id}: {error_msg}")
             raise TypeError(error_msg)
 
         # 2. Вычисление даты истечения
@@ -87,8 +106,7 @@ class DBManager(IDBManager):
         # 3. Основная логика с БД
         try:
             async with self.SessionLocal() as session:
-                self.logger.debug(f"Fetching client_id for tg_id={tg_id}")
-                client_id = await self.get_client(tg_id=tg_id)
+                account = await self.get_account(client_id=client_id)
 
                 subscription: VPNSubscriptions = VPNSubscriptions(
                     uid=client_id,
@@ -106,15 +124,15 @@ class DBManager(IDBManager):
 
                 self.logger.info(
                     f"Subscription created successfully: "
-                    f"id={subscription.id}, tg_id={tg_id}, "
+                    f"id={subscription.id}, client_id={client_id}, "
                     f"sub_id={sub_id}, email={email}, "
                     f"expires_at={expires_at_dt.isoformat()}, "
                     f"auto_renew={auto_renew}, total_gb={total_gb}"
                 )
                 return SubscriptionDto(
                     clientId=client_id,
-                    tgId=tg_id,
-                    username=str(tg_id),
+                    tgId=account.tgId,
+                    username=account.panelUsername,
                     subId=subscription.id,
                     uuid=subscription.sub_id,
                     expireAt=subscription.expires_at,
@@ -123,7 +141,7 @@ class DBManager(IDBManager):
 
         except IntegrityError as e:
             self.logger.warning(
-                f"IntegrityError while creating subscription for tg_id={tg_id}, "
+                f"IntegrityError while creating subscription for client_id={client_id}, "
                 f"sub_id={sub_id}: {e}. "
                 f"User may already have an active subscription."
             )
@@ -131,46 +149,43 @@ class DBManager(IDBManager):
 
         except Exception as e:
             self.logger.error(
-                f"Unexpected error creating subscription for tg_id={tg_id}: {e}",
+                f"Unexpected error creating subscription for client_id={client_id}: {e}",
                 exc_info=True
             )
             raise
 
-    async def get_subscription(self, tg_id: int = 0, sub_id="") -> SubscriptionDto | None:
+    async def get_subscription(
+            self, client_id: int | None = None, tg_id: int | None = None, sub_id: str | None = None,
+    ) -> SubscriptionDto | None:
+        """Подписка по клиенту, его tg_id или uuid подписки. Задаётся ровно один параметр."""
+        if sum(v is not None for v in (client_id, tg_id, sub_id)) != 1:
+            raise ValueError("Provide exactly one of client_id, tg_id or sub_id")
+        if client_id is not None:
+            where = Clients.id == client_id
+        elif tg_id is not None:
+            where = Clients.tg_id == tg_id
+        else:
+            where = VPNSubscriptions.sub_id == sub_id
         try:
             async with self.SessionLocal() as session:
-                async with session.begin():
-                    stmt = (
-                        select(
-                            Clients.id.label("client_id"),
-                            Clients.tg_id,
-                            VPNSubscriptions.id.label("sub_id"),
-                            VPNSubscriptions.expires_at,
-                            VPNSubscriptions.auto_renew,
-                            VPNSubscriptions.is_active,
-                            VPNSubscriptions.sub_id.label("uuid")
-                        )
-                        .join(Clients, VPNSubscriptions.uid == Clients.id)
-                        .where(
-                            or_(
-                                Clients.tg_id == tg_id,
-                                VPNSubscriptions.sub_id == sub_id
-                            )
-                        )
-                    )
-                    sub = (await session.execute(stmt)).one_or_none()
-
-                    self.logger.debug(sub)
-                    return SubscriptionDto(
-                        subId=sub.sub_id,
-                        clientId=sub.client_id,
-                        tgId=sub.tg_id,
-                        username=str(sub.tg_id),
-                        uuid=sub.uuid,
-                        expireAt=sub.expires_at,
-                        autoRenew=sub.auto_renew,
-                        isActive=sub.is_active
-                    )
+                row = (await session.execute(
+                    select(VPNSubscriptions, Clients)
+                    .join(Clients, VPNSubscriptions.uid == Clients.id)
+                    .where(where)
+                )).one_or_none()
+                if row is None:
+                    return None
+                sub, client = row
+                return SubscriptionDto(
+                    subId=sub.id,
+                    clientId=client.id,
+                    tgId=client.tg_id,
+                    username=self._username(client.panel_username, client.tg_id, client.id),
+                    uuid=sub.sub_id,
+                    expireAt=sub.expires_at,
+                    autoRenew=sub.auto_renew,
+                    isActive=sub.is_active
+                )
         except Exception as e:
             self.logger.error(f"{str(e)}")
             return None
@@ -347,7 +362,7 @@ class DBManager(IDBManager):
                         subId=sub.id,
                         clientId=client.id,
                         tgId=client.tg_id,
-                        username=str(client.tg_id),
+                        username=self._username(client.panel_username, client.tg_id, client.id),
                         uuid=sub.sub_id,
                         expireAt=sub.expires_at,
                         autoRenew=sub.auto_renew,
@@ -383,6 +398,7 @@ class DBManager(IDBManager):
             async with self.SessionLocal() as session:
                 stmt = (
                     select(Clients.tg_id)
+                    .where(Clients.tg_id.is_not(None))
                     .order_by(Clients.created_at.desc())
                 )
                 clients = await session.execute(stmt)
@@ -415,6 +431,7 @@ class DBManager(IDBManager):
                 select(
                     Clients.id.label("client_id"),
                     Clients.tg_id,
+                    Clients.panel_username,
                     Clients.created_at,
                     VPNSubscriptions.uid.label("vpn_subscription_id"),
                     VPNSubscriptions.sub_id.label("uuid"),
@@ -435,7 +452,7 @@ class DBManager(IDBManager):
                         clientId=client.client_id,
                         subId=client.vpn_subscription_id,
                         tgId=client.tg_id,
-                        username=client.tg_id,
+                        username=self._username(client.panel_username, client.tg_id, client.client_id),
                         uuid=client.uuid,
                         expireAt=client.expires_at,
                         status=client.is_active,
@@ -617,14 +634,10 @@ class DBManager(IDBManager):
         )
 
     async def add_payment(
-            self, tg_id: int, payment_system: str, transaction_id: str,
+            self, client_id: int, payment_system: str, transaction_id: str,
             price: float, operation_type: str, operation_data: dict,
             provider_payment_id: str | None = None, status: str = "pending",
     ) -> PaymentDto | None:
-        client_id = await self.get_client(tg_id=tg_id)
-        if client_id is None:
-            client_id = await self.add_client(tg_id=tg_id)
-
         now = datetime.now(UTC)
         status = status.lower()
 
@@ -784,40 +797,40 @@ class DBManager(IDBManager):
 
     # ============================ История платежей ============================
 
-    async def get_client_payments(self, tg_id: int, page: int, per_page: int) -> tuple[list[PaymentDto], int, int]:
+    async def get_client_payments(self, client_id: int, page: int, per_page: int) -> tuple[list[PaymentDto], int, int]:
         """
         Страница платежей клиента, новые сверху. Неоплаченные ссылки (pending) не показываем.
         Возвращает (платежи, номер страницы с нуля, всего страниц).
         """
-        conditions = (Clients.tg_id == tg_id, Payment.status != "pending")
+        conditions = (Payment.client_id == client_id, Payment.status != "pending")
         async with self.SessionLocal() as session:
             total = (await session.execute(
-                select(func.count(Payment.id)).join(Clients, Payment.client_id == Clients.id).where(*conditions)
+                select(func.count(Payment.id)).where(*conditions)
             )).scalar_one()
 
             pages = max(1, -(-total // per_page))
             page = min(max(page, 0), pages - 1)
 
             payments = (await session.execute(
-                select(Payment)
+                select(Payment, Clients.tg_id)
                 .join(Clients, Payment.client_id == Clients.id)
                 .where(*conditions)
                 .order_by(Payment.issued_at.desc(), Payment.id.desc())
                 .offset(page * per_page)
                 .limit(per_page)
-            )).scalars().all()
+            )).all()
 
-            return [self._payment_dto(p, tg_id) for p in payments], page, pages
+            return [self._payment_dto(p, tg_id) for p, tg_id in payments], page, pages
 
-    async def get_client_payment(self, tg_id: int, payment_id: int) -> PaymentDto | None:
-        """Платёж по id, только если он принадлежит клиенту tg_id."""
+    async def get_client_payment(self, client_id: int, payment_id: int) -> PaymentDto | None:
+        """Платёж по id, только если он принадлежит клиенту."""
         async with self.SessionLocal() as session:
-            payment = (await session.execute(
-                select(Payment)
+            row = (await session.execute(
+                select(Payment, Clients.tg_id)
                 .join(Clients, Payment.client_id == Clients.id)
-                .where(Payment.id == payment_id, Clients.tg_id == tg_id)
-            )).scalar_one_or_none()
-            return self._payment_dto(payment, tg_id) if payment else None
+                .where(Payment.id == payment_id, Payment.client_id == client_id)
+            )).one_or_none()
+            return self._payment_dto(*row) if row else None
 
     # ============================ Рефералы ============================
 
@@ -834,7 +847,7 @@ class DBManager(IDBManager):
 
             await session.execute(
                 insert(Clients)
-                .values(tg_id=tg_id, referrer_id=referrer_id, created_at=datetime.now(UTC))
+                .values(tg_id=tg_id, panel_username=str(tg_id), referrer_id=referrer_id, created_at=datetime.now(UTC))
                 .on_conflict_do_nothing(index_elements=["tg_id"])
             )
             await session.commit()
@@ -843,7 +856,7 @@ class DBManager(IDBManager):
     async def add_referral_reward(self, transaction_id: str, days_per_month: int) -> int | None:
         """
         Записывает бонус за выданную подписку. Повторный вызов по тому же платежу ничего не делает.
-        Возвращает tg_id пригласившего, если бонус записан сейчас.
+        Возвращает id пригласившего, если бонус записан сейчас.
         """
         async with self.SessionLocal() as session:
             row = (await session.execute(
@@ -882,18 +895,16 @@ class DBManager(IDBManager):
             if created is None:
                 return None
 
-            return (await session.execute(
-                select(Clients.tg_id).where(Clients.id == referrer_id)
-            )).scalar_one_or_none()
+            return referrer_id
 
-    async def claim_pending_rewards(self, referrer_tg_id: int) -> tuple[list[int], int]:
+    async def claim_pending_rewards(self, referrer_id: int) -> tuple[list[int], int]:
         """Атомарно забирает ожидающие бонусы, чтобы не начислить их дважды. Возвращает (id, дней всего)."""
         async with self.SessionLocal() as session:
             rows = (await session.execute(
                 update(ReferralReward)
                 .where(
                     ReferralReward.status == "pending",
-                    ReferralReward.referrer_id == select(Clients.id).where(Clients.tg_id == referrer_tg_id).scalar_subquery(),
+                    ReferralReward.referrer_id == referrer_id,
                     ReferralReward.payment_id.in_(select(Payment.id).where(Payment.is_returned.is_(False))),
                 )
                 .values(status="applied", applied_at=datetime.now(UTC))
@@ -922,14 +933,8 @@ class DBManager(IDBManager):
             )
             await session.commit()
 
-    async def get_referral_stats(self, tg_id: int) -> dict:
+    async def get_referral_stats(self, client_id: int) -> dict:
         async with self.SessionLocal() as session:
-            client_id = (await session.execute(
-                select(Clients.id).where(Clients.tg_id == tg_id)
-            )).scalar_one_or_none()
-            if client_id is None:
-                return {"invited": 0, "paid": 0, "active": 0, "earned_days": 0, "pending_days": 0}
-
             invited = (await session.execute(
                 select(func.count(Clients.id)).where(Clients.referrer_id == client_id)
             )).scalar_one()

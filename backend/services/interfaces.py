@@ -269,7 +269,7 @@ class DeleteUserHwidDeviceBodyDto(BaseModel):
 class SubscriptionDto:
     subId: int # id объекта модели VPNSubscriptions
     clientId: int
-    tgId: int
+    tgId: int | None
     username: str
     uuid: str
     expireAt: datetime
@@ -285,10 +285,19 @@ class ExpiringSubscriptionDto(SubscriptionDto):
 
 
 @dataclass
+class AccountDto:
+    clientId: int
+    tgId: int | None
+    email: str | None
+    panelUsername: str
+    trialUsed: bool = False
+
+
+@dataclass
 class PaymentDto:
     id: int
     clientId: int
-    tgId: int
+    tgId: int | None
     paymentSystem: str
     transactionId: str
     price: float
@@ -619,18 +628,21 @@ class IDBManager(ABC):
 
     @abstractmethod
     async def add_subscription(
-            self, tg_id: int, sub_id: str, email: str, expires_at: datetime = None,
+            self, client_id: int, sub_id: str, email: str, expires_at: datetime = None,
             plan: SubscriptionPeriod = None, auto_renew: bool = False, total_gb: int = 21474836480
     ) -> SubscriptionDto | None:
         """Добавляет подписку и возвращает subscription.id"""
         raise NotImplementedError
 
     @abstractmethod
-    async def get_subscription(self, tg_id: int = 0, sub_id: str = "") -> SubscriptionDto | None:
-        """Вытаскиевает subscription подписки по тг id
-        :param tg_id:
-        :param sub_id:
-        """
+    async def get_account(self, client_id: int | None = None, tg_id: int | None = None) -> AccountDto | None:
+        raise NotImplementedError
+
+    @abstractmethod
+    async def get_subscription(
+            self, client_id: int | None = None, tg_id: int | None = None, sub_id: str | None = None,
+    ) -> SubscriptionDto | None:
+        """Подписка по клиенту, tg_id или uuid. Задаётся ровно один параметр."""
         raise NotImplementedError
 
     @abstractmethod
@@ -724,7 +736,7 @@ class IDBManager(ABC):
 
     @abstractmethod
     async def add_payment(
-            self, tg_id: int, payment_system: str, transaction_id: str,
+            self, client_id: int, payment_system: str, transaction_id: str,
             price: float, operation_type: str, operation_data: dict,
             provider_payment_id: str | None = None, status: str = "pending",
     ) -> PaymentDto | None:
@@ -773,11 +785,11 @@ class IDBManager(ABC):
         raise NotImplementedError
 
     @abstractmethod
-    async def get_client_payments(self, tg_id: int, page: int, per_page: int) -> tuple[list[PaymentDto], int, int]:
+    async def get_client_payments(self, client_id: int, page: int, per_page: int) -> tuple[list[PaymentDto], int, int]:
         raise NotImplementedError
 
     @abstractmethod
-    async def get_client_payment(self, tg_id: int, payment_id: int) -> PaymentDto | None:
+    async def get_client_payment(self, client_id: int, payment_id: int) -> PaymentDto | None:
         raise NotImplementedError
 
     @abstractmethod
@@ -789,7 +801,7 @@ class IDBManager(ABC):
         raise NotImplementedError
 
     @abstractmethod
-    async def claim_pending_rewards(self, referrer_tg_id: int) -> tuple[list[int], int]:
+    async def claim_pending_rewards(self, referrer_id: int) -> tuple[list[int], int]:
         raise NotImplementedError
 
     @abstractmethod
@@ -801,7 +813,7 @@ class IDBManager(ABC):
         raise NotImplementedError
 
     @abstractmethod
-    async def get_referral_stats(self, tg_id: int) -> dict:
+    async def get_referral_stats(self, client_id: int) -> dict:
         raise NotImplementedError
 
 

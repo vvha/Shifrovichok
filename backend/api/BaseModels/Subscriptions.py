@@ -6,7 +6,8 @@ from backend.services.interfaces import SubscriptionPeriod
 class SubscriptionRequest(BaseModel):
     period: SubscriptionPeriod = None
     expires_at: str = None
-    tg_id: int
+    tg_id: int | None = None
+    client_id: int | None = None
     auto_renew: bool = False
 
 class SubscriptionTraffic(BaseModel):

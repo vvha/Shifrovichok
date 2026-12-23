@@ -12,6 +12,7 @@ from backend.scheduledtasks.db_dump import DbDumpTaskHandler
 from .services import DBManager
 from .services.SubscriptionService import SubscriptionService
 from .services.ReferralService import ReferralService
+from .services.AccountService import AccountService
 from .services.TgBot import TgBot
 from .services.vpn_management.RemnawaveClient import RemnawaveClient
 
@@ -60,6 +61,8 @@ async def lifespan(app: FastAPI):
     app.state.sub_service = sub_service
     app.state.referrals = ReferralService(db=container.database, sub_service=sub_service)
     app.state.db = container.database
+    app.state.accounts = AccountService(
+        db=container.database, sub_service=sub_service, tg_bot=container.tg_bot, secret=config.X_SECRET_KEY)
     app.state.config = config
     app.state.tg_bot = container.tg_bot
     scheduler = AsyncIOScheduler()

@@ -47,20 +47,19 @@ async def _call_payment_api(
                 "tg_id": tg_id,
                 "transaction_type": transaction_type,
                 "plan": tariff.plan,
-                "sum": tariff.price,
                 "method": method,
             }
         case "reset-traffic":
             payload = {
                 "tg_id": tg_id,
                 "transaction_type": transaction_type,
-                "sum": RESET_TRAFFIC_PRICE,
                 "method": method,
             }
     async with httpx.AsyncClient() as client:
         response = await client.post(
             url=f"{payment_url}/create_payment",
             json=payload,
+            headers={"X-Secret-Token": config.BACKEND_X_SECRET_KEY},
         )
     if response.status_code == 200:
         return response.json().get("payment_url")
@@ -144,7 +143,11 @@ async def create_trial(callback_query: types.CallbackQuery, backend_client: HTTP
     await callback_query.message.edit_text(text="создание пробной подписки... ⏳")
     async with backend_client:
         try:
-            response = await backend_client.post(url=f"/subscriptions", json={"tg_id": tg_id, "period": "DAYS_3"})
+            response = await backend_client.post(url=f"/accounts/by-tg/{tg_id}/trial")
+            if response.status_code == 409:
+                await callback_query.message.edit_text(text=text.TEXT_START, reply_markup=KBM.main_keyboard(is_admin(tg_id)), parse_mode="HTML")
+                await callback_query.answer(text="Пробный период уже использован", show_alert=True)
+                return
             admin_msg = f"Пробная подписка клиента {tg_id} активирована" if response.status_code == 200 else f"Ошибка при создании подписки {tg_id}"
             if not (response.status_code == 200):
                 raise Exception(f"{response.status_code}, {response.json}")

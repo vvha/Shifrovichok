@@ -95,3 +95,20 @@ class PlategaPayment(IPayment):
             self.logger.error(f"Reset traffic error. {response.status_code}\n{e}")
             return response.json()
 
+    # ---------- по client_id: у клиента может не быть Telegram ----------
+
+    async def grant_subscription(self, client_id: int, plan: str) -> dict:
+        async with self.client as client:
+            response = await client.post(
+                url=f"{self.backend_url}/subscriptions",
+                json={"period": plan, "client_id": client_id, "auto_renew": False},
+            )
+            if response is not None and response.status_code == 200:
+                return response.json()
+            self.logger.error(f"Create subscription error: client_id={client_id}")
+            return {}
+
+    async def reset_client_traffic(self, client_id: int) -> bool:
+        async with self.client as client:
+            response = await client.post(url=f"{self.backend_url}/accounts/{client_id}/reset-traffic")
+            return response is not None and response.status_code == 200
