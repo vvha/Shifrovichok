@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { api, Config, Device, Me, Payment, Referrals, Tariff } from "./api";
-import { EmailForm } from "./auth";
 import { CopyField, ErrorText, useAction, useLoad } from "./ui";
 
 const date = (value: string) => new Date(value).toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit", year: "numeric" });
@@ -151,6 +150,41 @@ export function Referral({ config }: { config: Config }) {
   );
 }
 
+function PasswordSettings({ me, reload }: { me: Me; reload: () => void }) {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [oldPassword, setOldPassword] = useState("");
+  const [saved, setSaved] = useState(false);
+  const { busy, error, run } = useAction();
+  const needOld = me.hasPassword && !me.tgId;
+
+  return (
+    <form className="space-y-3" onSubmit={(event) => {
+      event.preventDefault();
+      setSaved(false);
+      run(async () => {
+        await api("/auth/password", "POST", { password, email: me.email ? null : email, old_password: needOld ? oldPassword : null });
+        setPassword(""); setOldPassword(""); setSaved(true); reload();
+      });
+    }}>
+      <h3 className="font-medium">{!me.email ? "Вход по email и паролю" : me.hasPassword ? "Сменить пароль" : "Задать пароль"}</h3>
+      {!me.email && (
+        <input className="input" type="email" required placeholder="Ваш email" aria-label="Email" autoComplete="username"
+               value={email} onChange={(e) => setEmail(e.target.value)} />
+      )}
+      {needOld && (
+        <input className="input" type="password" required placeholder="Текущий пароль" aria-label="Текущий пароль"
+               autoComplete="current-password" value={oldPassword} onChange={(e) => setOldPassword(e.target.value)} />
+      )}
+      <input className="input" type="password" required minLength={8} maxLength={128} placeholder="Новый пароль (от 8 символов)"
+             aria-label="Новый пароль" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+      <button className="btn-secondary" disabled={busy}>Сохранить</button>
+      {saved && <p className="muted" role="status">Сохранено</p>}
+      <ErrorText error={error} />
+    </form>
+  );
+}
+
 export function Account({ me, config, reload, onLogout }: { me: Me; config: Config; reload: () => void; onLogout: () => void }) {
   const { busy, error, run } = useAction();
   return (
@@ -159,7 +193,7 @@ export function Account({ me, config, reload, onLogout }: { me: Me; config: Conf
       <p>Telegram: {me.tgId ? `прикреплён (ID ${me.tgId})` : "не прикреплён"}</p>
       {!me.tgId && <TelegramButton config={config} />}
       <p>Email: {me.email ?? "не привязан"}</p>
-      {!me.email && config.email && <EmailForm attach onDone={reload} />}
+      <PasswordSettings me={me} reload={reload} />
       <button className="btn-secondary" disabled={busy} onClick={() => run(async () => { await api("/auth/logout", "POST"); onLogout(); })}>
         Выйти
       </button>

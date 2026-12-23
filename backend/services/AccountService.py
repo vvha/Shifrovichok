@@ -6,6 +6,9 @@ import secrets
 from datetime import datetime, timedelta, UTC
 
 from sqlalchemy import select, update, delete, exists, func
+from sqlalchemy.exc import IntegrityError
+
+from backend.services import passwords
 
 from backend.services.database_control.models import (
     Clients, VPNSubscriptions, Payment, ReferralReward, WebSession, LoginCode,
@@ -17,6 +20,8 @@ EMAIL_CODE_TTL = timedelta(minutes=10)
 BOT_LINK_TTL = timedelta(minutes=5)
 EMAIL_CODE_ATTEMPTS = 5
 EMAIL_CODES_PER_HOUR = 5
+PASSWORD_ATTEMPTS = 10
+PASSWORD_LOCK = timedelta(minutes=15)
 
 
 class AccountConflict(Exception):
@@ -24,6 +29,10 @@ class AccountConflict(Exception):
 
 
 class TooManyRequests(Exception):
+    pass
+
+
+class WrongPassword(Exception):
     pass
 
 
@@ -111,11 +120,14 @@ class AccountService:
         async with self._sessions() as s:
             owner = (await s.execute(select(Clients.id).where(Clients.email == email))).scalar_one_or_none()
 
+        if owner is not None:
+            await self._claim_email(owner)
+
         if client_id is None:
             if owner is not None:
                 return owner
             async with self._sessions() as s:
-                client = Clients(email=email, created_at=datetime.now(UTC))
+                client = Clients(email=email, email_verified=True, created_at=datetime.now(UTC))
                 s.add(client)
                 await s.flush()
                 client.panel_username = f"web_{client.id}"
@@ -130,9 +142,109 @@ class AccountService:
             client = await s.get(Clients, client_id)
             if client.email is not None:
                 raise AccountConflict("К аккаунту уже привязана другая почта")
-            client.email = email
+            client.email, client.email_verified = email, True
             await s.commit()
         return client_id
+
+    async def _claim_email(self, client_id: int) -> None:
+        """
+        Почту подтвердили письмом впервые. Пароль мог задать посторонний, указавший чужой
+        адрес, поэтому пароль и открытые сессии сбрасываются.
+        """
+        async with self._sessions() as s:
+            client = await s.get(Clients, client_id)
+            if client.email_verified:
+                return
+            client.email_verified, client.password_hash = True, None
+            await s.execute(delete(WebSession).where(WebSession.client_id == client_id))
+            await s.commit()
+
+    # ============================ Пароль ============================
+
+    async def register(self, email: str, password: str) -> int | None:
+        """None - адрес уже занят."""
+        password_hash = await passwords.make_hash(password)
+        try:
+            async with self._sessions() as s:
+                client = Clients(email=email, password_hash=password_hash, created_at=datetime.now(UTC))
+                s.add(client)
+                await s.flush()
+                client.panel_username = f"web_{client.id}"
+                await s.commit()
+                return client.id
+        except IntegrityError:
+            return None
+
+    async def login(self, email: str, password: str) -> int:
+        now = datetime.now(UTC)
+        async with self._sessions() as s:
+            client = (await s.execute(select(Clients).where(Clients.email == email))).scalar_one_or_none()
+            if client is not None and client.locked_until and client.locked_until > now:
+                raise TooManyRequests()
+            # Счётчик растёт до проверки и одним запросом, чтобы параллельные попытки не обошли лимит
+            if client is not None:
+                attempts = (await s.execute(
+                    update(Clients).where(Clients.id == client.id)
+                    .values(failed_logins=Clients.failed_logins + 1).returning(Clients.failed_logins)
+                    .execution_options(synchronize_session=False)
+                )).scalar_one()
+                if attempts >= PASSWORD_ATTEMPTS:
+                    await s.execute(update(Clients).where(Clients.id == client.id)
+                                    .values(failed_logins=0, locked_until=now + PASSWORD_LOCK)
+                                    .execution_options(synchronize_session=False))
+            await s.commit()
+        if not await passwords.check(password, client.password_hash if client else None):
+            raise WrongPassword()
+        async with self._sessions() as s:
+            await s.execute(update(Clients).where(Clients.id == client.id).values(failed_logins=0, locked_until=None))
+            await s.commit()
+        return client.id
+
+    async def set_password(self, client_id: int, password: str, email: str | None,
+                           old_password: str | None) -> int:
+        """
+        Задаёт пароль (и почту, если её ещё нет) вошедшему клиенту. Возвращает id клиента:
+        при объединении аккаунтов он может смениться.
+        """
+        async with self._sessions() as s:
+            client = await s.get(Clients, client_id)
+            owner = None
+            if client.email is None:
+                if email is None:
+                    raise AccountConflict("Укажите email")
+                owner = (await s.execute(select(Clients.id).where(Clients.email == email))).scalar_one_or_none()
+
+        if owner is not None:
+            # Аккаунт с этой почтой уже есть: объединяем, только если человек знает его пароль
+            await self.login(email, password)
+            return await self.merge(client_id, owner)
+
+        # Без Telegram восстановить доступ нечем, поэтому требуем старый пароль.
+        # С Telegram можно задать новый: так восстанавливают забытый.
+        if client.password_hash and client.tg_id is None:
+            await self.login(client.email, old_password or "")
+
+        password_hash = await passwords.make_hash(password)
+        try:
+            async with self._sessions() as s:
+                values = {"password_hash": password_hash, "failed_logins": 0, "locked_until": None}
+                if client.email is None:
+                    values["email"] = email
+                await s.execute(update(Clients).where(Clients.id == client_id).values(**values))
+                await s.commit()
+        except IntegrityError:
+            raise AccountConflict("Эта почта уже занята")
+        return client_id
+
+    async def drop_other_sessions(self, client_id: int, keep_token: str) -> None:
+        async with self._sessions() as s:
+            await s.execute(delete(WebSession).where(
+                WebSession.client_id == client_id, WebSession.token_hash != self._hash("session", keep_token)))
+            await s.commit()
+
+    async def has_password(self, client_id: int) -> bool:
+        async with self._sessions() as s:
+            return (await s.get(Clients, client_id)).password_hash is not None
 
     # ============================ Telegram ============================
 
@@ -221,6 +333,8 @@ class AccountService:
                 keep, drop = (a, b) if a_data or (not b_data and a.tg_id) else (b, a)
 
                 tg_id, email = keep.tg_id or drop.tg_id, keep.email or drop.email
+                with_email = keep if keep.email else drop
+                password_hash, email_verified = with_email.password_hash, with_email.email_verified
                 keep_has_sub = (await s.execute(select(exists().where(VPNSubscriptions.uid == keep.id)))).scalar()
                 keep_paid = (await s.execute(select(exists().where(
                     Payment.client_id == keep.id, Payment.status != "pending")))).scalar()
@@ -239,6 +353,7 @@ class AccountService:
                 await s.execute(delete(Clients).where(Clients.id == drop_id))
 
                 keep.tg_id, keep.email, keep.referrer_id, keep.trial_used_at = tg_id, email, referrer_id, trial_used_at
+                keep.password_hash, keep.email_verified = password_hash, email_verified
                 if not keep_has_sub and tg_id is not None:
                     keep.panel_username = str(tg_id)
                 await s.commit()

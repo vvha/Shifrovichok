@@ -166,6 +166,41 @@ async def email_verify(data: EmailVerify, request: Request, response: Response):
     return {"status": "ok"}
 
 
+class Credentials(BaseModel):
+    email: str
+    password: str
+
+
+@app.post("/api/auth/register")
+async def register(data: Credentials, request: Request, response: Response):
+    limit(request, "register", 5)
+    result = await backend(request, "POST", "/auth/password/register", json=data.model_dump())
+    set_session(response, result["token"])
+    return {"status": "ok"}
+
+
+@app.post("/api/auth/login")
+async def login(data: Credentials, request: Request, response: Response):
+    limit(request, "login", 30)
+    result = await backend(request, "POST", "/auth/password/login", json=data.model_dump())
+    set_session(response, result["token"])
+    return {"status": "ok"}
+
+
+class NewPassword(BaseModel):
+    password: str
+    email: Optional[str] = None
+    old_password: Optional[str] = None
+
+
+@app.post("/api/auth/password")
+async def set_password(data: NewPassword, request: Request, client_id: int = Depends(session_client)):
+    limit(request, "password", 30)
+    await backend(request, "POST", "/auth/password/set",
+                  json={**data.model_dump(), "client_id": client_id, "token": request.cookies[SESSION_COOKIE]})
+    return {"status": "ok"}
+
+
 class BotToken(BaseModel):
     token: str
 

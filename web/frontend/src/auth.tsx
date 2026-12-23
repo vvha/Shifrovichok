@@ -2,8 +2,8 @@ import { FormEvent, useState } from "react";
 import { api, Config } from "./api";
 import { ErrorText, useAction } from "./ui";
 
-/** Вход по коду из письма. С attach=true привязывает почту к уже открытому аккаунту. */
-export function EmailForm({ attach = false, onDone }: { attach?: boolean; onDone: () => void }) {
+/** Вход по коду из письма. Работает, когда настроен SMTP. */
+function EmailForm({ onDone }: { onDone: () => void }) {
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [sent, setSent] = useState(false);
@@ -13,10 +13,10 @@ export function EmailForm({ attach = false, onDone }: { attach?: boolean; onDone
     event.preventDefault();
     run(async () => {
       if (!sent) {
-        await api("/auth/email/start", "POST", { email, attach });
+        await api("/auth/email/start", "POST", { email });
         setSent(true);
       } else {
-        await api("/auth/email/verify", "POST", { email, code, attach });
+        await api("/auth/email/verify", "POST", { email, code });
         onDone();
       }
     });
@@ -41,12 +41,57 @@ export function EmailForm({ attach = false, onDone }: { attach?: boolean; onDone
   );
 }
 
+function PasswordForm({ onDone }: { onDone: () => void }) {
+  const [register, setRegister] = useState(false);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [repeat, setRepeat] = useState("");
+  const { busy, error, run } = useAction();
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    run(async () => {
+      if (register && password !== repeat) throw new Error("Пароли не совпадают");
+      await api(register ? "/auth/register" : "/auth/login", "POST", { email, password });
+      onDone();
+    });
+  };
+
+  return (
+    <form className="space-y-3" onSubmit={submit}>
+      <input className="input" type="email" required placeholder="Ваш email" aria-label="Email" autoComplete="username"
+             value={email} onChange={(e) => setEmail(e.target.value)} />
+      <input className="input" type="password" required minLength={register ? 8 : undefined} maxLength={128}
+             placeholder={register ? "Пароль, не короче 8 символов" : "Пароль"} aria-label="Пароль"
+             autoComplete={register ? "new-password" : "current-password"}
+             value={password} onChange={(e) => setPassword(e.target.value)} />
+      {register && (
+        <input className="input" type="password" required maxLength={128} placeholder="Повторите пароль"
+               aria-label="Повторите пароль" autoComplete="new-password"
+               value={repeat} onChange={(e) => setRepeat(e.target.value)} />
+      )}
+      <button className="btn" disabled={busy}>{register ? "Зарегистрироваться" : "Войти"}</button>
+      <button type="button" className="btn-secondary" onClick={() => setRegister(!register)}>
+        {register ? "У меня уже есть аккаунт" : "Создать аккаунт"}
+      </button>
+      <ErrorText error={error} />
+    </form>
+  );
+}
+
 export function Login({ config, onDone }: { config: Config; onDone: () => void }) {
+  const [byCode, setByCode] = useState(false);
   return (
     <div className="card space-y-4">
       <h2 className="text-lg font-semibold">Вход и регистрация</h2>
       {config.telegram && <a className="btn-telegram" href="/api/auth/telegram/start">Войти через Telegram</a>}
-      {config.email && <EmailForm onDone={onDone} />}
+      {byCode ? <EmailForm onDone={onDone} /> : <PasswordForm onDone={onDone} />}
+      {config.email && (
+        <button type="button" className="muted cursor-pointer underline" onClick={() => setByCode(!byCode)}>
+          {byCode ? "Войти по паролю" : "Забыли пароль? Войти по коду из письма"}
+        </button>
+      )}
+      {!config.email && <p className="muted">Забыли пароль? Если прикреплён Telegram, войдите через него и задайте новый.</p>}
       {config.botUrl && (
         <p className="muted">Уже пользуетесь ботом? <a className="underline" href={config.botUrl}>Откройте его</a> и нажмите «Личный кабинет».</p>
       )}

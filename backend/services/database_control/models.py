@@ -33,6 +33,11 @@ class Clients(Base):
     # Имя пользователя в панели VPN. Задаётся один раз и не меняется при привязке Telegram.
     panel_username: Mapped[Optional[str]] = mapped_column(String, nullable=True, unique=True)
     trial_used_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    password_hash: Mapped[Optional[str]] = mapped_column(String, nullable=True)
+    # Владение почтой подтверждено кодом из письма
+    email_verified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
+    failed_logins: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    locked_until: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(UTC))
     # Кто пригласил клиента по реферальной ссылке
     referrer_id: Mapped[Optional[int]] = mapped_column(

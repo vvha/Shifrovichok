@@ -5,12 +5,12 @@ from typing import Optional
 
 from fastapi import APIRouter, HTTPException, Request, Query, Depends
 from fastapi.security import APIKeyHeader
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 import hmac
 import os
 
 from backend.api.resolve import account_by_id, account_by_tg
-from backend.services.AccountService import AccountService, AccountConflict, TooManyRequests
+from backend.services.AccountService import AccountService, AccountConflict, TooManyRequests, WrongPassword
 
 logger = logging.getLogger("Accounts Router")
 api_key = APIKeyHeader(name="X-Secret-Token")
@@ -33,6 +33,19 @@ class EmailStart(BaseModel):
 
 class EmailVerify(EmailStart):
     code: str
+
+
+class Password(BaseModel):
+    email: str
+    password: str = Field(max_length=128)
+
+
+class PasswordSet(BaseModel):
+    client_id: int
+    token: str  # текущая сессия: остальные после смены пароля закрываются
+    password: str = Field(max_length=128)
+    email: Optional[str] = None
+    old_password: Optional[str] = Field(default=None, max_length=128)
 
 
 class TelegramAuth(BaseModel):
@@ -88,6 +101,50 @@ async def email_verify(data: EmailVerify, request: Request):
     return {"client_id": client_id} if data.client_id is not None else await signed_in(request, client_id)
 
 
+def check_new_password(password: str) -> None:
+    if len(password) < 8:
+        raise HTTPException(status_code=422, detail="Пароль должен быть не короче 8 символов")
+
+
+@router.post("/auth/password/register")
+async def register(data: Password, request: Request):
+    email = normalize_email(data.email)
+    check_new_password(data.password)
+    client_id = await service(request).register(email, data.password)
+    if client_id is None:
+        raise HTTPException(status_code=409, detail="Эта почта уже зарегистрирована. Войдите с паролем.")
+    return await signed_in(request, client_id)
+
+
+@router.post("/auth/password/login")
+async def password_login(data: Password, request: Request):
+    try:
+        client_id = await service(request).login(normalize_email(data.email), data.password)
+    except TooManyRequests:
+        raise HTTPException(status_code=429, detail="Слишком много попыток. Подождите 15 минут.")
+    except WrongPassword:
+        raise HTTPException(status_code=400, detail="Неверный email или пароль")
+    return await signed_in(request, client_id)
+
+
+@router.post("/auth/password/set")
+async def password_set(data: PasswordSet, request: Request):
+    check_new_password(data.password)
+    email = normalize_email(data.email) if data.email else None
+    try:
+        client_id = await service(request).set_password(data.client_id, data.password, email, data.old_password)
+    except TooManyRequests:
+        raise HTTPException(status_code=429, detail="Слишком много попыток. Подождите 15 минут.")
+    except WrongPassword:
+        detail = "Эта почта уже зарегистрирована. Введите пароль того аккаунта." if email and not data.old_password \
+            else "Неверный текущий пароль"
+        raise HTTPException(status_code=400, detail=detail)
+    except AccountConflict as e:
+        raise HTTPException(status_code=409, detail=str(e))
+    await service(request).drop_other_sessions(client_id, data.token)
+    return {"client_id": client_id}
+
+
 @router.post("/auth/telegram")
 async def telegram_auth(data: TelegramAuth, request: Request):
     try:
@@ -133,6 +190,7 @@ async def overview(client_id: int, request: Request):
         "subscription": None if sub is None else
         {"uuid": sub.uuid, "expireAt": sub.expireAt, "isActive": sub.isActive},
         "trial": await service(request).trial_state(client_id),
+        "hasPassword": await service(request).has_password(client_id),
     }
 
 
