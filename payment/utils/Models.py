@@ -1,11 +1,14 @@
 from pydantic import BaseModel
-from pydantic import BaseModel, field_validator, ValidationInfo
+from pydantic import BaseModel, field_validator, model_validator, ValidationInfo
 from typing import Literal, Optional
 from payment.utils import SubscriptionPeriod
 from platega.platega import Platega
 
 class CreatePaymentRequest(BaseModel):
-    tg_id: int
+    # Ровно один из двух: бот знает tg_id, личный кабинет - client_id
+    tg_id: Optional[int] = None
+    client_id: Optional[int] = None
+    source: Literal["bot", "web"] = "bot"
     transaction_type: Literal["subscription", "reset-traffic"]
     plan: Optional[SubscriptionPeriod] = None
     sum: Optional[float] = None  # заполняет сервер, присланное значение игнорируется
@@ -18,3 +21,9 @@ class CreatePaymentRequest(BaseModel):
         if transaction_type == 'subscription' and v is None:
             raise ValueError('plan is required for subscription type')
         return v
+
+    @model_validator(mode="after")
+    def one_owner(self):
+        if (self.tg_id is None) == (self.client_id is None):
+            raise ValueError("provide exactly one of tg_id or client_id")
+        return self

@@ -27,7 +27,12 @@ class Clients(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     tg_user_name: Mapped[str] = mapped_column(String, nullable=True, unique=True)
-    tg_id: Mapped[int] = mapped_column(BigInteger, nullable=False, unique=True)
+    # Telegram и email - способы входа. Связи всех таблиц держатся на id.
+    tg_id: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True, unique=True)
+    email: Mapped[Optional[str]] = mapped_column(String, nullable=True, unique=True)
+    # Имя пользователя в панели VPN. Задаётся один раз и не меняется при привязке Telegram.
+    panel_username: Mapped[Optional[str]] = mapped_column(String, nullable=True, unique=True)
+    trial_used_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(UTC))
     # Кто пригласил клиента по реферальной ссылке
     referrer_id: Mapped[Optional[int]] = mapped_column(
@@ -163,3 +168,28 @@ class ReferralReward(Base):
     status: Mapped[str] = mapped_column(String, nullable=False, default="pending")  # pending | applied
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(UTC), nullable=False)
     applied_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class WebSession(Base):
+    """Сессия личного кабинета. Сам токен не хранится, только хэш."""
+    __tablename__ = "web_sessions"
+
+    token_hash: Mapped[str] = mapped_column(String, primary_key=True)
+    client_id: Mapped[int] = mapped_column(ForeignKey("clients.id", ondelete="CASCADE"), nullable=False, index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class LoginCode(Base):
+    """Одноразовый код из письма или ссылка входа из бота (только хэш)."""
+    __tablename__ = "login_codes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    kind: Mapped[str] = mapped_column(String, nullable=False)  # email | bot
+    email: Mapped[Optional[str]] = mapped_column(String, nullable=True, index=True)
+    # Для email: кто привязывает почту (NULL - вход). Для bot: кто входит.
+    client_id: Mapped[Optional[int]] = mapped_column(ForeignKey("clients.id", ondelete="CASCADE"), nullable=True)
+    code_hash: Mapped[str] = mapped_column(String, nullable=False, index=True)
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    used_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)

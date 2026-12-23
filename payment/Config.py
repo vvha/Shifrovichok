@@ -38,6 +38,9 @@ class Config:
     # Цена сброса трафика. В боте показывается RESET_TRAFFIC_PRICE из bot/handlers/subscription.py
     RESET_TRAFFIC_PRICE = float(os.getenv("RESET_TRAFFIC_PRICE", "70"))
 
+    # Адрес личного кабинета
+    WEB_URL = os.getenv("WEB_URL", "")
+
     # Webhook paths
     TRIBUTE_WEBHOOK_PATH = "/tribute"
     PLATEGA_WEBHOOK_PATH = "/platega"

@@ -4,7 +4,8 @@ from pydantic import BaseModel
 
 
 class PaymentCreateRequest(BaseModel):
-    tg_id: int
+    tg_id: Optional[int] = None
+    client_id: Optional[int] = None
     transaction_id: str
     price: float
     operation_type: str
@@ -21,7 +22,8 @@ class PaymentStatusUpdate(BaseModel):
 
 
 class PaymentOperationPayload(BaseModel):
-    tg_id: int
+    tg_id: Optional[int] = None
+    client_id: Optional[int] = None
     transaction_type: str
     plan: Optional[str] = None
     sum: float

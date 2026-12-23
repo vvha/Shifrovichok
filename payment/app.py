@@ -101,9 +101,12 @@ async def create_payment(data: CreatePaymentRequest):
             secret=config.PLATEGA_SECRET_KEY,
         )
         loop = asyncio.get_event_loop()
+        owner = data.tg_id if data.tg_id is not None else f"web{data.client_id}"
         metadata = {
-            "user_email": f"{data.tg_id}@telegram.org"
+            "user_email": f"{owner}@telegram.org"
         }
+        # Из кабинета возвращаем покупателя обратно в кабинет
+        web_url = config.WEB_URL if data.source == "web" else ""
         result = await loop.run_in_executor(
             executor=None,
             func=lambda: platega_client.create_payment(
@@ -111,15 +114,15 @@ async def create_payment(data: CreatePaymentRequest):
                 currency=config.PLATEGA_CURRENCY,
                 payment_method=data.method,
                 description="VPN подписка",
-                return_url=config.PLATEGA_RETURN_URL or None,
-                failed_url=config.PLATEGA_FAILED_URL or None,
+                return_url=web_url or config.PLATEGA_RETURN_URL or None,
+                failed_url=web_url or config.PLATEGA_FAILED_URL or None,
                 payload=json.dumps(data.model_dump()),
                 metadata=metadata,
             )
         )
 
         logger.info(
-            f"Platega payment created: tg_id={data.tg_id} plan={data.plan} "
+            f"Platega payment created: owner={owner} plan={data.plan} "
             f"transaction={result.get('transactionId')}"
         )
 
@@ -127,6 +130,7 @@ async def create_payment(data: CreatePaymentRequest):
             backend_client = PlategaPayment(url=config.BACKEND_URL, secret_token=config.BACKEND_X_SECRET_KEY)
             await backend_client.register_payment(
                 tg_id=data.tg_id,
+                client_id=data.client_id,
                 transaction_id=result["transactionId"],
                 price=data.sum,
                 operation_type=data.transaction_type,
@@ -167,7 +171,7 @@ async def notify_admin(message: str) -> None:
     await notify_bot("admin_notify", {"message": message})
 
 
-def blocked_payment_message(tg_id: int) -> str:
+def blocked_payment_message(tg_id: int | str) -> str:
     return f"Заблокированный клиент {tg_id} продлил подписку"
 
 
@@ -331,30 +335,29 @@ async def platega_webhook(request: Request):
             if payload is None:
                 raise Exception(f"CONFIRMED callback without valid payload: {transaction_id}")
 
-            logger.info(f"Platega CONFIRMED for tg_id={payload.tg_id} plan={payload.plan} type={payload.transaction_type}")
+            client_id, tg_id = report["client_id"], report.get("tg_id")
+            who = tg_id if tg_id is not None else f"#{client_id}"
+            logger.info(f"Platega CONFIRMED for client={who} plan={payload.plan} type={payload.transaction_type}")
             match payload.transaction_type:
                 case "subscription":
-                    response = await platega.pend_new_sub(tg_id=payload.tg_id, plan=payload.plan)
+                    response = await platega.grant_subscription(client_id=client_id, plan=payload.plan)
                     if not response:
                         raise Exception(f"Subscription issuance failed for transaction={transaction_id}")
                     if response.get("isActive") is False:
-                        await notify_admin(blocked_payment_message(payload.tg_id))
-                    else:
+                        await notify_admin(blocked_payment_message(who))
+                    elif tg_id is not None:
                         async with bot_client as client:
                             bot_payload = {
-                                "tgId": payload.tg_id,
+                                "tgId": tg_id,
                                 "expireAt": response.get("expireAt")
                             }
                             await client.post(url=f"{config.BOT_URL}/renew", json=bot_payload)
                 case "reset-traffic":
-                    response = await platega.pend_reset_traffic(tg_id=payload.tg_id)
-                    if not response:
+                    if not await platega.reset_client_traffic(client_id=client_id):
                         raise Exception(f"Traffic reset failed for transaction={transaction_id}")
-                    async with bot_client as client:
-                        bot_payload = {
-                            "tgId": payload.tg_id,
-                        }
-                        await client.post(url=f"{config.BOT_URL}/traffic_reset", json=bot_payload)
+                    if tg_id is not None:
+                        async with bot_client as client:
+                            await client.post(url=f"{config.BOT_URL}/traffic_reset", json={"tgId": tg_id})
                 case _:
                     raise Exception(f"Unknown transaction_type={payload.transaction_type} for transaction={transaction_id}")
 

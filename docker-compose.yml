@@ -78,6 +78,23 @@ services:
       - shifrovichok-network
 
 
+  web:
+#     build:
+#       context: .
+#       dockerfile: web/Dockerfile
+    image: vvha/shifrovichok:web
+    container_name: web
+    depends_on:
+      - backend
+      - payment
+    env_file:
+      - .env
+    environment:
+      PYTHONPATH: /app
+    restart: on-failure:5
+    networks:
+      - shifrovichok-network
+
   shifrovichok-nginx:
         image: nginx:1.30
         container_name: remnawave-nginx
@@ -92,6 +109,8 @@ services:
             - '0.0.0.0:8000:8000'
             - '0.0.0.0:5433:5432'
             - '0.0.0.0:5000:5000'
+            # Личный кабинет. Если 443 на сервере занят, задайте WEB_PORT и укажите порт в WEB_URL
+            - '0.0.0.0:${WEB_PORT:-443}:443'
         networks:
             - shifrovichok-network
 

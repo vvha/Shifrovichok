@@ -18,27 +18,27 @@ class ReferralService:
         self.logger = logging.getLogger("ReferralService")
 
     async def reward_for_payment(self, transaction_id: str) -> None:
-        referrer_tg_id = await self._db.add_referral_reward(transaction_id, REWARD_DAYS_PER_MONTH)
-        if referrer_tg_id is not None:
-            await self.apply_pending(referrer_tg_id)
+        referrer_id = await self._db.add_referral_reward(transaction_id, REWARD_DAYS_PER_MONTH)
+        if referrer_id is not None:
+            await self.apply_pending(referrer_id)
 
-    async def apply_pending(self, referrer_tg_id: int) -> None:
+    async def apply_pending(self, referrer_id: int) -> None:
         """Начисляет все ожидающие бонусы. Неудачные остаются ждать следующего раза."""
-        async with self._locks[referrer_tg_id]:
-            reward_ids, days = await self._db.claim_pending_rewards(referrer_tg_id)
+        async with self._locks[referrer_id]:
+            reward_ids, days = await self._db.claim_pending_rewards(referrer_id)
             if not days:
                 return
             try:
-                granted = await self._sub_service.grant_bonus_days(referrer_tg_id, days)
+                granted = await self._sub_service.grant_bonus_days(referrer_id, days)
             except Exception:
-                self.logger.exception(f"Не удалось начислить {days} дн. tg_id={referrer_tg_id}")
+                self.logger.exception(f"Не удалось начислить {days} дн. client_id={referrer_id}")
                 granted = False
             if not granted:
                 await self._db.release_rewards(reward_ids)
 
-    async def get_stats(self, tg_id: int) -> dict:
+    async def get_stats(self, client_id: int) -> dict:
         try:
-            await self.apply_pending(tg_id)
+            await self.apply_pending(client_id)
         except Exception:
-            self.logger.exception(f"Ошибка начисления бонусов tg_id={tg_id}")
-        return await self._db.get_referral_stats(tg_id)
+            self.logger.exception(f"Ошибка начисления бонусов client_id={client_id}")
+        return await self._db.get_referral_stats(client_id)

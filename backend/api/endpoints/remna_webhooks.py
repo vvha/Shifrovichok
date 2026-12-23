@@ -332,7 +332,8 @@ async def on_user_event(p: UserWebhook, sub_service: "SubscriptionService") -> N
         hours = p.meta.expiration
         if hours < 0:
             logger.info("подписка истекает через %d ч.", -hours)
-            await sub_service.notify(Client(expireAt=p.data.expireAt, tgId=p.data.telegramId))
+            if p.data.telegramId is not None:
+                await sub_service.notify(Client(expireAt=p.data.expireAt, tgId=p.data.telegramId))
         else:
             logger.info("подписка истекла %d ч назад.", hours)
     elif p.event == UserEvent.LIMITED:
