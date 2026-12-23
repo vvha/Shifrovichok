@@ -1,5 +1,4 @@
 """Вход через Telegram: OpenID Connect, Authorization Code + PKCE."""
-import asyncio
 import base64
 import hashlib
 import secrets
@@ -15,7 +14,7 @@ class TelegramLogin:
     def __init__(self, config: Config) -> None:
         self.config = config
         self.redirect_uri = f"{config.WEB_URL}/api/auth/telegram/callback"
-        self._jwks = jwt.PyJWKClient(f"{config.TELEGRAM_ISSUER}/.well-known/jwks.json", cache_keys=True)
+        self._keys: dict[str, jwt.PyJWK] = {}
 
     def start(self) -> tuple[str, str, str]:
         """(адрес для перехода, state, code_verifier)"""
@@ -28,6 +27,20 @@ class TelegramLogin:
         })
         return f"{self.config.TELEGRAM_ISSUER}/auth?{query}", state, verifier
 
+    async def _signing_key(self, client: httpx.AsyncClient, token: str) -> jwt.PyJWK:
+        """
+        Ключ подписи по kid из токена. jwt.PyJWKClient не подходит: Telegram отдаёт список
+        ключей в gzip, а тот скачивает через urllib, который ответ не распаковывает.
+        """
+        kid = jwt.get_unverified_header(token).get("kid")
+        if kid not in self._keys:
+            response = await client.get(f"{self.config.TELEGRAM_ISSUER}/.well-known/jwks.json")
+            response.raise_for_status()
+            self._keys = {key.key_id: key for key in jwt.PyJWKSet.from_dict(response.json()).keys}
+        if kid not in self._keys:
+            raise jwt.InvalidTokenError(f"Неизвестный ключ подписи: {kid}")
+        return self._keys[kid]
+
     async def finish(self, code: str, verifier: str) -> int:
         """Меняет code на id_token, проверяет подпись и возвращает числовой id пользователя."""
         async with httpx.AsyncClient(timeout=15) as client:
@@ -37,9 +50,9 @@ class TelegramLogin:
                 data={"grant_type": "authorization_code", "code": code, "redirect_uri": self.redirect_uri,
                       "client_id": self.config.TELEGRAM_CLIENT_ID, "code_verifier": verifier},
             )
-        response.raise_for_status()
-        token = response.json()["id_token"]
-        key = await asyncio.to_thread(self._jwks.get_signing_key_from_jwt, token)
+            response.raise_for_status()
+            token = response.json()["id_token"]
+            key = await self._signing_key(client, token)
         claims = jwt.decode(
             token, key.key, algorithms=["RS256", "ES256"],
             audience=self.config.TELEGRAM_CLIENT_ID, issuer=self.config.TELEGRAM_ISSUER,
