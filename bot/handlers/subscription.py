@@ -47,20 +47,19 @@ async def _call_payment_api(
                 "tg_id": tg_id,
                 "transaction_type": transaction_type,
                 "plan": tariff.plan,
-                "sum": tariff.price,
                 "method": method,
             }
         case "reset-traffic":
             payload = {
                 "tg_id": tg_id,
                 "transaction_type": transaction_type,
-                "sum": RESET_TRAFFIC_PRICE,
                 "method": method,
             }
     async with httpx.AsyncClient() as client:
         response = await client.post(
             url=f"{payment_url}/create_payment",
             json=payload,
+            headers={"X-Secret-Token": config.BACKEND_X_SECRET_KEY},
         )
     if response.status_code == 200:
         return response.json().get("payment_url")

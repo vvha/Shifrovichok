@@ -8,7 +8,7 @@ class CreatePaymentRequest(BaseModel):
     tg_id: int
     transaction_type: Literal["subscription", "reset-traffic"]
     plan: Optional[SubscriptionPeriod] = None
-    sum: float
+    sum: Optional[float] = None  # заполняет сервер, присланное значение игнорируется
     method: int = Platega.METHOD_SBP_QR | Platega.METHOD_CARDS_RUB | Platega.METHOD_CRYPTO
 
     @field_validator('plan')

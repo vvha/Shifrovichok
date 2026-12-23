@@ -3,11 +3,12 @@ import hmac
 import hashlib
 import json
 import logging
+import os
 import sys
 from logging.handlers import RotatingFileHandler
 
 import httpx
-from fastapi import FastAPI, Request, HTTPException
+from fastapi import FastAPI, Request, HTTPException, Depends, Header
 
 from .Config import Config
 from payment.payment_clients import IPayment, TributePayment, PlategaPayment
@@ -66,8 +67,34 @@ def setup_logging():
     logger.addHandler(file_handler)
 
 
-@app.post("/create_payment")
+def verify_internal_caller(x_secret_token: str = Header(default="")) -> None:
+    """Платежи создают только наши сервисы: порт платёжного сервиса открыт наружу."""
+    expected = os.getenv("BACKEND_X_SECRET_KEY")
+    # Без настроенного секрета отклоняем всё
+    if not expected or not hmac.compare_digest(x_secret_token.encode(), expected.encode()):
+        raise HTTPException(status_code=401, detail="Unauthorized")
+
+
+async def get_price(data: CreatePaymentRequest) -> float:
+    """Цену определяет только сервер: тариф из бэкенда или стоимость сброса трафика."""
+    if data.transaction_type == "reset-traffic":
+        return config.RESET_TRAFFIC_PRICE
+
+    async with HTTPClient(base_url=config.BACKEND_URL, secret_token=config.BACKEND_X_SECRET_KEY) as client:
+        response = await client.get(url=f"{config.BACKEND_URL}/tariffs")
+    if response is None:
+        raise HTTPException(status_code=503, detail="Tariffs unavailable")
+
+    price = next((t["price"] for t in response.json() if t["plan"] == data.plan), None)
+    if price is None:
+        raise HTTPException(status_code=400, detail="Unknown plan")
+    return price
+
+
+@app.post("/create_payment", dependencies=[Depends(verify_internal_caller)])
 async def create_payment(data: CreatePaymentRequest):
+    # Сумму из запроса не используем
+    data.sum = await get_price(data)
     try:
         platega_client = Platega(
             merchant_id=config.PLATEGA_MERCHANT_ID,

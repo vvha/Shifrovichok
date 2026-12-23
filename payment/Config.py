@@ -35,6 +35,9 @@ class Config:
     PLATEGA_RETURN_URL = os.getenv("PLATEGA_RETURN_URL", "")
     PLATEGA_FAILED_URL = os.getenv("PLATEGA_FAILED_URL", "")
 
+    # Цена сброса трафика. В боте показывается RESET_TRAFFIC_PRICE из bot/handlers/subscription.py
+    RESET_TRAFFIC_PRICE = float(os.getenv("RESET_TRAFFIC_PRICE", "70"))
+
     # Webhook paths
     TRIBUTE_WEBHOOK_PATH = "/tribute"
     PLATEGA_WEBHOOK_PATH = "/platega"
