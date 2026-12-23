@@ -2,7 +2,9 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "./api";
 
 export function ErrorText({ error }: { error: string }) {
-  return error ? <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p> : null;
+  return error
+    ? <p role="alert" className="rounded-2xl border-[2.5px] border-cheek bg-panel px-4 py-2 text-sm text-text">{error}</p>
+    : null;
 }
 
 export function useLoad<T>(path: string) {
@@ -32,7 +34,7 @@ export function CopyField({ value, label }: { value: string; label: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <div className="space-y-2">
-      <input className="input text-sm" readOnly value={value} aria-label={label} onFocus={(e) => e.target.select()} />
+      <input className="input" readOnly value={value} aria-label={label} onFocus={(e) => e.target.select()} />
       <button className="btn-secondary" onClick={() => navigator.clipboard.writeText(value).then(() => setCopied(true))}>
         {copied ? "Скопировано" : "Скопировать"}
       </button>

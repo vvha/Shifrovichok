@@ -1,13 +1,81 @@
 import { useState } from "react";
 import { api, Config, Device, Me, Payment, Referrals, Tariff } from "./api";
+import { Mascot } from "./brand";
+import { Icon } from "./icons";
 import { CopyField, ErrorText, useAction, useLoad } from "./ui";
 
 const date = (value: string) => new Date(value).toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit", year: "numeric" });
+
+/** plural(2, "день", "дня", "дней") -> "2 дня" */
+const plural = (n: number, one: string, few: string, many: string) => {
+  const d = n % 10, h = n % 100;
+  return `${n} ${d === 1 && h !== 11 ? one : d >= 2 && d <= 4 && (h < 12 || h > 14) ? few : many}`;
+};
+
+const PERIODS: Record<string, [string, string, string]> = {
+  MONTH: ["месяц", "месяца", "месяцев"], WEEKS: ["неделя", "недели", "недель"], DAYS: ["день", "дня", "дней"],
+};
+const planName = (plan: string) => {
+  const [unit, count] = plan.split("_");
+  return PERIODS[unit] ? plural(Number(count), ...PERIODS[unit]) : plan;
+};
 
 export function TelegramButton({ config }: { config: Config }) {
   return config.telegram
     ? <a className="btn-telegram" href="/api/auth/telegram/start?link=1">Прикрепить Telegram</a>
     : <p className="muted">Привязка Telegram пока не настроена.</p>;
+}
+
+function Status({ me, reload }: { me: Me; reload: () => void }) {
+  const { busy, error, run } = useAction();
+  const sub = me.subscription;
+  const left = sub ? new Date(sub.expireAt).getTime() - Date.now() : 0;
+  const days = Math.ceil(left / 86_400_000);
+  const state = !sub ? "none" : !sub.isActive ? "blocked" : left > 0 ? "active" : "expired";
+  const heading = {
+    none: "У вас пока нет подписки", blocked: "Подписка заблокирована",
+    active: "Подписка активна", expired: "Подписка закончилась",
+  }[state];
+  const chip = state === "active" ? "bg-sun text-ink" : "bg-cheek text-ink";
+
+  return (
+    <section className="sticker space-y-4">
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0 space-y-2">
+          {sub ? (
+            <>
+              <h2 className={`inline-block rounded-2xl border-[2.5px] border-line px-3 py-1 text-xs min-[360px]:text-sm ${chip}`}>{heading}</h2>
+              {state === "active" && <p className="text-4xl font-black sm:text-5xl">{plural(days, "день", "дня", "дней")}</p>}
+              <p className="muted">
+                {state === "active" ? "Действует до " : state === "expired" ? "Действовала до " : "Срок: до "}{date(sub.expireAt)}
+              </p>
+            </>
+          ) : (
+            <h2 className="title">{heading}</h2>
+          )}
+        </div>
+        <Mascot className="h-auto w-20 shrink-0 min-[360px]:w-24 sm:w-32" />
+      </div>
+      {sub && (
+        <>
+          <p className="muted">Скопируйте ссылку и добавьте её в VPN-приложение на своём устройстве.</p>
+          <CopyField value={sub.url} label="Ссылка на подписку" />
+        </>
+      )}
+      {me.trial === "available" && (
+        <button className="btn" disabled={busy} onClick={() => run(async () => { await api("/trial", "POST"); reload(); })}>
+          Активировать пробный период (3&nbsp;дня)
+        </button>
+      )}
+      {me.trial === "need_telegram" && (
+        <>
+          <p>Пробный период на 3 дня доступен после привязки Telegram.</p>
+          <button className="btn" disabled>Активировать пробный период</button>
+        </>
+      )}
+      <ErrorText error={error} />
+    </section>
+  );
 }
 
 export function Subscription({ me, config, reload }: { me: Me; config: Config; reload: () => void }) {
@@ -20,67 +88,50 @@ export function Subscription({ me, config, reload }: { me: Me; config: Config; r
   });
 
   return (
-    <>
-      <section className="card space-y-3">
-        {sub ? (
-          <>
-            <h2 className="text-lg font-semibold">
-              {!sub.isActive ? "Подписка заблокирована" : new Date(sub.expireAt) > new Date() ? "Подписка активна" : "Подписка закончилась"}
-            </h2>
-            <p className="muted">Действует до {date(sub.expireAt)}</p>
-            <CopyField value={sub.url} label="Ссылка на подписку" />
-          </>
-        ) : (
-          <h2 className="text-lg font-semibold">У вас пока нет подписки</h2>
-        )}
-        {me.trial === "available" && (
-          <button className="btn" disabled={busy} onClick={() => run(async () => { await api("/trial", "POST"); reload(); })}>
-            Активировать пробный период (3 дня)
-          </button>
-        )}
-        {me.trial === "need_telegram" && (
-          <>
-            <p>Пробный период на 3 дня доступен после привязки Telegram.</p>
-            <button className="btn" disabled>Активировать пробный период</button>
-          </>
-        )}
-      </section>
-
-      <section className="card space-y-3">
-        <h2 className="text-lg font-semibold">{sub ? "Продлить" : "Купить подписку"}</h2>
+    <div className="grid grid-cols-1 gap-6 xl:grid-cols-2 xl:items-start">
+      <Status me={me} reload={reload} />
+      <section className="panel space-y-4">
+        <h2 className="title">{sub ? "Продлить" : "Купить подписку"}</h2>
         <p className="muted">До {config.devicesLimit} устройств. Оплата через СБП.</p>
         {tariffs.data?.map((t) => (
-          <button key={t.plan} className="btn-secondary" disabled={busy} onClick={() => pay("subscription", t.plan)}>
-            {t.name} — {t.price} ₽
+          <button key={t.plan} className="btn-secondary !justify-between" disabled={busy} onClick={() => pay("subscription", t.plan)}>
+            <span>{t.name}</span>
+            <span className="rounded-xl bg-sun px-3 py-0.5 whitespace-nowrap text-ink">{t.price} ₽</span>
           </button>
         ))}
-        {sub && <button className="btn-secondary" disabled={busy} onClick={() => pay("reset-traffic")}>Сбросить лимит трафика</button>}
+        {sub && <button className="link text-sm" disabled={busy} onClick={() => pay("reset-traffic")}>Сбросить лимит трафика</button>}
         <ErrorText error={error || tariffs.error} />
       </section>
-    </>
+    </div>
   );
 }
 
-export function Devices() {
+export function Devices({ config }: { config: Config }) {
   const { data, setData, error, reload } = useLoad<{ devices: Device[] }>("/devices");
   const action = useAction();
   return (
-    <section className="card space-y-3">
-      <h2 className="text-lg font-semibold">Устройства</h2>
-      {data?.devices.length === 0 && <p className="muted">Подключённых устройств нет.</p>}
-      {data?.devices.map((d) => (
-        <div key={d.hwid} className="flex items-center justify-between gap-3">
-          <div>
-            <p>{d.deviceModel || "Устройство"}</p>
-            <p className="muted">{[d.platform, d.osVersion].filter(Boolean).join(" ")}</p>
-          </div>
-          <button className="cursor-pointer text-sm text-red-600 dark:text-red-400" disabled={action.busy}
-                  onClick={() => action.run(async () => setData(await api("/devices", "DELETE", { hwid: d.hwid })))}>
-            Удалить
-          </button>
-        </div>
-      ))}
-      <button className="btn-secondary" onClick={reload}>Обновить список</button>
+    <section className="panel space-y-4">
+      <div>
+        <h2 className="title">Устройства</h2>
+        {data && <p className="muted">Подключено {data.devices.length} из {config.devicesLimit}</p>}
+      </div>
+      {data?.devices.length === 0 && <p>Подключённых устройств нет. Добавьте ссылку на подписку в VPN-приложение, и устройство появится здесь.</p>}
+      <ul className="grid gap-3 md:grid-cols-2">
+        {data?.devices.map((d) => (
+          <li key={d.hwid} className="row flex items-center gap-3">
+            <Icon name="devices" className="size-8 shrink-0" />
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-extrabold">{d.deviceModel || "Устройство"}</p>
+              <p className="muted truncate">{[d.platform, d.osVersion].filter(Boolean).join(" ")}</p>
+            </div>
+            <button className="link min-h-11 text-sm" disabled={action.busy}
+                    onClick={() => action.run(async () => setData(await api("/devices", "DELETE", { hwid: d.hwid })))}>
+              Удалить
+            </button>
+          </li>
+        ))}
+      </ul>
+      <button className="btn-secondary sm:!w-auto" onClick={reload}>Обновить список</button>
       <ErrorText error={error || action.error} />
     </section>
   );
@@ -93,22 +144,28 @@ export function Payments() {
   const [page, setPage] = useState(0);
   const { data, error } = useLoad<{ items: Payment[]; page: number; pages: number }>(`/payments?page=${page}`);
   return (
-    <section className="card space-y-3">
-      <h2 className="text-lg font-semibold">Платежи</h2>
-      {data?.items.length === 0 && <p className="muted">Платежей пока нет.</p>}
-      {data?.items.map((p) => (
-        <details key={p.id} className="border-b border-slate-200 pb-2 dark:border-slate-800">
-          <summary className="flex cursor-pointer justify-between">
-            <span>{date(p.date)} · {STATUS[p.status] ?? p.status}</span>
-            <span>{p.price} {CURRENCY[p.currency] ?? p.currency.toUpperCase()}</span>
-          </summary>
-          <p className="muted mt-1">
-            {p.type === "reset-traffic" ? "Сброс трафика" : "Подписка"}
-            {p.plan ? ` · ${p.plan.replace("MONTH_", "месяцев: ").replace("WEEKS_", "недель: ").replace("DAYS_", "дней: ")}` : ""}
-            {` · ${p.system === "tribute" ? "Tribute" : "Platega"} · № ${p.id}`}
-          </p>
-        </details>
-      ))}
+    <section className="panel space-y-4">
+      <h2 className="title">Платежи</h2>
+      {data?.items.length === 0 && <p>Платежей пока нет. Они появятся здесь после первой оплаты.</p>}
+      <div className="space-y-3">
+        {data?.items.map((p) => (
+          <details key={p.id} className="row">
+            <summary className="flex min-h-8 cursor-pointer flex-wrap items-center gap-x-3 gap-y-1">
+              <span>{date(p.date)}</span>
+              <span className={`rounded-lg px-2 text-sm ${p.status === "confirmed" ? "bg-sun text-ink" : "bg-cheek text-ink"}`}>
+                {STATUS[p.status] ?? p.status}
+              </span>
+              <span className="ml-auto font-extrabold whitespace-nowrap">{p.price} {CURRENCY[p.currency] ?? p.currency.toUpperCase()}</span>
+            </summary>
+            <dl className="muted mt-2 grid grid-cols-[auto_1fr] gap-x-4">
+              <dt>За что</dt>
+              <dd>{p.type === "reset-traffic" ? "Сброс трафика" : p.plan ? `Подписка, ${planName(p.plan)}` : "Подписка"}</dd>
+              <dt>Через</dt><dd>{p.system === "tribute" ? "Tribute" : "Platega"}</dd>
+              <dt>Номер</dt><dd>{p.id}</dd>
+            </dl>
+          </details>
+        ))}
+      </div>
       {data && data.pages > 1 && (
         <div className="flex items-center gap-3">
           <button className="btn-secondary" disabled={data.page === 0} onClick={() => setPage(data.page - 1)}>Назад</button>
@@ -124,29 +181,36 @@ export function Payments() {
 export function Referral({ config }: { config: Config }) {
   const { data, error } = useLoad<Referrals>("/referrals");
   return (
-    <section className="card space-y-3">
-      <h2 className="text-lg font-semibold">Рефералка</h2>
+    <div className="grid grid-cols-1 gap-6 xl:grid-cols-2 xl:items-start">
+      <section className="sticker space-y-4">
+        <h2 className="title">Неделя за каждый месяц друга</h2>
+        <p>Реферал засчитывается, когда он оплатил подписку. За каждый оплаченный им месяц вы получаете 1 неделю.</p>
+        {data?.link && <CopyField value={data.link} label="Реферальная ссылка" />}
+        {data?.needTelegram && (
+          <>
+            <p className="muted">Реферальная ссылка появится после привязки Telegram.</p>
+            <TelegramButton config={config} />
+          </>
+        )}
+        <ErrorText error={error} />
+      </section>
       {data && (
-        <>
-          <dl className="grid grid-cols-2 gap-y-1">
-            <dt>Активных рефералов</dt><dd className="text-right font-semibold">{data.active}</dd>
-            <dt>Приглашено</dt><dd className="text-right">{data.invited}</dd>
-            <dt>Оплатили подписку</dt><dd className="text-right">{data.paid}</dd>
-            <dt>Получено дней</dt><dd className="text-right">{data.earned_days}</dd>
-            <dt>Ожидают начисления</dt><dd className="text-right">{data.pending_days}</dd>
+        <section className="panel space-y-4">
+          <h2 className="title">Ваши результаты</h2>
+          <dl className="space-y-2">
+            {([
+              ["Активных рефералов", data.active], ["Приглашено", data.invited], ["Оплатили подписку", data.paid],
+              ["Получено дней", data.earned_days], ["Ожидают начисления", data.pending_days],
+            ] as const).map(([label, value]) => (
+              <div key={label} className="row flex items-center justify-between gap-3">
+                <dt>{label}</dt>
+                <dd className="text-xl font-black">{value}</dd>
+              </div>
+            ))}
           </dl>
-          {data.link && <CopyField value={data.link} label="Реферальная ссылка" />}
-          {data.needTelegram && (
-            <>
-              <p className="muted">Реферальная ссылка появится после привязки Telegram.</p>
-              <TelegramButton config={config} />
-            </>
-          )}
-          <p className="muted">Реферал засчитывается, когда он оплатил подписку. За каждый оплаченный им месяц вы получаете 1 неделю.</p>
-        </>
+        </section>
       )}
-      <ErrorText error={error} />
-    </section>
+    </div>
   );
 }
 
@@ -167,7 +231,7 @@ function PasswordSettings({ me, reload }: { me: Me; reload: () => void }) {
         setPassword(""); setOldPassword(""); setSaved(true); reload();
       });
     }}>
-      <h3 className="font-medium">{!me.email ? "Вход по email и паролю" : me.hasPassword ? "Сменить пароль" : "Задать пароль"}</h3>
+      <h2 className="title">{!me.email ? "Вход по email и паролю" : me.hasPassword ? "Сменить пароль" : "Задать пароль"}</h2>
       {!me.email && (
         <input className="input" type="email" required placeholder="Ваш email" aria-label="Email" autoComplete="username"
                value={email} onChange={(e) => setEmail(e.target.value)} />
@@ -188,16 +252,22 @@ function PasswordSettings({ me, reload }: { me: Me; reload: () => void }) {
 export function Account({ me, config, reload, onLogout }: { me: Me; config: Config; reload: () => void; onLogout: () => void }) {
   const { busy, error, run } = useAction();
   return (
-    <section className="card space-y-4">
-      <h2 className="text-lg font-semibold">Аккаунт</h2>
-      <p>Telegram: {me.tgId ? `прикреплён (ID ${me.tgId})` : "не прикреплён"}</p>
-      {!me.tgId && <TelegramButton config={config} />}
-      <p>Email: {me.email ?? "не привязан"}</p>
-      <PasswordSettings me={me} reload={reload} />
-      <button className="btn-secondary" disabled={busy} onClick={() => run(async () => { await api("/auth/logout", "POST"); onLogout(); })}>
-        Выйти
-      </button>
-      <ErrorText error={error} />
-    </section>
+    <div className="grid grid-cols-1 gap-6 xl:grid-cols-2 xl:items-start">
+      <section className="panel space-y-4">
+        <h2 className="title">Аккаунт</h2>
+        <dl className="space-y-2">
+          <div className="row"><dt className="muted">Telegram</dt><dd>{me.tgId ? `Прикреплён, ID ${me.tgId}` : "Не прикреплён"}</dd></div>
+          <div className="row"><dt className="muted">Email</dt><dd className="break-all">{me.email ?? "Не привязан"}</dd></div>
+        </dl>
+        {!me.tgId && <TelegramButton config={config} />}
+        <button className="btn-secondary" disabled={busy} onClick={() => run(async () => { await api("/auth/logout", "POST"); onLogout(); })}>
+          Выйти
+        </button>
+        <ErrorText error={error} />
+      </section>
+      <section className="panel">
+        <PasswordSettings me={me} reload={reload} />
+      </section>
+    </div>
   );
 }

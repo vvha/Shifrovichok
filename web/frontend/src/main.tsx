@@ -2,7 +2,9 @@ import { StrictMode, useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { api, ApiError, Config, Me } from "./api";
 import { EnterFromBot, Login } from "./auth";
+import { Mascot, Wordmark } from "./brand";
 import { Account, Devices, Payments, Referral, Subscription, TelegramButton } from "./dashboard";
+import { Icon } from "./icons";
 import { ErrorText, useLoad } from "./ui";
 import "./styles.css";
 
@@ -33,36 +35,67 @@ function App() {
 
   const entered = () => { history.replaceState(null, "", "/"); setPath("/"); setTab("sub"); reload(); };
 
-  let content = null;
-  if (config.data) {
-    if (path === "/enter") content = <EnterFromBot onDone={entered} />;
-    else if (me === null) content = <Login config={config.data} onDone={entered} />;
-    else if (me) content = (
-      <>
-        {!me.tgId && tab !== "account" && tab !== "referral" && <TelegramButton config={config.data} />}
-        <nav className="flex flex-wrap gap-1">
-          {(Object.keys(TABS) as Tab[]).map((key) => (
-            <button key={key} onClick={() => setTab(key)} aria-current={tab === key}
-                    className={`cursor-pointer whitespace-nowrap rounded-lg px-3 py-1.5 text-sm ${tab === key ? "bg-emerald-600 text-white" : "muted"}`}>
-              {TABS[key]}
-            </button>
-          ))}
-        </nav>
-        {tab === "sub" && <Subscription me={me} config={config.data} reload={reload} />}
-        {tab === "devices" && <Devices />}
-        {tab === "payments" && <Payments />}
-        {tab === "referral" && <Referral config={config.data} />}
-        {tab === "account" && <Account me={me} config={config.data} reload={reload} onLogout={() => setMe(null)} />}
-      </>
+  const banner = <ErrorText error={error || config.error} />;
+
+  if (config.data && me && path !== "/enter") {
+    return (
+      <div className="mx-auto max-w-xl px-4 pt-4 pb-32 lg:grid lg:max-w-6xl lg:grid-cols-[15rem_1fr] lg:items-start lg:gap-8 lg:p-8">
+        <div className="lg:sticky lg:top-8">
+          <Wordmark className="mb-6 lg:mb-4" />
+          <nav aria-label="Разделы кабинета"
+               className="fixed inset-x-0 bottom-0 z-10 grid grid-cols-5 border-t-[2.5px] border-line bg-panel px-1 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] text-text lg:static lg:flex lg:flex-col lg:gap-1 lg:rounded-3xl lg:border-[2.5px] lg:p-3">
+            {(Object.keys(TABS) as Tab[]).map((key) => (
+              <button key={key} onClick={() => { setTab(key); scrollTo(0, 0); }} aria-current={tab === key ? "page" : undefined}
+                      className="group flex min-w-0 cursor-pointer flex-col items-center gap-0.5 rounded-2xl text-[0.7rem] font-extrabold lg:flex-row lg:gap-3 lg:border-[2.5px] lg:border-transparent lg:px-3 lg:py-2 lg:text-base lg:hover:bg-tint lg:aria-[current]:border-line lg:aria-[current]:bg-sun lg:aria-[current]:text-ink">
+                <span className="rounded-full border-2 border-transparent px-3 py-0.5 group-aria-[current]:border-line group-aria-[current]:bg-sun group-aria-[current]:text-ink lg:!border-0 lg:!bg-transparent lg:!p-0">
+                  <Icon name={key} />
+                </span>
+                {TABS[key]}
+              </button>
+            ))}
+          </nav>
+        </div>
+        <main className="space-y-6">
+          {banner}
+          {!me.tgId && tab !== "account" && tab !== "referral" && (
+            <div className="panel flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <p>
+                {me.trial === "need_telegram"
+                  ? "Прикрепите Telegram: это откроет пробный период и поможет вернуть доступ."
+                  : "Прикрепите Telegram, чтобы вернуть доступ, если забудете пароль."}
+              </p>
+              <div className="shrink-0 sm:w-64"><TelegramButton config={config.data} /></div>
+            </div>
+          )}
+          {tab === "sub" && <Subscription me={me} config={config.data} reload={reload} />}
+          {tab === "devices" && <Devices config={config.data} />}
+          {tab === "payments" && <Payments />}
+          {tab === "referral" && <Referral config={config.data} />}
+          {tab === "account" && <Account me={me} config={config.data} reload={reload} onLogout={() => setMe(null)} />}
+        </main>
+      </div>
     );
   }
 
+  let content = (
+    <div className="grid justify-items-center gap-4">
+      <Mascot className="h-auto w-32" />
+      {!(error || config.error) && <p role="status">Загружаем кабинет…</p>}
+    </div>
+  );
+  if (config.data) {
+    if (path === "/enter") content = <EnterFromBot onDone={entered} />;
+    else if (me === null) content = <Login config={config.data} onDone={entered} />;
+  }
+
   return (
-    <main className="mx-auto max-w-md space-y-4 p-4">
-      <h1 className="text-2xl font-bold">Шифровичок</h1>
-      <ErrorText error={error || config.error} />
-      {content}
-    </main>
+    <div className="mx-auto flex min-h-dvh max-w-6xl flex-col gap-6 p-4 pb-10 lg:p-8">
+      <header><Wordmark className="justify-center lg:justify-start" /></header>
+      <main className="flex flex-1 flex-col justify-center gap-4">
+        {banner}
+        {content}
+      </main>
+    </div>
   );
 }
 
