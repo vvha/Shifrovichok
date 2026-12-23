@@ -141,8 +141,7 @@ async def notify_admin(message: str) -> None:
 
 
 def blocked_payment_message(tg_id: int) -> str:
-    return (f"Оплата от заблокированного пользователя {tg_id}: срок продлён, блокировка сохранена. "
-            f"Разблокировать: /enable {tg_id}")
+    return f"Заблокированный клиент {tg_id} продлил подписку"
 
 
 async def process_tribute_payment(tribute: TributePayment, data: dict, tg_id: int) -> dict:
