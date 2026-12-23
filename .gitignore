@@ -9,3 +9,4 @@ doc
 manual.py
 __pycache__
 init.sql
+manual-scripts/
