@@ -1,7 +1,8 @@
 .env
 .env.prod
-.gitignore
+
 .idea/
+.qwen/
 platega-sdk-python/
 bot/gg.py
 doc

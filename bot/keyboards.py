@@ -134,14 +134,11 @@ class KeyboardManager:
         kb = InlineKeyboardMarkup(
             inline_keyboard=[
                 [InlineKeyboardButton(text=TEXT.BUTTON_SUBSCRIBE, callback_data="periods", style="success")],
-                # [InlineKeyboardButton(text=TEXT.BUTTON_TRAFFIC, callback_data="reset-traffic")],
+                [InlineKeyboardButton(text="Подключить устройство", url=sub_url)],
                 [InlineKeyboardButton(text=TEXT.BUTTON_DEVICES, callback_data="devices")],
                 [InlineKeyboardButton(text=TEXT.BUTTON_PREVIOUS, callback_data='back_to_main', style="primary")]
             ]
         )
-        # if sub_url:
-        #     happ_sub_url = "happ://add/" + sub_url
-        #     kb.inline_keyboard.append([InlineKeyboardButton(text="вставить в Happ", url=happ_sub_url))])
         return kb
 
     @staticmethod

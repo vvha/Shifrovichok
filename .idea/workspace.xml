@@ -4,21 +4,11 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="eef03703-7514-4fc1-86a5-a3e478e9ff81" name="Changes" comment="add bot channel_sub_check and some API endpoints fixes for api_gateway">
-      <change afterPath="$PROJECT_DIR$/backend/scheduledtasks/db_dump.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/backend/tests/__init__.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/backend/tests/test_db_dump.py" afterDir="false" />
+    <list default="true" id="eef03703-7514-4fc1-86a5-a3e478e9ff81" name="Changes" comment="">
+      <change afterPath="$PROJECT_DIR$/.qwen/settings.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.gitignore" beforeDir="false" afterPath="$PROJECT_DIR$/.gitignore" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/Config.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/Config.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/Dockerfile" beforeDir="false" afterPath="$PROJECT_DIR$/backend/Dockerfile" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/app.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/app.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/services/HTTPService.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/services/HTTPService.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/services/TgBot.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/services/TgBot.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/services/database_control/DBManager.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/services/database_control/DBManager.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/bot/api/notifications.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/api/notifications.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/bot/handlers/start.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/handlers/start.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/bot/keyboards.py" beforeDir="false" afterPath="$PROJECT_DIR$/bot/keyboards.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/docker-compose.yml" beforeDir="false" afterPath="$PROJECT_DIR$/docker-compose.yml" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -88,7 +78,7 @@
     &quot;RunOnceActivity.typescript.service.memoryLimit.init&quot;: &quot;true&quot;,
     &quot;ai.playground.ignore.import.keys.banner.in.settings&quot;: &quot;true&quot;,
     &quot;codeWithMe.voiceChat.enabledByDefault&quot;: &quot;false&quot;,
-    &quot;git-widget-placeholder&quot;: &quot;master&quot;,
+    &quot;git-widget-placeholder&quot;: &quot;qwen&quot;,
     &quot;ignore.virus.scanning.warn.message&quot;: &quot;true&quot;,
     &quot;last_opened_file_path&quot;: &quot;E:/projects/Shifrovichok&quot;,
     &quot;nodejs_package_manager_path&quot;: &quot;npm&quot;,
