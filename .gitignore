@@ -12,3 +12,5 @@ init.sql
 
 web/frontend/node_modules/
 web/frontend/dist/
+
+manual-scripts/
