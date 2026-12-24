@@ -13,6 +13,7 @@ from backend.services.interfaces import SubscriptionDto, DevicesListDto
 import backend.utils.dt as dt
 from backend.api.dependencies import logger
 from backend.api.resolve import account_by_tg, account_by_id
+from backend.api.reissue import reissue
 
 router = APIRouter(prefix="/subscriptions", tags=["Subscriptions"])
 
@@ -42,7 +43,7 @@ async def create_subscription(data: SubscriptionRequest, request: Request):
         logger.info(f"Подписка пользователя: {subscription.tgId} - {subscription.uuid} создана/обновлена")
         if request.app.state.blacklist.blocked(account.tgId):
             request.app.state.blacklist.notify(account.tgId, "получил или продлил подписку")
-        return subscription
+        return await sub_service.with_url(subscription)
 
     except Exception as e:
         # sub_service: SubscriptionService = request.app.state.sub_service
@@ -63,7 +64,7 @@ async def get_subscription(tg_id: int, request: Request):
         if not user:
             raise HTTPException(status_code=404, detail="Subscription not found")
         else:
-            return user
+            return await sub_service.with_url(user)
     except HTTPException as e:
         raise e
 
@@ -84,13 +85,19 @@ async def update_subscription(data: SubscriptionRequest, request: Request):
         if subscription:
             logger.info(f"Подписка пользователя: {data.tg_id} - {sub.subId} обновлена")
 
-            return subscription
+            return await sub_service.with_url(subscription)
         else:
             raise Exception("Ошибка обновления подписки")
     except HTTPException as e:
         raise e
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"{str(e)}")
+
+
+@router.post("/{tg_id}/reissue")
+async def reissue_link(tg_id: int, request: Request, admin: bool = False):
+    """admin=true присылает бот из админ-панели: без лимита и для отключённых тоже."""
+    return await reissue(request, await account_by_tg(request, tg_id), by_admin=admin)
 
 
 @router.put('/{tg_id}/disable')

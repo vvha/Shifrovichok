@@ -10,6 +10,7 @@ import hmac
 import os
 
 from backend.api.resolve import account_by_id, account_by_tg
+from backend.api.reissue import reissue
 from backend.services.AccountService import AccountService, AccountConflict, TooManyRequests, WrongPassword
 
 logger = logging.getLogger("Accounts Router")
@@ -194,11 +195,12 @@ async def logout(data: Token, request: Request):
 @router.get("/accounts/{client_id}")
 async def overview(client_id: int, request: Request):
     account = await account_by_id(request, client_id)
-    sub = await request.app.state.sub_service.get(client_id=client_id)
+    sub_service = request.app.state.sub_service
+    sub = await sub_service.with_url(await sub_service.get(client_id=client_id))
     return {
         "clientId": client_id, "tgId": account.tgId, "email": account.email,
         "subscription": None if sub is None else
-        {"uuid": sub.uuid, "expireAt": sub.expireAt, "isActive": sub.isActive},
+        {"url": sub.url, "expireAt": sub.expireAt, "isActive": sub.isActive},
         "trial": await service(request).trial_state(client_id),
         "hasPassword": await service(request).has_password(client_id),
     }
@@ -208,7 +210,7 @@ async def _activate(request: Request, client_id: int):
     sub = await service(request).activate_trial(client_id)
     if sub is None:
         raise HTTPException(status_code=409, detail="Пробный период недоступен")
-    return sub
+    return await request.app.state.sub_service.with_url(sub)
 
 
 @router.post("/accounts/{client_id}/trial")
@@ -224,6 +226,11 @@ async def trial(client_id: int, request: Request):
 async def trial_by_tg(tg_id: int, request: Request):
     account = await account_by_tg(request, tg_id, create=True)
     return await _activate(request, account.clientId)
+
+
+@router.post("/accounts/{client_id}/reissue")
+async def reissue_link(client_id: int, request: Request):
+    return await reissue(request, await account_by_id(request, client_id), by_admin=False)
 
 
 @router.post("/accounts/{client_id}/reset-traffic")

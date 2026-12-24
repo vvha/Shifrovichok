@@ -287,10 +287,7 @@ async def telegram_callback(request: Request, code: str = "", state: str = ""):
 
 @app.get("/api/me")
 async def me(request: Request, client_id: int = Depends(session_client)):
-    data = await backend(request, "GET", f"/accounts/{client_id}")
-    if sub := data["subscription"]:
-        sub["url"] = f"{config.SUB_CONV_URL}{sub.pop('uuid')}"
-    return data
+    return await backend(request, "GET", f"/accounts/{client_id}")
 
 
 @app.get("/api/tariffs")
@@ -309,6 +306,11 @@ async def pay(data: Pay, request: Request, client_id: int = Depends(session_clie
     result = await call(request, "POST", f"{config.PAYMENT_URL}/create_payment", json={
         "client_id": client_id, "source": "web", "transaction_type": data.type, "plan": data.plan, "method": 2})
     return {"url": result["payment_url"]}
+
+
+@app.post("/api/reissue")
+async def reissue(request: Request, client_id: int = Depends(session_client)):
+    return await backend(request, "POST", f"/accounts/{client_id}/reissue")
 
 
 @app.post("/api/trial")

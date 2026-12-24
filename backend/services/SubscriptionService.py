@@ -1,5 +1,8 @@
 # application/subscription_service.py
+import asyncio
 import logging
+import os
+from collections import defaultdict
 from datetime import timedelta, datetime, timezone
 from typing import Any, List, Optional
 
@@ -8,6 +11,17 @@ from backend.services.interfaces import SubscriptionPeriod, SubscriptionDto, IDB
     DeviceDto, DevicesListDto, SubscriptionStatus
 from backend.services.vpn_management.RemnawaveClient import RemnawaveClient
 from backend.utils import dt
+
+# Дольше ссылку у панели не ждём: показываем по шаблону
+PANEL_LINK_TIMEOUT = 5
+
+
+class NoSubscription(Exception):
+    pass
+
+
+class SubscriptionDisabled(Exception):
+    pass
 
 
 class SubscriptionService:
@@ -23,6 +37,13 @@ class SubscriptionService:
         self.logger = logging.getLogger(f"SubscriptionService")
         self.logger.setLevel(logging.DEBUG)
         self.logger.info("SubscriptionService Started")
+        # false - вернуться к ссылкам вида SUB_CONV_URL + uuid
+        self._url_from_panel = os.getenv("SUB_URL_FROM_PANEL", "true").strip().lower() != "false"
+        self._url_template = os.getenv("SUB_CONV_URL", "")
+        # Блокировка на клиента: перевыпуск и чтение ссылки из панели не должны пересекаться
+        self._link_locks: defaultdict[int, asyncio.Lock] = defaultdict(asyncio.Lock)
+        # Клиенты, чью новую ссылку не удалось записать в базу
+        self._stale_links: set[int] = set()
 
     async def get(
         self, client_id: int | None = None, tg_id: int | None = None, sub_id: str | None = None,
@@ -71,7 +92,7 @@ class SubscriptionService:
             expireAt=new_expires,
             status=SubscriptionStatus.DISABLED,
         )
-        await self._subscriptions.set_subscription_expiry(existing.uuid, new_expires)
+        await self._subscriptions.set_subscription_expiry(existing.subId, new_expires)
         return await self._subscriptions.get_subscription(client_id=existing.clientId)
 
     async def renew(
@@ -90,7 +111,7 @@ class SubscriptionService:
         )
 
         await self._subscriptions.renew_subscription(
-            sub_id=existing.uuid,
+            row_id=existing.subId,
             expires_at=new_expires,
             auto_renew=auto_renew
         )
@@ -124,7 +145,8 @@ class SubscriptionService:
                 email=user.shortUuid,
                 expires_at=user.expireAt,
                 auto_renew=auto_renew,
-                total_gb=total_gb
+                total_gb=total_gb,
+                sub_url=user.subscriptionUrl,
             )
             if dto is None:
                 raise RuntimeError(f"Не удалось сохранить подписку client_id={client_id}")
@@ -163,7 +185,7 @@ class SubscriptionService:
 
         expires_at = max(existing.expireAt, now) + timedelta(days=days)
         await self._vpn_panel.renew(username=existing.username, expires_at=expires_at)
-        await self._subscriptions.set_subscription_expiry(existing.uuid, expires_at)
+        await self._subscriptions.set_subscription_expiry(existing.subId, expires_at)
         return True
 
     async def delete(self, client_id: int) -> bool:
@@ -179,7 +201,7 @@ class SubscriptionService:
         user: SubscriptionDto = await self.get(client_id=client_id)
         await self._vpn_panel.enable(username=user.username)
         try:
-            return await self._subscriptions.toggle_subscription(user.uuid, toggle_aim=True)
+            return await self._subscriptions.toggle_subscription(user.subId, toggle_aim=True)
         except Exception:
             self.logger.error("Ошибка активации подписки в БД")
             raise
@@ -188,10 +210,96 @@ class SubscriptionService:
         user: SubscriptionDto = await self.get(client_id=client_id)
         await self._vpn_panel.disable(username=user.username)
         try:
-            return await self._subscriptions.toggle_subscription(user.uuid, toggle_aim=False)
+            return await self._subscriptions.toggle_subscription(user.subId, toggle_aim=False)
         except Exception:
             self.logger.error("Ошибка блокировки подписки в БД")
             raise
+
+# ========================================================================
+# ==                          Ссылка подписки                           ==
+# ========================================================================
+
+    def _needs_link(self, sub: SubscriptionDto) -> bool:
+        return sub.clientId in self._stale_links or (self._url_from_panel and not sub.url)
+
+    def _shown_url(self, sub: SubscriptionDto) -> str:
+        if self._url_from_panel and sub.url:
+            return sub.url
+        return f"{self._url_template}{sub.uuid}"
+
+    async def with_url(self, sub: SubscriptionDto | None) -> SubscriptionDto | None:
+        """Заполняет sub.url - ссылку, которую видит клиент."""
+        if sub is None:
+            return None
+        if self._needs_link(sub):
+            async with self._link_locks[sub.clientId]:
+                sub = await self.get(client_id=sub.clientId) or sub
+                if self._needs_link(sub):
+                    await self._pull_link(sub)
+        sub.url = self._shown_url(sub)
+        return sub
+
+    async def _pull_link(self, sub: SubscriptionDto) -> None:
+        """Берёт у панели текущую ссылку и записывает её. Вызывать под блокировкой клиента."""
+        try:
+            link = await asyncio.wait_for(self._vpn_panel.get_link(sub.username), PANEL_LINK_TIMEOUT)
+        except asyncio.TimeoutError:
+            link = None
+        if link is None:
+            self.logger.warning(f"Панель не отдала ссылку клиента {sub.clientId}")
+            return
+        sub.uuid, sub.url = link
+        await self._save_link(sub)
+
+    async def _save_link(self, sub: SubscriptionDto, attempts: int = 1) -> bool:
+        for attempt in range(attempts):
+            try:
+                await self._subscriptions.set_subscription_link(sub.subId, sub.uuid, sub.url)
+                self._stale_links.discard(sub.clientId)
+                return True
+            except Exception:
+                self.logger.exception(f"Не удалось записать ссылку клиента {sub.clientId}")
+                if attempt + 1 < attempts:
+                    await asyncio.sleep(attempt + 1)
+        return False
+
+    async def sync_link(self, username: str) -> None:
+        """Ссылку перевыпустили в самой панели (webhook user.revoked): перечитываем её."""
+        found = await self._subscriptions.get_subscription_by_username(username)
+        if found is None:
+            return
+        async with self._link_locks[found.clientId]:
+            sub = await self.get(client_id=found.clientId)
+            if sub is not None:
+                await self._pull_link(sub)
+
+    async def reissue(self, client_id: int, by_admin: bool = False) -> tuple[SubscriptionDto, bool]:
+        """
+        Перевыпускает ссылку: старая и ключи из неё перестают работать, устройства отвязываются.
+        Возвращает подписку с новой ссылкой и удалось ли очистить список устройств.
+        """
+        async with self._link_locks[client_id]:
+            sub = await self.get(client_id=client_id)
+            if sub is None:
+                raise NoSubscription()
+            if not by_admin and not sub.isActive:
+                raise SubscriptionDisabled()
+
+            sub.uuid, sub.url = await self._vpn_panel.revoke_subscription(sub.username)
+            # Старая ссылка уже мертва: если базу записать не вышло, перечитаем из панели позже
+            if not await self._save_link(sub, attempts=3):
+                self._stale_links.add(client_id)
+                await self._tg_bot.admin_notify(
+                    f"Ссылка клиента #{client_id} ({sub.username}) перевыпущена в панели, "
+                    f"но не записана в базу. Проверьте базу backend.")
+            try:
+                await self._vpn_panel.delete_all_devices(sub.username)
+                devices_cleared = True
+            except Exception:
+                self.logger.exception(f"Не удалось очистить устройства клиента {client_id}")
+                devices_cleared = False
+        sub.url = self._shown_url(sub)
+        return sub, devices_cleared
 
     async def reset_traffic(self, client_id: int) -> None:
         user: SubscriptionDto = await self.get(client_id=client_id)

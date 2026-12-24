@@ -4,14 +4,16 @@ from datetime import datetime, timezone
 
 from aiogram import F, Router, types
 from aiogram.exceptions import TelegramBadRequest
-from aiogram.filters import StateFilter
+from aiogram.filters import Command, StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 
 from bot.config import Config
+from bot import texts
 from bot.keyboards import KeyboardManager as KBM
 from bot.models import SubscriptionResponse
 from bot.utils import HTTPClient, is_admin, plan_label
+from bot.utils.essentials import admin_required
 
 router = Router()
 config = Config()
@@ -57,7 +59,7 @@ async def _user_card(tg_id: int, backend_client: HTTPClient, note: str = ""):
         lines += [
             f"\nСтатус: {status}",
             f"📅 До: {sub.expireAt.strftime('%d.%m.%Y %H:%M')}",
-            f"Ссылка: <code>{config.SUB_CONV_URL}{sub.uuid}</code>",
+            f"Ссылка: <code>{sub.url}</code>",
         ]
     return "\n".join(lines), KBM.user_card_keyboard(tg_id, state)
 
@@ -126,6 +128,50 @@ async def _issue(callback_query: types.CallbackQuery, backend_client: HTTPClient
     return note
 
 
+async def _reissue(bot, backend_client: HTTPClient, tg_id: int) -> str:
+    """Перевыпуск от имени админа: без лимита. Клиенту сообщаем, что ссылка изменилась."""
+    response = await backend_client.post(url=f"/subscriptions/{tg_id}/reissue?admin=true")
+    if response is None or response.status_code != 200:
+        if response is not None and response.status_code == 404:
+            return "❌ Подписки нет"
+        return "❌ Не получилось перевыпустить. Подробности в логах backend."
+
+    note = "✅ Ссылка перевыпущена"
+    if not response.json()["devicesCleared"]:
+        note += "\n⚠️ Список устройств очистить не получилось."
+
+    # Отключённым и тем, кто в чёрном списке, новая ссылка всё равно ни к чему
+    sub = await backend_client.get(url=f"/subscriptions/{tg_id}")
+    access = await backend_client.get(url=f"/access/{tg_id}?notify=false")
+    if (sub is not None and sub.status_code == 200 and not sub.json()["isActive"]) or (
+            access is not None and access.status_code == 200 and access.json()["blocked"]):
+        return note
+    try:
+        await bot.send_message(tg_id, texts.REISSUED_NOTICE_TEXT)
+    except Exception as e:
+        logger.warning(f"Не удалось написать клиенту {tg_id}: {e}")
+        note += "\n⚠️ Сообщение клиенту не доставлено."
+    return note
+
+
+@router.message(Command("reissue_sub"))
+@admin_required
+async def reissue_command(message: types.Message, backend_client: HTTPClient):
+    args = (message.text or "").split()
+    if len(args) != 2 or not (args[1].isascii() and args[1].isdigit()):
+        await message.answer("❌ Используйте: /reissue_sub <tg_id>")
+        return
+    tg_id = int(args[1])
+    if tg_id in _busy:
+        await message.answer("⏳ Уже выполняю")
+        return
+    _busy.add(tg_id)
+    try:
+        await message.answer(f"{await _reissue(message.bot, backend_client, tg_id)} ({tg_id})", parse_mode=None)
+    finally:
+        _busy.discard(tg_id)
+
+
 @router.callback_query(F.data.startswith("adm_sub:"))
 async def user_action(callback_query: types.CallbackQuery, state: FSMContext, backend_client: HTTPClient):
     if not is_admin(callback_query.from_user.id):
@@ -142,6 +188,14 @@ async def user_action(callback_query: types.CallbackQuery, state: FSMContext, ba
         await callback_query.answer()
         return
 
+    if action == "reissue" and plan != "yes":
+        await _show(callback_query,
+                    f"Перевыпустить ссылку пользователю <code>{tg_id}</code>?\n\n"
+                    "Старая ссылка перестанет работать, список устройств очистится. Клиент получит сообщение.",
+                    KBM.admin_reissue_keyboard(tg_id))
+        await callback_query.answer()
+        return
+
     if tg_id in _busy:
         await callback_query.answer("⏳ Уже выполняю")
         return
@@ -152,6 +206,9 @@ async def user_action(callback_query: types.CallbackQuery, state: FSMContext, ba
         if action in ("create", "renew") and plan in PLANS:
             await _show(callback_query, "⏳ Выполняю...", None)
             note = await _issue(callback_query, backend_client, action, tg_id, plan)
+        elif action == "reissue":
+            await _show(callback_query, "⏳ Выполняю...", None)
+            note = await _reissue(callback_query.bot, backend_client, tg_id)
         elif action in ("enable", "disable"):
             response = await backend_client.put(url=f"/subscriptions/{tg_id}/{action}")
             if response is None or response.status_code != 200:

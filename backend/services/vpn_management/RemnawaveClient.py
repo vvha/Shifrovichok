@@ -51,6 +51,32 @@ class RemnawaveClient:
             )
             return None
 
+    async def get_link(self, username: str) -> tuple[str, str] | None:
+        """Текущие (shortUuid, ссылка подписки) или None, если панель не ответила."""
+        user = await self.get_user(username)
+        return None if user is None else (user.shortUuid, user.subscriptionUrl)
+
+    async def revoke_subscription(self, username: str) -> tuple[str, str]:
+        """
+        Перевыпуск: новые short UUID, VLESS UUID и пароли. Возвращает (shortUuid, ссылка).
+        """
+        user = await self._get_user_or_raise(username)
+        try:
+            response = await self.__client.post(
+                path=f"/users/{user.id}/actions/revoke", data={"revokeOnlyPasswords": False})
+            data = response["response"]
+            return data["shortUuid"], data["subscriptionUrl"]
+        except Exception:
+            # Панель могла перевыпустить, а ответ - не дойти: смотрим, изменился ли uuid
+            current = await self.get_user(username)
+            if current is None or current.shortUuid == user.shortUuid:
+                raise
+            return current.shortUuid, current.subscriptionUrl
+
+    async def delete_all_devices(self, username: str) -> None:
+        user = await self._get_user_or_raise(username)
+        await self.__client.post(path="/hwid/devices/delete-all", data={"userId": user.id})
+
     async def _get_user_or_raise(
         self,
         username: str,

@@ -276,6 +276,7 @@ class SubscriptionDto:
     status: str = "NONE"
     autoRenew: bool = False
     isActive: bool = True
+    url: str | None = None  # ссылка, которую видит клиент
 
 
 
@@ -629,9 +630,20 @@ class IDBManager(ABC):
     @abstractmethod
     async def add_subscription(
             self, client_id: int, sub_id: str, email: str, expires_at: datetime = None,
-            plan: SubscriptionPeriod = None, auto_renew: bool = False, total_gb: int = 21474836480
+            plan: SubscriptionPeriod = None, auto_renew: bool = False, total_gb: int = 21474836480,
+            sub_url: str | None = None,
     ) -> SubscriptionDto | None:
         """Добавляет подписку и возвращает subscription.id"""
+        raise NotImplementedError
+
+    @abstractmethod
+    async def set_subscription_link(self, row_id: int, sub_id: str, sub_url: str) -> None:
+        """Записывает новые uuid и ссылку подписки."""
+        raise NotImplementedError
+
+    @abstractmethod
+    async def get_subscription_by_username(self, username: str) -> SubscriptionDto | None:
+        """Подписка по имени пользователя в панели."""
         raise NotImplementedError
 
     @abstractmethod
@@ -647,7 +659,7 @@ class IDBManager(ABC):
 
     @abstractmethod
     async def renew_subscription(
-            self, sub_id: str, expires_at: datetime = None,
+            self, row_id: int, expires_at: datetime = None,
             auto_renew: bool = False, total_gb: int = 0, extended_gb: int = 0
     ) -> tuple[datetime | None, bool]:
         """Продлевает все подписки пользователя"""
@@ -673,7 +685,7 @@ class IDBManager(ABC):
         raise NotImplementedError
 
     @abstractmethod
-    async def toggle_subscription(self, sub_id: str, toggle_aim: bool,uid: int = 0) -> bool:
+    async def toggle_subscription(self, row_id: int, toggle_aim: bool,uid: int = 0) -> bool:
         raise NotImplementedError
 
     @abstractmethod
@@ -809,7 +821,7 @@ class IDBManager(ABC):
         raise NotImplementedError
 
     @abstractmethod
-    async def set_subscription_expiry(self, sub_uuid: str, expires_at: datetime) -> None:
+    async def set_subscription_expiry(self, row_id: int, expires_at: datetime) -> None:
         raise NotImplementedError
 
     @abstractmethod

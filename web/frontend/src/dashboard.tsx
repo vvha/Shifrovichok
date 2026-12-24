@@ -26,6 +26,40 @@ export function TelegramButton({ config }: { config: Config }) {
     : <p className="muted">Привязка Telegram пока не настроена.</p>;
 }
 
+function Reissue({ reload }: { reload: () => void }) {
+  const { busy, error, run } = useAction();
+  const [step, setStep] = useState<"closed" | "confirm" | "done" | "devices-left">("closed");
+
+  if (step === "confirm") {
+    return (
+      <div className="row space-y-3">
+        <p className="font-extrabold">Перевыпустить ссылку?</p>
+        <p className="text-sm">Старая ссылка и настройки, добавленные по ней, перестанут работать. Список устройств очистится, и новую ссылку нужно будет добавить заново.</p>
+        <ErrorText error={error} />
+        <button className="btn" disabled={busy} onClick={() => run(async () => {
+          const { devicesCleared } = await api<{ devicesCleared: boolean }>("/reissue", "POST");
+          setStep(devicesCleared ? "done" : "devices-left");
+          reload();
+        })}>
+          {busy ? "Перевыпускаем…" : "Да, перевыпустить"}
+        </button>
+        <button className="btn-secondary" disabled={busy} onClick={() => setStep("closed")}>Отмена</button>
+      </div>
+    );
+  }
+  return (
+    <>
+      {step !== "closed" && (
+        <p className="row text-sm" role="status">
+          Ссылка перевыпущена. Добавьте новую в приложении на всех устройствах.
+          {step === "devices-left" && " Список устройств очистить не получилось: удалите лишние в разделе «Устройства»."}
+        </p>
+      )}
+      <button className="link min-h-11 text-sm" onClick={() => setStep("confirm")}>Перевыпустить ссылку</button>
+    </>
+  );
+}
+
 function Status({ me, reload }: { me: Me; reload: () => void }) {
   const { busy, error, run } = useAction();
   const sub = me.subscription;
@@ -59,7 +93,9 @@ function Status({ me, reload }: { me: Me; reload: () => void }) {
       {sub && (
         <>
           <p className="muted">Скопируйте ссылку и добавьте её в VPN-приложение на своём устройстве.</p>
-          <CopyField value={sub.url} label="Ссылка на подписку" />
+          {/* key: после перевыпуска кнопка снова пишет «Скопировать» */}
+          <CopyField key={sub.url} value={sub.url} label="Ссылка на подписку" />
+          {sub.isActive && <Reissue reload={reload} />}
         </>
       )}
       {me.trial === "available" && (

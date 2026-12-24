@@ -326,6 +326,9 @@ async def on_user_event(p: UserWebhook, sub_service: "SubscriptionService") -> N
 
     if p.event == UserEvent.CREATED:
         ...  # например, отправить приветствие
+    elif p.event == UserEvent.REVOKED:
+        # Ссылку перевыпустили (в том числе вручную в панели): берём новую из панели
+        await sub_service.sync_link(p.data.username)
     elif p.event == UserEvent.EXPIRED:
         ...
     elif p.event == UserEvent.EXPIRATION and p.meta and p.meta.expiration is not None:

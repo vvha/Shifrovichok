@@ -79,16 +79,16 @@ class Blacklist:
             self.logger.error(f"Не удалось сообщить админу: {e}")
 
 
-class PaymentLimiter:
-    """Не больше PAYMENT_LINK_LIMIT ссылок на оплату за скользящее окно на клиента."""
+class SlidingLimiter:
+    """Не больше limit действий за скользящее окно на клиента. limit=0 выключает ограничение."""
 
-    def __init__(self) -> None:
-        self.limit = int(os.getenv("PAYMENT_LINK_LIMIT") or 10)
-        self.window = int(os.getenv("PAYMENT_LINK_WINDOW_MINUTES") or 30) * 60
+    def __init__(self, limit: int, window: int) -> None:
+        self.limit = limit
+        self.window = window
         self._hits: dict[int, deque[float]] = {}
 
     def take(self, client_id: int) -> int:
-        """0 - можно (попытка учтена), иначе сколько секунд ждать. 0 в настройке выключает лимит."""
+        """0 - можно (попытка учтена), иначе сколько секунд ждать."""
         if self.limit <= 0:
             return 0
         now = time.monotonic()
@@ -99,3 +99,19 @@ class PaymentLimiter:
             return math.ceil(hits[0] + self.window - now)
         hits.append(now)
         return 0
+
+    def refund(self, client_id: int) -> None:
+        """Действие не состоялось: попытку не засчитываем."""
+        if hits := self._hits.get(client_id):
+            hits.pop()
+
+
+def payment_limiter() -> SlidingLimiter:
+    """Ссылки на оплату: по умолчанию 10 за 30 минут."""
+    return SlidingLimiter(int(os.getenv("PAYMENT_LINK_LIMIT") or 10),
+                          int(os.getenv("PAYMENT_LINK_WINDOW_MINUTES") or 30) * 60)
+
+
+def reissue_limiter() -> SlidingLimiter:
+    """Перевыпуск ссылки подписки клиентом: по умолчанию 3 раза в сутки."""
+    return SlidingLimiter(int(os.getenv("REISSUE_LIMIT") or 3), 24 * 3600)

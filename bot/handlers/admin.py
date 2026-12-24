@@ -68,7 +68,7 @@ async def create_subscription(message: types.Message, backend_client: HTTPClient
             if sub:
                 expiry_date = sub.expireAt.strftime("%d.%m.%Y %H:%M")
                 await message.answer(f"✅ Подписка для пользователя {sub.tgId} создана\n\n"
-                                     f"Ссылка <code>{config.SUB_CONV_URL}{sub.uuid}</code>\n\n"
+                                     f"Ссылка <code>{sub.url}</code>\n\n"
                                      f"📅 подписка активна до {expiry_date}", parse_mode="HTML")
             else:
                 await message.answer(f"❌ Ошибка при создании подписки")
@@ -97,7 +97,7 @@ async def get_sub(message: types.Message, backend_client: HTTPClient):
 
             expiry_date = sub.expireAt.strftime("%d.%m.%Y %H:%M")
             await message.answer(f"✅ Подписка для пользователя {sub.tgId}\n\n"
-                                 f"ссылка <code>{Config.SUB_CONV_URL}{sub.uuid}</code>\n\n"
+                                 f"ссылка <code>{sub.url}</code>\n\n"
                                  f"📅 подписка активна до {expiry_date}", parse_mode="HTML")
         except Exception as e:
             await message.answer(f"❌ Ошибка при получении подписки: {e}")

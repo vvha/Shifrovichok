@@ -13,7 +13,6 @@ class Config:
         self.BACKEND_URL = env("BACKEND_URL", "").rstrip("/")
         self.PAYMENT_URL = env("PAYMENT_URL", "").rstrip("/")
         self.SECRET = env("BACKEND_X_SECRET_KEY", "")
-        self.SUB_CONV_URL = env("SUB_CONV_URL", "")
         self.DEVICES_LIMIT = int(env("DEVICES_LIMIT") or 8)
         self.BOT_USERNAME = env("BOT_USERNAME", "").lstrip("@")
 

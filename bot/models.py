@@ -10,6 +10,7 @@ class SubscriptionResponse(BaseModel):
     username: str
     subId: int
     uuid: str
+    url: str  # ссылку собирает backend
     expireAt: datetime
     autoRenew: bool
     isActive: bool

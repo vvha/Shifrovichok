@@ -13,6 +13,7 @@ class TEXT:
     BUTTON_SUBSCRIBE = "💳 Оформить/продлить подписку"
     BUTTON_DEVICES = "📱 Устройства"
     BUTTON_TRAFFIC = "🌐 Сбросить трафик"
+    BUTTON_REISSUE = "🔁 Перевыпустить ссылку"
 
     BUTTON_TRIAL = "Пробная подписка"
 
@@ -138,7 +139,7 @@ class KeyboardManager:
         )
 
     @staticmethod
-    def profile(sub_url: str = ""):
+    def profile(sub_url: str = "", can_reissue: bool = False):
 
         kb = InlineKeyboardMarkup(
             inline_keyboard=[
@@ -149,7 +150,26 @@ class KeyboardManager:
                 [InlineKeyboardButton(text=TEXT.BUTTON_PREVIOUS, callback_data='back_to_main', style="primary")]
             ]
         )
+        if can_reissue:
+            kb.inline_keyboard.insert(-1, [InlineKeyboardButton(text=TEXT.BUTTON_REISSUE, callback_data="reissue")])
         return kb
+
+    @staticmethod
+    def reissue_confirm_keyboard():
+        return InlineKeyboardMarkup(
+            inline_keyboard=[
+                [InlineKeyboardButton(text="Да, перевыпустить", callback_data="reissue_yes", style="danger")],
+                [InlineKeyboardButton(text="Отмена", callback_data="my_subscription")],
+            ]
+        )
+
+    @staticmethod
+    def to_subscription_keyboard():
+        return InlineKeyboardMarkup(
+            inline_keyboard=[
+                [InlineKeyboardButton(text="↩ Назад в «Моя Подписка»", callback_data="my_subscription", style="primary")]
+            ]
+        )
 
     @staticmethod
     def payments_keyboard(buttons: list[tuple[str, int]], page: int, pages: int):
@@ -276,10 +296,22 @@ class KeyboardManager:
         elif state:
             toggle = button("⛔ Отключить", "disable") if state == "active" else button("✅ Включить", "enable")
             keyboard.append([button("🔄 Продлить", "renew"), toggle])
+        if state in ("active", "disabled"):
+            keyboard.append([button(TEXT.BUTTON_REISSUE, "reissue")])
         keyboard.append([button("🔃 Обновить", "show")])
         keyboard.append([InlineKeyboardButton(text="🔎 Другой пользователь", callback_data="admin_sub")])
         keyboard.append([InlineKeyboardButton(text=TEXT.BUTTON_PREVIOUS, callback_data="admin_panel")])
         return InlineKeyboardMarkup(inline_keyboard=keyboard)
+
+    @staticmethod
+    def admin_reissue_keyboard(tg_id: int):
+        return InlineKeyboardMarkup(
+            inline_keyboard=[
+                [InlineKeyboardButton(text="Да, перевыпустить", callback_data=f"adm_sub:reissue:{tg_id}:yes",
+                                      style="danger")],
+                [InlineKeyboardButton(text="❌ Отмена", callback_data=f"adm_sub:show:{tg_id}")],
+            ]
+        )
 
     @staticmethod
     def admin_period_keyboard(action: str, tg_id: int, plans: list[str]):

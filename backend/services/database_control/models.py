@@ -54,6 +54,8 @@ class VPNSubscriptions(Base):
     uid: Mapped[int] = mapped_column(ForeignKey("clients.id", ondelete="CASCADE"), nullable=False)
     email: Mapped[str] = mapped_column(unique=True, nullable=False)
     sub_id: Mapped[str] = mapped_column(unique=True, nullable=False)
+    # Ссылка подписки из панели; пусто у подписок, которые ещё не показывали после обновления
+    sub_url: Mapped[str | None] = mapped_column(nullable=True)
     issued_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(UTC), nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),

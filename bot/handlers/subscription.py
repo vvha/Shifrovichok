@@ -89,11 +89,11 @@ async def profile(callback_query: types.CallbackQuery, backend_client: HTTPClien
             expiry_date = expiry_datetime.strftime("%d.%m.%Y %H:%M")
             days_left = (expiry_datetime - datetime.now()).days
 
-            sub_url = f"{Config.SUB_CONV_URL}{sub.uuid}"
+            sub_url = sub.url
             devices_limit = config.DEVICES_LIMIT
             await callback_query.message.edit_text(
                 text=text.get_profile_text(sub.isActive, sub_url, expiry_date, days_left, devices_limit),
-                reply_markup=KBM.profile(sub_url), parse_mode="HTML"
+                reply_markup=KBM.profile(sub_url, can_reissue=sub.isActive), parse_mode="HTML"
             )
         except Exception as e:
             await callback_query.message.edit_text(
@@ -101,6 +101,44 @@ async def profile(callback_query: types.CallbackQuery, backend_client: HTTPClien
                 reply_markup=KBM.profile(), parse_mode="HTML"
             )
             await callback_query.answer(text="У вас нет подписки. Сначала оформите её.\n\nЕсли это ошибка - обратитесь в тех. Поддержку 💻", show_alert=True)
+
+# ================== ПЕРЕВЫПУСК ССЫЛКИ ==================
+
+# tg_id, чей перевыпуск уже выполняется: двойное нажатие не должно перевыпустить дважды
+_reissuing: set[int] = set()
+
+
+@router.callback_query(F.data == "reissue")
+async def reissue_ask(callback_query: types.CallbackQuery):
+    await callback_query.message.edit_text(
+        text=text.REISSUE_CONFIRM_TEXT, reply_markup=KBM.reissue_confirm_keyboard(), parse_mode="HTML"
+    )
+    await callback_query.answer()
+
+
+@router.callback_query(F.data == "reissue_yes")
+async def reissue_do(callback_query: types.CallbackQuery, backend_client: HTTPClient):
+    tg_id = callback_query.from_user.id
+    if tg_id in _reissuing:
+        await callback_query.answer("⏳ Уже выполняю")
+        return
+    _reissuing.add(tg_id)
+    try:
+        await callback_query.answer()
+        await callback_query.message.edit_text("⏳ Перевыпускаю ссылку...")
+        response = await backend_client.post(url=f"/subscriptions/{tg_id}/reissue")
+        if response is not None and response.status_code == 200:
+            result = text.get_reissued_text(response.json()["url"], response.json()["devicesCleared"])
+        elif response is not None and response.status_code in (404, 409, 429):
+            result = f"⚠️ {response.json()['detail']}"
+        else:
+            result = "❌ Не удалось перевыпустить ссылку. Попробуйте позже."
+        await callback_query.message.edit_text(
+            text=result, reply_markup=KBM.to_subscription_keyboard(), parse_mode="HTML"
+        )
+    finally:
+        _reissuing.discard(tg_id)
+
 
 # ===================== DEVICES ======================
 
