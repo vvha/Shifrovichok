@@ -138,7 +138,7 @@ async def user_action(callback_query: types.CallbackQuery, state: FSMContext, ba
     if action in ("create", "renew") and plan is None:
         verb = "выдать" if action == "create" else "продлить"
         await _show(callback_query, f"На какой срок {verb} подписку пользователю <code>{tg_id}</code>?",
-                    KBM.period_keyboard(action, tg_id, PLANS))
+                    KBM.admin_period_keyboard(action, tg_id, PLANS))
         await callback_query.answer()
         return
 

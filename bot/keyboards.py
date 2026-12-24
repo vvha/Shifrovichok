@@ -282,7 +282,7 @@ class KeyboardManager:
         return InlineKeyboardMarkup(inline_keyboard=keyboard)
 
     @staticmethod
-    def period_keyboard(action: str, tg_id: int, plans: list[str]):
+    def admin_period_keyboard(action: str, tg_id: int, plans: list[str]):
         buttons = [
             InlineKeyboardButton(text=plan_label(p), callback_data=f"adm_sub:{action}:{tg_id}:{p}")
             for p in plans
