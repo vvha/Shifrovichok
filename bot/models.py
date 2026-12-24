@@ -20,6 +20,9 @@ class Tariff(BaseModel):
     plan: str
     price: float
     name: str
+    # Есть только когда клиенту положена скидка
+    discountPrice: float | None = None
+    discountPercent: int | None = None
 
 
 class Payment(BaseModel):
@@ -45,3 +48,6 @@ class ReferralStats(BaseModel):
     active: int
     earned_days: int
     pending_days: int
+    days_per_month: int
+    discount_percent: int
+    my_discount: int

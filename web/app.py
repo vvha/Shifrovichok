@@ -292,7 +292,8 @@ async def me(request: Request, client_id: int = Depends(session_client)):
 
 @app.get("/api/tariffs")
 async def tariffs(request: Request, client_id: int = Depends(session_client)):
-    return await backend(request, "GET", "/tariffs")
+    # С client_id backend добавит цены со скидкой, если она положена
+    return await backend(request, "GET", "/tariffs", params={"client_id": client_id})
 
 
 class Pay(BaseModel):

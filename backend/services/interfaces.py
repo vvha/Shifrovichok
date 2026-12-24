@@ -779,6 +779,11 @@ class IDBManager(ABC):
         raise NotImplementedError
 
     @abstractmethod
+    async def has_referral_discount(self, client_id: int) -> bool:
+        """Пришёл по реферальной ссылке и ещё не оплачивал подписку."""
+        raise NotImplementedError
+
+    @abstractmethod
     async def get_tariffs(self) -> list[TariffDto]:
         """Возвращает тарифы, отсортированные по длительности периода."""
         raise NotImplementedError

@@ -8,8 +8,12 @@ TEXT_START = '''<b>Привет!</b>👋 \n
 
 TEXT_PROFILE = '''📌 *Профиль*'''
 
-def TEXT_SELECT_PERIOD(devices_limit:int):
-    return f'''💳 Выберите период подписки
+def get_discount_note(percent: int) -> str:
+    return f"🎁 Вы пришли по приглашению: на первую оплату подписки действует скидка <b>{percent}%</b>."
+
+def TEXT_SELECT_PERIOD(devices_limit:int, discount_percent: int | None = None):
+    discount = f"{get_discount_note(discount_percent)}\n\n" if discount_percent else ""
+    return f'''{discount}💳 Выберите период подписки
 
 📱 Устройств по подписке: {devices_limit}
 
@@ -297,26 +301,38 @@ TEXT_PAYMENTS_EMPTY = '''<b>🧾 МОИ ПЛАТЕЖИ</b>
 
 <i>Платежей пока нет.</i>'''
 
-TEXT_REFERRAL_TERMS = '''<b>📋 Условия реферальной программы</b>
+def _days(n: int) -> str:
+    if n % 10 == 1 and n % 100 != 11:
+        return f"{n} день"
+    if n % 10 in (2, 3, 4) and n % 100 not in (12, 13, 14):
+        return f"{n} дня"
+    return f"{n} дней"
+
+
+def get_referral_terms(days_per_month: int, discount_percent: int) -> str:
+    return f'''<b>📋 Условия реферальной программы</b>
+
+• Друг, пришедший по вашей ссылке, получает скидку <b>{discount_percent}%</b> на первую оплату подписки в боте или в личном кабинете.
 
 • Реферал засчитывается только тогда, когда приглашённый <b>оплатил подписку</b>.
 
-• За каждый оплаченный им месяц вы получаете <b>1 неделю</b> подписки: 1 месяц — 7 дней, 3 месяца — 21 день, 6 месяцев — 42 дня.
+• За каждый оплаченный им месяц вы получаете <b>{_days(days_per_month)}</b> подписки: 1 месяц — {_days(days_per_month)}, 3 месяца — {_days(days_per_month * 3)}, 6 месяцев — {_days(days_per_month * 6)}.
 
 • Бонус начисляется с каждой его оплаты, а не только с первой.
 
 • Приглашённым считается новый пользователь, который впервые запустил бота по вашей ссылке.
 
-• Пробная подписка и сброс трафика не учитываются.
+• Пробная подписка и сброс трафика не учитываются, скидка на сброс трафика не действует.
 
 • Если у вас ещё нет подписки, она будет создана на бонусные дни.'''
 
 
-def get_referral_text(invited: int, paid: int, active: int, earned_days: int, pending_days: int) -> str:
+def get_referral_text(invited: int, paid: int, active: int, earned_days: int, pending_days: int,
+                      days_per_month: int, discount_percent: int) -> str:
     pending = f"\n├ Ожидают начисления: <b>{pending_days} дн.</b>" if pending_days else ""
     return f'''<b>🎁 РЕФЕРАЛКА</b>
 
-Приглашайте друзей и получайте 1 неделю подписки за каждый оплаченный ими месяц.
+Приглашайте друзей: им — скидка {discount_percent}% на первую оплату, вам — {_days(days_per_month)} подписки за каждый оплаченный ими месяц.
 
 ━━━━━━━━━━━━━━━━━━
 
@@ -330,10 +346,12 @@ def get_referral_text(invited: int, paid: int, active: int, earned_days: int, pe
 <i>Активный реферал — оплативший, чья подписка сейчас действует.</i>'''
 
 
-def get_referral_link_text(link: str) -> str:
+def get_referral_link_text(link: str, discount_percent: int) -> str:
     return f'''<b>🔗 Ваша реферальная ссылка</b>
 
 <code>{link}</code>
+
+Друг, пришедший по ней, получит скидку {discount_percent}% на первую оплату.
 
 <i>👆 Нажмите на ссылку, чтобы скопировать её, и отправьте другу.</i>'''
 

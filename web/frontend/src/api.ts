@@ -21,7 +21,8 @@ export interface Me {
   subscription: { url: string; expireAt: string; isActive: boolean } | null;
   trial: "available" | "need_telegram" | "used";
 }
-export interface Tariff { plan: string; price: number; name: string }
+// discountPrice и discountPercent приходят, только когда клиенту положена скидка
+export interface Tariff { plan: string; price: number; name: string; discountPrice?: number; discountPercent?: number }
 export interface Device { hwid: string; platform: string | null; osVersion: string | null; deviceModel: string | null }
 export interface Payment {
   id: number; price: number; status: string; type: string; plan: string | null;
@@ -29,5 +30,6 @@ export interface Payment {
 }
 export interface Referrals {
   invited: number; paid: number; active: number; earned_days: number; pending_days: number;
+  days_per_month: number; discount_percent: number;
   link: string | null; needTelegram: boolean;
 }

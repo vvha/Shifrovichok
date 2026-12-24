@@ -121,6 +121,7 @@ export function Subscription({ me, config, reload }: { me: Me; config: Config; r
   // Пока человек не выбрал период, отмечен первый
   const [plan, setPlan] = useState<string>();
   const selected = tariffs.data?.find((t) => t.plan === plan) ?? tariffs.data?.[0];
+  const discount = tariffs.data?.[0]?.discountPercent;
   const pay = (type: string, plan?: string) => run(async () => {
     const { url } = await api<{ url: string }>("/pay", "POST", { type, plan });
     location.assign(url);
@@ -132,6 +133,7 @@ export function Subscription({ me, config, reload }: { me: Me; config: Config; r
       <section className="panel space-y-4">
         <h2 className="title">{sub ? "Продлить" : "Купить подписку"}</h2>
         <p className="muted">До {config.devicesLimit} устройств. Оплата через СБП.</p>
+        {discount && <p className="row text-sm">Вы пришли по приглашению: скидка {discount}% на первую оплату подписки.</p>}
         <fieldset className="space-y-2">
           <legend className="sr-only">Период подписки</legend>
           {tariffs.data?.map((t) => (
@@ -139,7 +141,11 @@ export function Subscription({ me, config, reload }: { me: Me; config: Config; r
               <input type="radio" name="plan" className="size-5 shrink-0 accent-(--focus)"
                      checked={selected?.plan === t.plan} onChange={() => setPlan(t.plan)} />
               <span className="min-w-0 flex-1 break-words">{t.name}</span>
-              <span className="rounded-xl bg-sun px-3 py-0.5 whitespace-nowrap text-ink">{t.price} ₽</span>
+              {/* col-reverse: на экране старая цена сверху, а читается «цена вместо старой» */}
+              <span className="flex flex-col-reverse items-end whitespace-nowrap">
+                <span className="rounded-xl bg-sun px-3 py-0.5 text-ink">{t.discountPrice ?? t.price} ₽</span>
+                {t.discountPrice !== undefined && <s className="text-xs text-soft"><span className="sr-only">вместо </span>{t.price} ₽</s>}
+              </span>
             </label>
           ))}
         </fieldset>
@@ -147,7 +153,7 @@ export function Subscription({ me, config, reload }: { me: Me; config: Config; r
         <ErrorText error={error || tariffs.error} />
         {selected && (
           <button className="btn" disabled={busy} onClick={() => pay("subscription", selected.plan)}>
-            Оплатить {selected.price}&nbsp;₽
+            Оплатить {selected.discountPrice ?? selected.price}&nbsp;₽
           </button>
         )}
         {sub && <button className="link text-sm" disabled={busy} onClick={() => pay("reset-traffic")}>Сбросить лимит трафика</button>}
@@ -233,8 +239,15 @@ export function Referral({ config }: { config: Config }) {
   return (
     <div className="grid grid-cols-1 gap-6 xl:grid-cols-2 xl:items-start">
       <section className="sticker space-y-4">
-        <h2 className="title">Неделя за каждый месяц друга</h2>
-        <p>Реферал засчитывается, когда он оплатил подписку. За каждый оплаченный им месяц вы получаете 1 неделю.</p>
+        <h2 className="title">Скидка другу, дни вам</h2>
+        {data && (
+          <>
+            <p>Друг, пришедший по вашей ссылке, получает скидку {data.discount_percent}% на первую оплату подписки. Вы получаете {plural(data.days_per_month, "день", "дня", "дней")} за каждый оплаченный им месяц, с каждой его оплаты.</p>
+            <p className="muted">
+              1 месяц друга — {plural(data.days_per_month, "день", "дня", "дней")}, 3 месяца — {plural(data.days_per_month * 3, "день", "дня", "дней")}, 6 месяцев — {plural(data.days_per_month * 6, "день", "дня", "дней")}. Пробный период и сброс трафика не считаются.
+            </p>
+          </>
+        )}
         {data?.link && <CopyField value={data.link} label="Реферальная ссылка" />}
         {data?.needTelegram && (
           <>

@@ -29,9 +29,10 @@ def bytes2gb(total_bytes:int):
     return round((total_bytes / (2 ** 30)), 2)
 
 
-async def get_tariffs(backend_client: HTTPClient) -> list[Tariff] | None:
+async def get_tariffs(backend_client: HTTPClient, tg_id: int | None = None) -> list[Tariff] | None:
+    """С tg_id - цены для этого пользователя, с учётом его скидки."""
     async with backend_client as client:
-        response = await client.get(url="/tariffs")
+        response = await client.get(url="/tariffs" if tg_id is None else f"/tariffs?tg_id={tg_id}")
         if response is None or response.status_code != 200:
             return None
         return [Tariff.model_validate(t) for t in response.json()]
@@ -56,4 +57,6 @@ def plan_label(plan: str) -> str:
 
 
 def tariff_label(tariff: Tariff) -> str:
+    if tariff.discountPrice is not None:
+        return f"{tariff.name} — {tariff.discountPrice:g} ₽ вместо {tariff.price:g} ₽"
     return f"{tariff.name} — {tariff.price:g} ₽"

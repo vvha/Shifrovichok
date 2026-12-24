@@ -75,20 +75,26 @@ def verify_internal_caller(x_secret_token: str = Header(default="")) -> None:
         raise HTTPException(status_code=401, detail="Unauthorized")
 
 
-async def get_price(data: CreatePaymentRequest) -> float:
-    """Цену определяет только сервер: тариф из бэкенда или стоимость сброса трафика."""
+async def get_price(data: CreatePaymentRequest) -> tuple[float, int]:
+    """
+    Цену определяет только сервер: тариф из бэкенда или стоимость сброса трафика.
+    Возвращает (сумму к оплате, применённую скидку в %).
+    """
     if data.transaction_type == "reset-traffic":
-        return config.RESET_TRAFFIC_PRICE
+        return config.RESET_TRAFFIC_PRICE, 0
 
+    # Скидку (например, приглашённому на первую оплату) backend считает для конкретного клиента
+    owner = {"client_id": data.client_id} if data.client_id is not None else {"tg_id": data.tg_id}
+    owner = {key: value for key, value in owner.items() if value is not None}
     async with HTTPClient(base_url=config.BACKEND_URL, secret_token=config.BACKEND_X_SECRET_KEY) as client:
-        response = await client.get(url=f"{config.BACKEND_URL}/tariffs")
+        response = await client.get(url=f"{config.BACKEND_URL}/tariffs", params=owner)
     if response is None:
         raise HTTPException(status_code=503, detail="Tariffs unavailable")
 
-    price = next((t["price"] for t in response.json() if t["plan"] == data.plan), None)
-    if price is None:
+    tariff = next((t for t in response.json() if t["plan"] == data.plan), None)
+    if tariff is None:
         raise HTTPException(status_code=400, detail="Unknown plan")
-    return price
+    return tariff.get("discountPrice") or tariff["price"], tariff.get("discountPercent") or 0
 
 
 def minutes_text(seconds: int) -> str:
@@ -123,7 +129,7 @@ async def check_access(data: CreatePaymentRequest) -> None:
 @app.post("/create_payment", dependencies=[Depends(verify_internal_caller)])
 async def create_payment(data: CreatePaymentRequest):
     # Сумму из запроса не используем
-    data.sum = await get_price(data)
+    data.sum, discount = await get_price(data)
     await check_access(data)
     try:
         platega_client = Platega(
@@ -164,7 +170,8 @@ async def create_payment(data: CreatePaymentRequest):
                 transaction_id=result["transactionId"],
                 price=data.sum,
                 operation_type=data.transaction_type,
-                operation_data={"plan": data.plan, "method": data.method},
+                operation_data={"plan": data.plan, "method": data.method,
+                                **({"discount": discount} if discount else {})},
             )
         except Exception as e:
             # Не блокируем выдачу ссылки: при колбэке запись восстановится из payload

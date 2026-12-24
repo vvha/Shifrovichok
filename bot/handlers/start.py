@@ -34,8 +34,18 @@ async def is_channel_member(bot: Bot, tg_id: int) -> bool:
     }
 
 
+async def invite_note(tg_id: int, backend_client: HTTPClient) -> str:
+    """Строка о скидке для пришедшего по приглашению. Пустая, если скидки нет или её не узнать."""
+    async with backend_client:
+        response = await backend_client.get(url=f"/referrals/{tg_id}")
+    if response is None or not response.is_success:
+        return ""
+    percent = response.json().get("my_discount")
+    return text.get_discount_note(percent) if percent else ""
+
+
 async def show_main_menu(
-    message: types.Message, tg_id: int, backend_client: HTTPClient
+    message: types.Message, tg_id: int, backend_client: HTTPClient, note: str = ""
 ):
     async with backend_client:
         await backend_client.post(url="/clients", json={"tg_id": tg_id})
@@ -45,7 +55,7 @@ async def show_main_menu(
         sub.raise_for_status()  # Ошибка бэкенда не означает, что подписка есть.
 
     await message.answer(
-        text=text.TEXT_START,
+        text=text.TEXT_START + note,
         reply_markup=KBM.main_keyboard(is_admin(tg_id), has_sub=sub.is_success),
         parse_mode="HTML"
     )
@@ -81,7 +91,8 @@ async def cmd_start(message: types.Message, command: CommandObject, bot: Bot, ba
     #     )
     #     return
 
-    await show_main_menu(message, tg_id, backend_client)
+    note = await invite_note(tg_id, backend_client) if referrer_tg_id is not None else ""
+    await show_main_menu(message, tg_id, backend_client, note)
 
 
 @router.callback_query(F.data == "check_channel_sub")

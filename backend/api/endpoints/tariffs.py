@@ -1,10 +1,12 @@
 import logging
+from dataclasses import asdict
 
 from fastapi import Request, HTTPException, APIRouter
 from sqlalchemy.exc import IntegrityError
 
 from backend.api.BaseModels.Tariffs import TariffCreateRequest, TariffUpdateRequest
 from backend.services.interfaces import IDBManager
+from backend.services.ReferralService import discounted_price
 
 router = APIRouter(prefix="/tariffs", tags=["Tariffs"])
 
@@ -13,10 +15,22 @@ logger.setLevel(logging.INFO)
 
 
 @router.get("")
-async def list_tariffs(request: Request):
+async def list_tariffs(request: Request, tg_id: int | None = None, client_id: int | None = None):
+    """
+    С tg_id или client_id - цены для этого клиента: при скидке добавляются discountPrice и discountPercent.
+    Скидка считается только здесь, чтобы показанная и списанная суммы совпадали.
+    """
     db: IDBManager = request.app.state.db
     try:
-        return await db.get_tariffs()
+        tariffs = await db.get_tariffs()
+        if client_id is None and tg_id is not None:
+            account = await db.get_account(tg_id=tg_id)
+            client_id = account.clientId if account else None
+        percent = await request.app.state.referrals.discount_for(client_id) if client_id is not None else 0
+        if not percent:
+            return tariffs
+        return [{**asdict(t), "discountPrice": discounted_price(t.price, percent), "discountPercent": percent}
+                for t in tariffs]
     except Exception as e:
         logger.error(f"Tariffs list error: {e}")
         raise HTTPException(status_code=500, detail=f"{str(e)}")

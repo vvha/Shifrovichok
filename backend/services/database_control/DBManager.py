@@ -875,6 +875,26 @@ class DBManager(IDBManager):
             await session.commit()
         return await self.get_client(tg_id=tg_id)
 
+    async def has_referral_discount(self, client_id: int) -> bool:
+        """Пришёл по реферальной ссылке и ещё ни разу не оплачивал подписку."""
+        async with self.SessionLocal() as session:
+            invited = (await session.execute(
+                select(Clients.id).where(Clients.id == client_id, Clients.referrer_id.is_not(None))
+            )).scalar_one_or_none()
+            if invited is None:
+                return False
+            paid = (await session.execute(
+                select(Payment.id).where(
+                    Payment.client_id == client_id,
+                    Payment.operation_type == "subscription",
+                    # Оплата считается и после возврата: вернул деньги - скидка не появляется снова
+                    or_(Payment.completed_at.is_not(None), Payment.is_returned.is_(True)),
+                    # Подарок оплатил не он сам
+                    func.coalesce(Payment.operation_data["type"].as_string(), "") != "gift",
+                ).limit(1)
+            )).scalar_one_or_none()
+            return paid is None
+
     async def add_referral_reward(self, transaction_id: str, days_per_month: int) -> int | None:
         """
         Записывает бонус за выданную подписку. Повторный вызов по тому же платежу ничего не делает.

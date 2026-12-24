@@ -207,12 +207,12 @@ async def create_trial(callback_query: types.CallbackQuery, backend_client: HTTP
 
 @router.callback_query(lambda c: c.data == "periods")
 async def select_period(callback_query: types.CallbackQuery, backend_client: HTTPClient):
-    tariffs = await get_tariffs(backend_client)
+    tariffs = await get_tariffs(backend_client, callback_query.from_user.id)
     if not tariffs:
         await callback_query.answer(text="Не удалось получить тарифы. Попробуйте позже.", show_alert=True)
         return
     await callback_query.message.edit_text(
-        text=text.TEXT_SELECT_PERIOD(config.DEVICES_LIMIT),
+        text=text.TEXT_SELECT_PERIOD(config.DEVICES_LIMIT, tariffs[0].discountPercent),
         reply_markup=KBM.period_keyboard(tariffs),
         parse_mode="HTML",
     )
@@ -245,7 +245,7 @@ async def selected(callback_query: types.CallbackQuery, backend_client: HTTPClie
     label = ""
     match transaction_type:
         case "subscription":
-            tariffs = await get_tariffs(backend_client) or []
+            tariffs = await get_tariffs(backend_client, callback_query.from_user.id) or []
             tariff = next((t for t in tariffs if t.plan == value), None)
             if tariff is None:
                 await callback_query.answer(text="Тариф недоступен. Обновите список.", show_alert=True)

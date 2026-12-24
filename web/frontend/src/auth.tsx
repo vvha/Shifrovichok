@@ -85,7 +85,8 @@ export function Login({ config, onDone }: { config: Config; onDone: () => void }
   const facts = [
     `До ${config.devicesLimit} устройств на одной подписке`,
     "3 дня бесплатно после привязки Telegram",
-    "Неделя в подарок за каждый месяц, оплаченный другом",
+    // Числа те же, что в backend/services/ReferralService.py
+    "Другу скидка 15%, вам 4 дня за каждый его месяц",
     "Оплата через СБП",
   ];
   return (
