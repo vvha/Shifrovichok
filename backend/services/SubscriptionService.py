@@ -41,6 +41,16 @@ class SubscriptionService:
 
         if existing is None:
             return await self.create(client_id, expires_at, period, auto_renew, total_gb=536870912000)
+        return await self.extend(existing, expires_at, period, auto_renew)
+
+    async def extend(
+        self,
+        existing: SubscriptionDto,
+        expires_at: str | None,
+        period: SubscriptionPeriod | None,
+        auto_renew: bool,
+    ) -> SubscriptionDto:
+        """Продлевает существующую подписку. Отключённая остаётся отключённой."""
         if existing.isActive:
             return await self.renew(existing, expires_at, period, auto_renew)
         return await self._extend_disabled(existing, expires_at, period)

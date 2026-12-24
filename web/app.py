@@ -102,10 +102,12 @@ async def current_session(request: Request) -> Optional[int]:
         return None
     try:
         # 401 здесь значит "сессии нет". Если бэкенд не принял секрет, это тоже 401: пишем в его лог
-        return (await backend(request, "POST", "/auth/session", json={"token": token}, allow=(401,)))["client_id"]
+        return (await backend(request, "POST", "/auth/session", json={"token": token}, allow=(401, 403)))["client_id"]
     except HTTPException as e:
         if e.status_code == 401:
             return None
+        if e.status_code == 403:
+            raise HTTPException(403, "Доступ к сервису ограничен. Если это ошибка, напишите в поддержку.")
         raise
 
 
@@ -271,9 +273,10 @@ async def telegram_callback(request: Request, code: str = "", state: str = ""):
         logger.error(f"Telegram login error: {e}")
         return back("telegram")
     try:
-        result = await backend(request, "POST", "/auth/telegram", json={"tg_id": tg_id, "client_id": client_id})
+        result = await backend(request, "POST", "/auth/telegram", json={"tg_id": tg_id, "client_id": client_id},
+                               allow=(403,))
     except HTTPException as e:
-        return back("conflict" if e.status_code == 409 else "telegram")
+        return back({403: "blocked", 409: "conflict"}.get(e.status_code, "telegram"))
     response = back()
     if client_id is None:
         set_session(response, result["token"])
@@ -302,7 +305,7 @@ class Pay(BaseModel):
 
 @app.post("/api/pay")
 async def pay(data: Pay, request: Request, client_id: int = Depends(session_client)):
-    limit(request, "pay", 20)
+    limit(request, "pay", 60)
     result = await call(request, "POST", f"{config.PAYMENT_URL}/create_payment", json={
         "client_id": client_id, "source": "web", "transaction_type": data.type, "plan": data.plan, "method": 2})
     return {"url": result["payment_url"]}

@@ -91,10 +91,40 @@ async def get_price(data: CreatePaymentRequest) -> float:
     return price
 
 
+def minutes_text(seconds: int) -> str:
+    n = max(1, -(-seconds // 60))
+    if n % 10 == 1 and n % 100 != 11:
+        return f"{n} минута"
+    if n % 10 in (2, 3, 4) and n % 100 not in (12, 13, 14):
+        return f"{n} минуты"
+    return f"{n} минут"
+
+
+async def check_access(data: CreatePaymentRequest) -> None:
+    """Чёрный список и лимит ссылок проверяет backend: он один знает клиента по обоим id."""
+    async with HTTPClient(base_url=config.BACKEND_URL, secret_token=config.BACKEND_X_SECRET_KEY) as client:
+        response = await client.post(url=f"{config.BACKEND_URL}/access/payment",
+                                     json={"tg_id": data.tg_id, "client_id": data.client_id})
+    if response is None or response.status_code != 200:
+        raise HTTPException(status_code=503, detail="Оплата временно недоступна")
+    verdict = response.json()
+    if verdict["allowed"]:
+        return
+    if verdict["reason"] == "blacklisted":
+        raise HTTPException(status_code=403, detail="Доступ к сервису ограничен")
+    wait = verdict["retry_after"]
+    raise HTTPException(
+        status_code=429,
+        detail=f"Вы слишком часто создавали ссылку на оплату, таймаут {minutes_text(wait)}",
+        headers={"Retry-After": str(wait)},
+    )
+
+
 @app.post("/create_payment", dependencies=[Depends(verify_internal_caller)])
 async def create_payment(data: CreatePaymentRequest):
     # Сумму из запроса не используем
     data.sum = await get_price(data)
+    await check_access(data)
     try:
         platega_client = Platega(
             merchant_id=config.PLATEGA_MERCHANT_ID,

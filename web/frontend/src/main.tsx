@@ -15,6 +15,7 @@ const ERRORS: Record<string, string> = {
   telegram: "Не удалось войти через Telegram. Попробуйте ещё раз.",
   telegram_off: "Вход через Telegram пока не настроен.",
   conflict: "Эти аккаунты нельзя объединить автоматически. Мы сообщили администратору.",
+  blocked: "Доступ к сервису ограничен. Если это ошибка, напишите в поддержку.",
 };
 
 function App() {
@@ -23,10 +24,12 @@ function App() {
   const [error, setError] = useState(() => ERRORS[new URLSearchParams(location.search).get("error") ?? ""] ?? "");
   const [path, setPath] = useState(location.pathname);
   const [tab, setTab] = useState<Tab>("sub");
+  const [blocked, setBlocked] = useState("");
 
   const reload = useCallback(() => {
     api<Me>("/me").then(setMe).catch((e: ApiError) => {
       if (e.status === 401) setMe(null);
+      else if (e.status === 403) setBlocked(e.message);
       else setError(e.message);
     });
   }, []);
@@ -37,9 +40,9 @@ function App() {
 
   const banner = <ErrorText error={error || config.error} />;
 
-  if (config.data && me && path !== "/enter") {
+  if (config.data && me && !blocked && path !== "/enter") {
     return (
-      <div className="mx-auto max-w-xl px-4 pt-4 pb-32 lg:grid lg:max-w-6xl lg:grid-cols-[15rem_1fr] lg:items-start lg:gap-8 lg:p-8">
+      <div className="mx-auto max-w-xl px-4 pt-4 pb-32 lg:grid lg:max-w-6xl lg:grid-cols-[15rem_minmax(0,1fr)] lg:items-start lg:gap-8 lg:p-8">
         <div className="lg:sticky lg:top-8">
           <Wordmark className="mb-6 lg:mb-4" />
           <nav aria-label="Разделы кабинета"
@@ -83,7 +86,17 @@ function App() {
       {!(error || config.error) && <p role="status">Загружаем кабинет…</p>}
     </div>
   );
-  if (config.data) {
+  if (blocked) {
+    content = (
+      <div className="sticker mx-auto w-full max-w-md space-y-4 text-center">
+        <Mascot className="mx-auto h-auto w-32" />
+        <p role="alert">{blocked}</p>
+        <button className="btn-secondary" onClick={() => api("/auth/logout", "POST").finally(() => location.assign("/"))}>
+          Выйти
+        </button>
+      </div>
+    );
+  } else if (config.data) {
     if (path === "/enter") content = <EnterFromBot onDone={entered} />;
     else if (me === null) content = <Login config={config.data} onDone={entered} />;
   }

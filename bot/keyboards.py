@@ -41,7 +41,7 @@ class TEXT:
 
     ADMIN_PANEL = "⚙️ Админ-панель"
 
-    USER_SEARCH = "🔎 Поиск пользователя"
+    USER_SEARCH = "👤 Подписка пользователя"
     SUB_LIST = "📋 Список подписок"
     EXPORT_SUBS = "📤 Выгрузить подписки"
     BUTTON_PRICES = "💰 Цены подписки"
@@ -249,7 +249,7 @@ class KeyboardManager:
     def admin_panel_keyboard():
         return InlineKeyboardMarkup(
             inline_keyboard=[
-                [InlineKeyboardButton(text=TEXT.USER_SEARCH, callback_data='back_to_main')],
+                [InlineKeyboardButton(text=TEXT.USER_SEARCH, callback_data='admin_sub')],
                 [InlineKeyboardButton(text=TEXT.SUB_LIST, callback_data='back_to_main')],
                 [InlineKeyboardButton(text=TEXT.EXPORT_SUBS, callback_data='back_to_main')],
                 [InlineKeyboardButton(text=TEXT.BUTTON_PRICES, callback_data='admin_prices')],
@@ -257,6 +257,39 @@ class KeyboardManager:
                 [InlineKeyboardButton(text=TEXT.BUTTON_PREVIOUS, callback_data='back_to_main')]
             ]
         )
+
+    @staticmethod
+    def admin_back_keyboard():
+        return InlineKeyboardMarkup(
+            inline_keyboard=[[InlineKeyboardButton(text=TEXT.BUTTON_PREVIOUS, callback_data="admin_panel")]]
+        )
+
+    @staticmethod
+    def user_card_keyboard(tg_id: int, state: str | None):
+        """state: none - подписки нет, active, disabled, None - узнать не удалось."""
+        def button(label: str, action: str):
+            return InlineKeyboardButton(text=label, callback_data=f"adm_sub:{action}:{tg_id}")
+
+        keyboard = []
+        if state == "none":
+            keyboard.append([button("➕ Выдать подписку", "create")])
+        elif state:
+            toggle = button("⛔ Отключить", "disable") if state == "active" else button("✅ Включить", "enable")
+            keyboard.append([button("🔄 Продлить", "renew"), toggle])
+        keyboard.append([button("🔃 Обновить", "show")])
+        keyboard.append([InlineKeyboardButton(text="🔎 Другой пользователь", callback_data="admin_sub")])
+        keyboard.append([InlineKeyboardButton(text=TEXT.BUTTON_PREVIOUS, callback_data="admin_panel")])
+        return InlineKeyboardMarkup(inline_keyboard=keyboard)
+
+    @staticmethod
+    def period_keyboard(action: str, tg_id: int, plans: list[str]):
+        buttons = [
+            InlineKeyboardButton(text=plan_label(p), callback_data=f"adm_sub:{action}:{tg_id}:{p}")
+            for p in plans
+        ]
+        keyboard = [buttons[i:i + 3] for i in range(0, len(buttons), 3)]
+        keyboard.append([InlineKeyboardButton(text="❌ Отмена", callback_data=f"adm_sub:show:{tg_id}")])
+        return InlineKeyboardMarkup(inline_keyboard=keyboard)
 
     @staticmethod
     def prices_keyboard(tariffs: list[Tariff]):

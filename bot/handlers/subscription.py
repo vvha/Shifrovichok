@@ -32,6 +32,10 @@ METHODS = {
 }
 
 
+class PaymentRefused(Exception):
+    """Платёжный сервис отказал и объяснил почему (лимит ссылок, чёрный список)."""
+
+
 async def _call_payment_api(
         tg_id: int, transaction_type: str, method: int,
         payment_url: str, backend_client: HTTPClient, plan: str = ""
@@ -63,6 +67,8 @@ async def _call_payment_api(
         )
     if response.status_code == 200:
         return response.json().get("payment_url")
+    if response.status_code in (403, 429):
+        raise PaymentRefused(response.json().get("detail"))
     return None
 
 
@@ -226,14 +232,18 @@ async def card_pay(callback_query: types.CallbackQuery, payment_url: str, backen
     tg_id = callback_query.from_user.id
     await callback_query.answer()
 
-    url = await _call_payment_api(
-        tg_id=tg_id,
-        plan=plan,
-        method=METHODS["card"],
-        payment_url=payment_url,
-        backend_client=backend_client,
-        transaction_type="subscription"
-    )
+    try:
+        url = await _call_payment_api(
+            tg_id=tg_id,
+            plan=plan,
+            method=METHODS["card"],
+            payment_url=payment_url,
+            backend_client=backend_client,
+            transaction_type="subscription"
+        )
+    except PaymentRefused as e:
+        await callback_query.message.answer(text=f"⏳ {e}", reply_markup=KBM.back_keyboard())
+        return
 
     if url:
         await callback_query.message.answer(
@@ -284,6 +294,8 @@ async def sbp_pay(callback_query: types.CallbackQuery, payment_url: str, backend
             )
         else:
             raise Exception()
+    except PaymentRefused as e:
+        await callback_query.message.edit_text(text=f"⏳ {e}", reply_markup=KBM.back_keyboard())
     except Exception as e:
         await callback_query.message.edit_text(
             text="Не удалось создать ссылку для оплаты. Попробуйте позже.",

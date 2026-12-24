@@ -147,6 +147,10 @@ async def password_set(data: PasswordSet, request: Request):
 
 @router.post("/auth/telegram")
 async def telegram_auth(data: TelegramAuth, request: Request):
+    blacklist = request.app.state.blacklist
+    if blacklist.blocked(data.tg_id):
+        blacklist.notify(data.tg_id, "пытался войти на сайт через Telegram")
+        raise HTTPException(status_code=403, detail="Доступ к сервису ограничен")
     try:
         client_id = await service(request).telegram_auth(data.tg_id, data.client_id)
     except AccountConflict as e:
@@ -172,6 +176,12 @@ async def session(data: Token, request: Request):
     client_id = await service(request).get_session(data.token)
     if client_id is None:
         raise HTTPException(status_code=401, detail="No session")
+    # Все запросы кабинета проходят здесь. Клиентов без Telegram список не касается
+    account = await request.app.state.db.get_account(client_id=client_id)
+    blacklist = request.app.state.blacklist
+    if account and blacklist.blocked(account.tgId):
+        blacklist.notify(account.tgId, "открыл личный кабинет")
+        raise HTTPException(status_code=403, detail="Доступ к сервису ограничен")
     return {"client_id": client_id}
 
 

@@ -82,6 +82,9 @@ export function Subscription({ me, config, reload }: { me: Me; config: Config; r
   const tariffs = useLoad<Tariff[]>("/tariffs");
   const { busy, error, run } = useAction();
   const sub = me.subscription;
+  // Пока человек не выбрал период, отмечен первый
+  const [plan, setPlan] = useState<string>();
+  const selected = tariffs.data?.find((t) => t.plan === plan) ?? tariffs.data?.[0];
   const pay = (type: string, plan?: string) => run(async () => {
     const { url } = await api<{ url: string }>("/pay", "POST", { type, plan });
     location.assign(url);
@@ -93,14 +96,25 @@ export function Subscription({ me, config, reload }: { me: Me; config: Config; r
       <section className="panel space-y-4">
         <h2 className="title">{sub ? "Продлить" : "Купить подписку"}</h2>
         <p className="muted">До {config.devicesLimit} устройств. Оплата через СБП.</p>
-        {tariffs.data?.map((t) => (
-          <button key={t.plan} className="btn-secondary !justify-between" disabled={busy} onClick={() => pay("subscription", t.plan)}>
-            <span>{t.name}</span>
-            <span className="rounded-xl bg-sun px-3 py-0.5 whitespace-nowrap text-ink">{t.price} ₽</span>
-          </button>
-        ))}
-        {sub && <button className="link text-sm" disabled={busy} onClick={() => pay("reset-traffic")}>Сбросить лимит трафика</button>}
+        <fieldset className="space-y-2">
+          <legend className="sr-only">Период подписки</legend>
+          {tariffs.data?.map((t) => (
+            <label key={t.plan} className={`row flex min-h-12 cursor-pointer items-center gap-3 border-[2.5px] ${selected?.plan === t.plan ? "border-line" : "border-transparent"}`}>
+              <input type="radio" name="plan" className="size-5 shrink-0 accent-(--focus)"
+                     checked={selected?.plan === t.plan} onChange={() => setPlan(t.plan)} />
+              <span className="min-w-0 flex-1 break-words">{t.name}</span>
+              <span className="rounded-xl bg-sun px-3 py-0.5 whitespace-nowrap text-ink">{t.price} ₽</span>
+            </label>
+          ))}
+        </fieldset>
+        {/* Над кнопкой: под ней на телефоне сообщение уходит под нижнюю панель */}
         <ErrorText error={error || tariffs.error} />
+        {selected && (
+          <button className="btn" disabled={busy} onClick={() => pay("subscription", selected.plan)}>
+            Оплатить {selected.price}&nbsp;₽
+          </button>
+        )}
+        {sub && <button className="link text-sm" disabled={busy} onClick={() => pay("reset-traffic")}>Сбросить лимит трафика</button>}
       </section>
     </div>
   );
@@ -116,13 +130,13 @@ export function Devices({ config }: { config: Config }) {
         {data && <p className="muted">Подключено {data.devices.length} из {config.devicesLimit}</p>}
       </div>
       {data?.devices.length === 0 && <p>Подключённых устройств нет. Добавьте ссылку на подписку в VPN-приложение, и устройство появится здесь.</p>}
-      <ul className="grid gap-3 md:grid-cols-2">
+      <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
         {data?.devices.map((d) => (
-          <li key={d.hwid} className="row flex items-center gap-3">
+          <li key={d.hwid} className="row flex min-w-0 items-center gap-3">
             <Icon name="devices" className="size-8 shrink-0" />
             <div className="min-w-0 flex-1">
-              <p className="truncate font-extrabold">{d.deviceModel || "Устройство"}</p>
-              <p className="muted truncate">{[d.platform, d.osVersion].filter(Boolean).join(" ")}</p>
+              <p className="font-extrabold [overflow-wrap:anywhere]">{d.deviceModel || "Устройство"}</p>
+              <p className="muted [overflow-wrap:anywhere]">{[d.platform, d.osVersion].filter(Boolean).join(" ")}</p>
             </div>
             <button className="link min-h-11 text-sm" disabled={action.busy}
                     onClick={() => action.run(async () => setData(await api("/devices", "DELETE", { hwid: d.hwid })))}>

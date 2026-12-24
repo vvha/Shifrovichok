@@ -8,6 +8,8 @@ import bot.handlers.admin as admin
 import bot.handlers.payments as payments
 import bot.handlers.referral as referral
 import bot.handlers.cabinet as cabinet
+import bot.handlers.admin_subs as admin_subs
+from .middlewares import BlacklistMiddleware
 import bot.safe_funcs as safe_func
 import logging
 import os
@@ -47,9 +49,14 @@ class BotManager:
         )
         # dp["backend_url"] = "http://localhost:5000/backend"
 
+        blacklist = BlacklistMiddleware()
+        self.dp.message.outer_middleware(blacklist)
+        self.dp.callback_query.outer_middleware(blacklist)
+
         self.dp.include_router(start.router)
         self.dp.include_router(subscription.router)
         self.dp.include_router(admin.router)
+        self.dp.include_router(admin_subs.router)
         self.dp.include_router(payments.router)
         self.dp.include_router(referral.router)
         self.dp.include_router(cabinet.router)

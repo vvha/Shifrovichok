@@ -28,6 +28,10 @@ logger.setLevel(logging.INFO)
 SUBSCRIPTION_PLANS = ["DAYS_1", "DAYS_2", "DAYS_3", "WEEKS_1", "WEEKS_2", "WEEKS_3", "MONTH_1", "MONTH_3", "MONTH_6"]
 
 
+DISABLED_AFTER_RENEW = ("⚠️ Подписка остаётся отключённой, сообщение клиенту не отправлено. "
+                        "Включить: /enable_sub {}")
+
+
 class PriceManagement(StatesGroup):
     waiting_name = State()
     waiting_price = State()
@@ -120,6 +124,9 @@ async def renew_subscription(message: types.Message, backend_client: HTTPClient)
                 expiry_date = sub.expireAt.strftime("%d.%m.%Y %H:%M")
                 await message.answer(f"✅ Подписка для пользователя {sub.tgId} обновлена\n\n"
                                      f"📅 подписка активна до {expiry_date}", parse_mode="HTML")
+                if not sub.isActive:
+                    await message.answer(DISABLED_AFTER_RENEW.format(user_id))
+                    return
                 client_message = (f"Подписка успешно продлена до {expiry_date}\n\n"
                            f"Спасибо, что выбрали меня!😊")
                 await message.bot.send_message(user_id, client_message)
@@ -153,6 +160,9 @@ async def renew_subscription(message: types.Message, backend_client: HTTPClient)
                 expiry_date = sub.expireAt.strftime("%d.%m.%Y %H:%M")
                 await message.answer(f"✅ Подписка для пользователя {sub.tgId} обновлена\n\n"
                                      f"📅 подписка активна до {expiry_date}", parse_mode="HTML")
+                if not sub.isActive:
+                    await message.answer(DISABLED_AFTER_RENEW.format(user_id))
+                    return
                 client_message = (f"Подписка успешно продлена до {expiry_date}\n\n"
                            f"Спасибо, что выбрали меня!😊")
                 try:
