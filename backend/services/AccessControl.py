@@ -112,6 +112,11 @@ def payment_limiter() -> SlidingLimiter:
                           int(os.getenv("PAYMENT_LINK_WINDOW_MINUTES") or 30) * 60)
 
 
+def promo_limiter() -> SlidingLimiter:
+    """Неудачные попытки ввести промокод: по умолчанию 5 за 15 минут, чтобы коды не подбирали."""
+    return SlidingLimiter(int(os.getenv("PROMO_ATTEMPTS") or 5), 15 * 60)
+
+
 def reissue_limiter() -> SlidingLimiter:
     """Перевыпуск ссылки подписки клиентом: по умолчанию 3 раза в сутки."""
     return SlidingLimiter(int(os.getenv("REISSUE_LIMIT") or 3), 24 * 3600)

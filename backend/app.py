@@ -13,7 +13,8 @@ from .services import DBManager
 from .services.SubscriptionService import SubscriptionService
 from .services.ReferralService import ReferralService
 from .services.AccountService import AccountService
-from .services.AccessControl import Blacklist, payment_limiter, reissue_limiter
+from .services.PromoService import PromoService
+from .services.AccessControl import Blacklist, payment_limiter, reissue_limiter, promo_limiter
 from .services.TgBot import TgBot
 from .services.vpn_management.RemnawaveClient import RemnawaveClient
 
@@ -62,6 +63,8 @@ async def lifespan(app: FastAPI):
     app.state.sub_service = sub_service
     app.state.referrals = ReferralService(db=container.database, sub_service=sub_service)
     app.state.db = container.database
+    app.state.promos = PromoService(db=container.database, sub_service=sub_service,
+                                    referrals=app.state.referrals, tg_bot=container.tg_bot)
     app.state.accounts = AccountService(
         db=container.database, sub_service=sub_service, tg_bot=container.tg_bot, secret=config.X_SECRET_KEY)
     app.state.config = config
@@ -70,6 +73,7 @@ async def lifespan(app: FastAPI):
     await app.state.blacklist.refresh()
     app.state.payment_limiter = payment_limiter()
     app.state.reissue_limiter = reissue_limiter()
+    app.state.promo_limiter = promo_limiter()
     scheduler = AsyncIOScheduler()
     if config.CHECK_EXPIRY_SERVICE:
         scheduler.add_job(

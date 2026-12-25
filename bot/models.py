@@ -23,6 +23,8 @@ class Tariff(BaseModel):
     # Есть только когда клиенту положена скидка
     discountPrice: float | None = None
     discountPercent: int | None = None
+    discountSource: str | None = None  # referral | promo
+    promoCode: str | None = None
 
 
 class Payment(BaseModel):

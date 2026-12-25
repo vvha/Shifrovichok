@@ -17,7 +17,8 @@ logger.setLevel(logging.INFO)
 @router.get("")
 async def list_tariffs(request: Request, tg_id: int | None = None, client_id: int | None = None):
     """
-    С tg_id или client_id - цены для этого клиента: при скидке добавляются discountPrice и discountPercent.
+    С tg_id или client_id - цены для этого клиента: при скидке добавляются discountPrice, discountPercent
+    и discountSource (referral | promo). Скидки не суммируются: действует большая.
     Скидка считается только здесь, чтобы показанная и списанная суммы совпадали.
     """
     db: IDBManager = request.app.state.db
@@ -26,11 +27,20 @@ async def list_tariffs(request: Request, tg_id: int | None = None, client_id: in
         if client_id is None and tg_id is not None:
             account = await db.get_account(tg_id=tg_id)
             client_id = account.clientId if account else None
-        percent = await request.app.state.referrals.discount_for(client_id) if client_id is not None else 0
+        percent, source = 0, {}
+        if client_id is not None:
+            percent = await request.app.state.referrals.discount_for(client_id)
+            source = {"discountSource": "referral"}
+            promo = await request.app.state.promos.best_discount(client_id)
+            # При равенстве берём скидку за приглашение: промокод останется на потом
+            if promo is not None and promo.percent > percent:
+                percent = promo.percent
+                source = {"discountSource": "promo", "promoCode": promo.code,
+                          "promoRedemptionId": promo.redemption_id}
         if not percent:
             return tariffs
-        return [{**asdict(t), "discountPrice": discounted_price(t.price, percent), "discountPercent": percent}
-                for t in tariffs]
+        return [{**asdict(t), "discountPrice": discounted_price(t.price, percent), "discountPercent": percent,
+                 **source} for t in tariffs]
     except Exception as e:
         logger.error(f"Tariffs list error: {e}")
         raise HTTPException(status_code=500, detail=f"{str(e)}")

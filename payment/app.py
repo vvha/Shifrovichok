@@ -75,13 +75,13 @@ def verify_internal_caller(x_secret_token: str = Header(default="")) -> None:
         raise HTTPException(status_code=401, detail="Unauthorized")
 
 
-async def get_price(data: CreatePaymentRequest) -> tuple[float, int]:
+async def get_price(data: CreatePaymentRequest) -> tuple[float, int, int | None]:
     """
     Цену определяет только сервер: тариф из бэкенда или стоимость сброса трафика.
-    Возвращает (сумму к оплате, применённую скидку в %).
+    Возвращает (сумму к оплате, применённую скидку в %, активацию промокода, если скидка по нему).
     """
     if data.transaction_type == "reset-traffic":
-        return config.RESET_TRAFFIC_PRICE, 0
+        return config.RESET_TRAFFIC_PRICE, 0, None
 
     # Скидку (например, приглашённому на первую оплату) backend считает для конкретного клиента
     owner = {"client_id": data.client_id} if data.client_id is not None else {"tg_id": data.tg_id}
@@ -94,7 +94,8 @@ async def get_price(data: CreatePaymentRequest) -> tuple[float, int]:
     tariff = next((t for t in response.json() if t["plan"] == data.plan), None)
     if tariff is None:
         raise HTTPException(status_code=400, detail="Unknown plan")
-    return tariff.get("discountPrice") or tariff["price"], tariff.get("discountPercent") or 0
+    return (tariff.get("discountPrice") or tariff["price"], tariff.get("discountPercent") or 0,
+            tariff.get("promoRedemptionId"))
 
 
 def minutes_text(seconds: int) -> str:
@@ -129,7 +130,7 @@ async def check_access(data: CreatePaymentRequest) -> None:
 @app.post("/create_payment", dependencies=[Depends(verify_internal_caller)])
 async def create_payment(data: CreatePaymentRequest):
     # Сумму из запроса не используем
-    data.sum, discount = await get_price(data)
+    data.sum, discount, data.promo_redemption = await get_price(data)
     await check_access(data)
     try:
         platega_client = Platega(
@@ -171,7 +172,8 @@ async def create_payment(data: CreatePaymentRequest):
                 price=data.sum,
                 operation_type=data.transaction_type,
                 operation_data={"plan": data.plan, "method": data.method,
-                                **({"discount": discount} if discount else {})},
+                                **({"discount": discount} if discount else {}),
+                                **({"promo_redemption": data.promo_redemption} if data.promo_redemption else {})},
             )
         except Exception as e:
             # Не блокируем выдачу ссылки: при колбэке запись восстановится из payload

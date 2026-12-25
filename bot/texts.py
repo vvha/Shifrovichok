@@ -11,8 +11,17 @@ TEXT_PROFILE = '''📌 *Профиль*'''
 def get_discount_note(percent: int) -> str:
     return f"🎁 Вы пришли по приглашению: на первую оплату подписки действует скидка <b>{percent}%</b>."
 
-def TEXT_SELECT_PERIOD(devices_limit:int, discount_percent: int | None = None):
-    discount = f"{get_discount_note(discount_percent)}\n\n" if discount_percent else ""
+def get_promo_discount_note(percent: int, code: str) -> str:
+    return (f"🎟 Скидка <b>{percent}%</b> по промокоду <code>{code}</code> на продление подписки.\n"
+            f"<i>Не суммируется со скидкой за приглашение.</i>")
+
+
+def TEXT_SELECT_PERIOD(devices_limit:int, discount_percent: int | None = None, promo_code: str | None = None):
+    discount = ""
+    if discount_percent:
+        note = get_promo_discount_note(discount_percent, promo_code) if promo_code \
+            else get_discount_note(discount_percent)
+        discount = f"{note}\n\n"
     return f'''{discount}💳 Выберите период подписки
 
 📱 Устройств по подписке: {devices_limit}
@@ -354,6 +363,12 @@ def get_referral_link_text(link: str, discount_percent: int) -> str:
 Друг, пришедший по ней, получит скидку {discount_percent}% на первую оплату.
 
 <i>👆 Нажмите на ссылку, чтобы скопировать её, и отправьте другу.</i>'''
+
+TEXT_PROMO_ASK = '''<b>🎟 Промокод</b>
+
+Отправьте промокод сообщением.
+
+Каждый код можно использовать только один раз. Скидка по промокоду не суммируется со скидкой за приглашение.'''
 
 BUTTON_OPEN_CABINET = "🌐 Открыть кабинет"
 TEXT_CABINET = "Ссылка для входа действует 5 минут и срабатывает один раз. Не пересылайте её: по ней можно войти в ваш аккаунт."

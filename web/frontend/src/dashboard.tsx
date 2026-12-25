@@ -114,6 +114,46 @@ function Status({ me, reload }: { me: Me; reload: () => void }) {
   );
 }
 
+function Promo({ me, config, onApplied }: { me: Me; config: Config; onApplied: () => void }) {
+  const { busy, error, run } = useAction();
+  const [code, setCode] = useState("");
+  const [result, setResult] = useState("");
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setResult("");
+    run(async () => {
+      const { message } = await api<{ message: string }>("/promo", "POST", { code: code.trim() });
+      setResult(message);
+      setCode("");
+      onApplied();
+    });
+  };
+
+  return (
+    <section className="panel space-y-3">
+      <h2 className="title">Промокод</h2>
+      {me.tgId === null ? (
+        <>
+          <p className="muted">Промокоды доступны после привязки Telegram.</p>
+          <TelegramButton config={config} />
+        </>
+      ) : (
+        <form className="space-y-3" onSubmit={submit}>
+          <input className="input uppercase placeholder:normal-case" required maxLength={32} placeholder="Введите код"
+                 aria-label="Промокод" autoCapitalize="characters" autoComplete="off" spellCheck={false}
+                 value={code} onChange={(e) => setCode(e.target.value)} />
+          {/* Над кнопкой: под ней на телефоне сообщение уходит под нижнюю панель */}
+          <ErrorText error={error} />
+          {result && <p className="row text-sm whitespace-pre-line" role="status">{result}</p>}
+          <button className="btn-secondary" disabled={busy || !code.trim()}>{busy ? "Проверяем…" : "Применить"}</button>
+          <p className="muted">Каждый код действует один раз. Скидка по промокоду не суммируется со скидкой за приглашение.</p>
+        </form>
+      )}
+    </section>
+  );
+}
+
 export function Subscription({ me, config, reload }: { me: Me; config: Config; reload: () => void }) {
   const tariffs = useLoad<Tariff[]>("/tariffs");
   const { busy, error, run } = useAction();
@@ -122,18 +162,26 @@ export function Subscription({ me, config, reload }: { me: Me; config: Config; r
   const [plan, setPlan] = useState<string>();
   const selected = tariffs.data?.find((t) => t.plan === plan) ?? tariffs.data?.[0];
   const discount = tariffs.data?.[0]?.discountPercent;
+  const promoCode = tariffs.data?.[0]?.promoCode;
   const pay = (type: string, plan?: string) => run(async () => {
     const { url } = await api<{ url: string }>("/pay", "POST", { type, plan });
     location.assign(url);
   });
 
   return (
-    <div className="grid grid-cols-1 gap-6 xl:grid-cols-2 xl:items-start">
+    // Порядок на телефоне: статус, оплата, промокод. На широком экране промокод встаёт под статус
+    <div className="grid grid-cols-1 gap-6 xl:grid-cols-2 xl:grid-rows-[auto_1fr] xl:items-start">
       <Status me={me} reload={reload} />
-      <section className="panel space-y-4">
+      <section className="panel space-y-4 xl:row-span-2">
         <h2 className="title">{sub ? "Продлить" : "Купить подписку"}</h2>
         <p className="muted">До {config.devicesLimit} устройств. Оплата через СБП.</p>
-        {discount && <p className="row text-sm">Вы пришли по приглашению: скидка {discount}% на первую оплату подписки.</p>}
+        {discount && (
+          <p className="row text-sm">
+            {promoCode
+              ? `Скидка ${discount}% по промокоду ${promoCode} на продление. Не суммируется со скидкой за приглашение.`
+              : `Вы пришли по приглашению: скидка ${discount}% на первую оплату подписки.`}
+          </p>
+        )}
         <fieldset className="space-y-2">
           <legend className="sr-only">Период подписки</legend>
           {tariffs.data?.map((t) => (
@@ -158,6 +206,7 @@ export function Subscription({ me, config, reload }: { me: Me; config: Config; r
         )}
         {sub && <button className="link text-sm" disabled={busy} onClick={() => pay("reset-traffic")}>Сбросить лимит трафика</button>}
       </section>
+      <Promo me={me} config={config} onApplied={() => { reload(); tariffs.reload(); }} />
     </div>
   );
 }

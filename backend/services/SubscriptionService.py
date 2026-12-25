@@ -42,6 +42,8 @@ class SubscriptionService:
         self._url_template = os.getenv("SUB_CONV_URL", "")
         # Блокировка на клиента: перевыпуск и чтение ссылки из панели не должны пересекаться
         self._link_locks: defaultdict[int, asyncio.Lock] = defaultdict(asyncio.Lock)
+        # Два бонуса сразу (реферальный и по промокоду) не должны считать срок от одной даты
+        self._bonus_locks: defaultdict[int, asyncio.Lock] = defaultdict(asyncio.Lock)
         # Клиенты, чью новую ссылку не удалось записать в базу
         self._stale_links: set[int] = set()
 
@@ -170,6 +172,10 @@ class SubscriptionService:
 
     async def grant_bonus_days(self, client_id: int, days: int) -> bool:
         """Начисляет бонусные дни. False - подписка заблокирована, бонус остаётся ждать."""
+        async with self._bonus_locks[client_id]:
+            return await self._grant_bonus_days(client_id, days)
+
+    async def _grant_bonus_days(self, client_id: int, days: int) -> bool:
         existing: SubscriptionDto = await self.get(client_id=client_id)
         now = datetime.now(timezone.utc)
 

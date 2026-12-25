@@ -200,3 +200,33 @@ class LoginCode(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     used_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class PromoCode(Base):
+    """Промокод. Не удаляется, а отключается, чтобы сохранялась история активаций."""
+    __tablename__ = "promo_codes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    code: Mapped[str] = mapped_column(String, nullable=False, unique=True)  # всегда в верхнем регистре
+    kind: Mapped[str] = mapped_column(String, nullable=False)  # reset_traffic | extend_days | discount
+    value: Mapped[int] = mapped_column(Integer, nullable=False, default=0)  # дни или проценты
+    max_uses: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)  # NULL - без лимита
+    expires_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)  # NULL - бессрочный
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_by: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(UTC), nullable=False)
+
+
+class PromoRedemption(Base):
+    """Активация промокода клиентом: не больше одной на пару код + клиент."""
+    __tablename__ = "promo_redemptions"
+    __table_args__ = (UniqueConstraint("promo_id", "client_id", name="uq_promo_redemptions_promo_client"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    promo_id: Mapped[int] = mapped_column(ForeignKey("promo_codes.id", ondelete="CASCADE"), nullable=False)
+    client_id: Mapped[int] = mapped_column(ForeignKey("clients.id", ondelete="CASCADE"), nullable=False, index=True)
+    # applying - выдаётся сейчас; active - скидка ждёт оплаты; used - использован
+    status: Mapped[str] = mapped_column(String, nullable=False)
+    payment_id: Mapped[Optional[int]] = mapped_column(ForeignKey("payments.id", ondelete="SET NULL"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(UTC), nullable=False)
+    used_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)

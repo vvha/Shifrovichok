@@ -22,7 +22,10 @@ export interface Me {
   trial: "available" | "need_telegram" | "used";
 }
 // discountPrice и discountPercent приходят, только когда клиенту положена скидка
-export interface Tariff { plan: string; price: number; name: string; discountPrice?: number; discountPercent?: number }
+export interface Tariff {
+  plan: string; price: number; name: string; discountPrice?: number; discountPercent?: number;
+  discountSource?: "referral" | "promo"; promoCode?: string;
+}
 export interface Device { hwid: string; platform: string | null; osVersion: string | null; deviceModel: string | null }
 export interface Payment {
   id: number; price: number; status: string; type: string; plan: string | null;

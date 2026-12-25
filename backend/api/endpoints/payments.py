@@ -102,9 +102,18 @@ async def set_payment_status(transaction_id: str, data: PaymentStatusUpdate, req
                 transaction_id=transaction_id,
                 price=payload.sum,
                 operation_type=payload.transaction_type,
-                operation_data={"plan": payload.plan, "method": payload.method, "callback": data.raw},
+                operation_data={"plan": payload.plan, "method": payload.method, "callback": data.raw,
+                                **({"promo_redemption": payload.promo_redemption}
+                                   if payload.promo_redemption else {})},
                 status=data.status,
             )
+
+        # Скидка по промокоду тратится оплатой, даже если выдать услугу сразу не получится
+        if payment.status == "confirmed":
+            try:
+                await request.app.state.promos.consume(transaction_id)
+            except Exception as e:
+                logger.error(f"Promo consume error (transaction={transaction_id}): {e}")
 
         # Выдаём услугу только по CONFIRMED и только если она ещё не выдана:
         # повторный CONFIRMED после неудачной выдачи должен повторить выдачу

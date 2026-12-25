@@ -8,6 +8,8 @@ import bot.handlers.admin as admin
 import bot.handlers.payments as payments
 import bot.handlers.referral as referral
 import bot.handlers.cabinet as cabinet
+import bot.handlers.promo as promo
+import bot.handlers.admin_promo as admin_promo
 import bot.handlers.admin_subs as admin_subs
 from .middlewares import BlacklistMiddleware
 import bot.safe_funcs as safe_func
@@ -60,6 +62,8 @@ class BotManager:
         self.dp.include_router(payments.router)
         self.dp.include_router(referral.router)
         self.dp.include_router(cabinet.router)
+        self.dp.include_router(promo.router)
+        self.dp.include_router(admin_promo.router)
 
     async def start(self):
         self.logger.info("Deleting webhook...")

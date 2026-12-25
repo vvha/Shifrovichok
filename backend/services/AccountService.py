@@ -11,7 +11,7 @@ from sqlalchemy.exc import IntegrityError
 from backend.services import passwords
 
 from backend.services.database_control.models import (
-    Clients, VPNSubscriptions, Payment, ReferralReward, WebSession, LoginCode,
+    Clients, VPNSubscriptions, Payment, ReferralReward, WebSession, LoginCode, PromoRedemption,
 )
 from backend.services.interfaces import SubscriptionPeriod
 
@@ -348,6 +348,13 @@ class AccountService:
 
                 await s.execute(update(Payment).where(Payment.client_id == drop_id).values(client_id=keep_id))
                 await s.execute(update(WebSession).where(WebSession.client_id == drop_id).values(client_id=keep_id))
+                # Активации переезжают вместе с аккаунтом, чтобы код нельзя было применить повторно.
+                # Дубль (код активирован на обоих) удалится вместе со вторым аккаунтом.
+                await s.execute(update(PromoRedemption).where(
+                    PromoRedemption.client_id == drop_id,
+                    PromoRedemption.promo_id.not_in(
+                        select(PromoRedemption.promo_id).where(PromoRedemption.client_id == keep_id)),
+                ).values(client_id=keep_id))
                 await s.execute(update(Clients).where(Clients.referrer_id == drop_id, Clients.id != keep_id)
                                 .values(referrer_id=keep_id))
                 await s.execute(delete(Clients).where(Clients.id == drop_id))

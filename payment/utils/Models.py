@@ -12,6 +12,7 @@ class CreatePaymentRequest(BaseModel):
     transaction_type: Literal["subscription", "reset-traffic"]
     plan: Optional[SubscriptionPeriod] = None
     sum: Optional[float] = None  # заполняет сервер, присланное значение игнорируется
+    promo_redemption: Optional[int] = None  # тоже заполняет сервер: активация промокода на скидку
     method: int = Platega.METHOD_SBP_QR | Platega.METHOD_CARDS_RUB | Platega.METHOD_CRYPTO
 
     @field_validator('plan')

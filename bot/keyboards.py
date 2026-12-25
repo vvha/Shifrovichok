@@ -30,6 +30,7 @@ class TEXT:
     BUTTON_REFERRAL_LINK = "🔗 Реферальная ссылка"
     BUTTON_REFERRAL_TERMS = "📋 Условия"
     BUTTON_CABINET = "👤 Личный кабинет"
+    BUTTON_PROMO = "🎟 Промокод"
 
     BUTTON_BACK = "🔙 Назад в главное меню"
 
@@ -47,6 +48,7 @@ class TEXT:
     EXPORT_SUBS = "📤 Выгрузить подписки"
     BUTTON_PRICES = "💰 Цены подписки"
     BUTTON_BACKUP = "🗄 Сделать backup"
+    BUTTON_ADMIN_PROMO = "🎟 Промокоды"
 
 
 class KeyboardManager:
@@ -60,7 +62,8 @@ class KeyboardManager:
                 sub_row,
                 [InlineKeyboardButton(text=TEXT.BUTTON_CHANNEL_URL, url="https://t.me/shifrovichok", style="primary"),
                 InlineKeyboardButton(text=TEXT.BUTTON_INFO, callback_data="info", style="primary")],
-                [InlineKeyboardButton(text=TEXT.BUTTON_REFERRAL, callback_data="referral", style="success")],
+                [InlineKeyboardButton(text=TEXT.BUTTON_REFERRAL, callback_data="referral", style="success"),
+                InlineKeyboardButton(text=TEXT.BUTTON_PROMO, callback_data="promo", style="success")],
                 [InlineKeyboardButton(text=TEXT.BUTTON_PROXIES, callback_data="tg_proxy", style="danger")]
             ]
         if config.WEB_URL:
@@ -215,6 +218,58 @@ class KeyboardManager:
         )
 
     @staticmethod
+    def promo_keyboard():
+        return InlineKeyboardMarkup(
+            inline_keyboard=[[InlineKeyboardButton(text=TEXT.BUTTON_BACK, callback_data="back_to_main")]]
+        )
+
+    @staticmethod
+    def promo_done_keyboard():
+        return InlineKeyboardMarkup(
+            inline_keyboard=[
+                [InlineKeyboardButton(text=TEXT.BUTTON_SUBSCIPTION, callback_data="my_subscription", style="success")],
+                [InlineKeyboardButton(text=TEXT.BUTTON_BACK, callback_data="back_to_main")],
+            ]
+        )
+
+    # ========================= Админ: промокоды =========================
+
+    @staticmethod
+    def promo_list_keyboard(buttons: list[tuple[str, int]], page: int, pages: int):
+        keyboard = [[InlineKeyboardButton(text=label, callback_data=f"adm_promo:show:{promo_id}")]
+                    for label, promo_id in buttons]
+        if pages > 1:
+            nav = []
+            if page > 0:
+                nav.append(InlineKeyboardButton(text="◀️", callback_data=f"adm_promo:list:{page - 1}"))
+            nav.append(InlineKeyboardButton(text=f"{page + 1} / {pages}", callback_data=f"adm_promo:list:{page}"))
+            if page < pages - 1:
+                nav.append(InlineKeyboardButton(text="▶️", callback_data=f"adm_promo:list:{page + 1}"))
+            keyboard.append(nav)
+        keyboard.append([InlineKeyboardButton(text="➕ Создать промокод", callback_data="adm_promo:new")])
+        keyboard.append([InlineKeyboardButton(text=TEXT.BUTTON_PREVIOUS, callback_data="admin_panel")])
+        return InlineKeyboardMarkup(inline_keyboard=keyboard)
+
+    @staticmethod
+    def promo_card_keyboard(promo_id: int, is_active: bool):
+        toggle = ("⛔ Отключить", "off") if is_active else ("✅ Включить", "on")
+        return InlineKeyboardMarkup(
+            inline_keyboard=[
+                [InlineKeyboardButton(text=toggle[0], callback_data=f"adm_promo:{toggle[1]}:{promo_id}")],
+                [InlineKeyboardButton(text="🔃 Обновить", callback_data=f"adm_promo:show:{promo_id}")],
+                [InlineKeyboardButton(text="◀️ К списку", callback_data="adm_promo:list:0")],
+            ]
+        )
+
+    @staticmethod
+    def promo_step_keyboard(choices: list[tuple[str, str]], per_row: int = 3):
+        """Шаг создания: готовые варианты и отмена. Своё значение админ присылает сообщением."""
+        row = [InlineKeyboardButton(text=label, callback_data=f"adm_promo:pick:{value}") for label, value in choices]
+        keyboard = [row[i:i + per_row] for i in range(0, len(row), per_row)]
+        keyboard.append([InlineKeyboardButton(text="❌ Отмена", callback_data="adm_promo:list:0")])
+        return InlineKeyboardMarkup(inline_keyboard=keyboard)
+
+    @staticmethod
     def technical_placeholder():
         return KeyboardManager.back_keyboard()
 
@@ -273,6 +328,7 @@ class KeyboardManager:
                 [InlineKeyboardButton(text=TEXT.SUB_LIST, callback_data='back_to_main')],
                 [InlineKeyboardButton(text=TEXT.EXPORT_SUBS, callback_data='back_to_main')],
                 [InlineKeyboardButton(text=TEXT.BUTTON_PRICES, callback_data='admin_prices')],
+                [InlineKeyboardButton(text=TEXT.BUTTON_ADMIN_PROMO, callback_data='adm_promo:list:0')],
                 [InlineKeyboardButton(text=TEXT.BUTTON_BACKUP, callback_data='admin_backup')],
                 [InlineKeyboardButton(text=TEXT.BUTTON_PREVIOUS, callback_data='back_to_main')]
             ]

@@ -309,6 +309,16 @@ async def pay(data: Pay, request: Request, client_id: int = Depends(session_clie
     return {"url": result["payment_url"]}
 
 
+class Promo(BaseModel):
+    code: str
+
+
+@app.post("/api/promo")
+async def promo(data: Promo, request: Request, client_id: int = Depends(session_client)):
+    limit(request, "promo", 30)
+    return await backend(request, "POST", "/promo/redeem", json={"client_id": client_id, "code": data.code})
+
+
 @app.post("/api/reissue")
 async def reissue(request: Request, client_id: int = Depends(session_client)):
     return await backend(request, "POST", f"/accounts/{client_id}/reissue")

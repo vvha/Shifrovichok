@@ -28,3 +28,4 @@ class PaymentOperationPayload(BaseModel):
     plan: Optional[str] = None
     sum: float
     method: int
+    promo_redemption: Optional[int] = None

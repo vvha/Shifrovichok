@@ -212,7 +212,7 @@ async def select_period(callback_query: types.CallbackQuery, backend_client: HTT
         await callback_query.answer(text="Не удалось получить тарифы. Попробуйте позже.", show_alert=True)
         return
     await callback_query.message.edit_text(
-        text=text.TEXT_SELECT_PERIOD(config.DEVICES_LIMIT, tariffs[0].discountPercent),
+        text=text.TEXT_SELECT_PERIOD(config.DEVICES_LIMIT, tariffs[0].discountPercent, tariffs[0].promoCode),
         reply_markup=KBM.period_keyboard(tariffs),
         parse_mode="HTML",
     )
