@@ -1,4 +1,5 @@
 from functools import wraps
+from html import escape
 from typing import Callable
 
 from aiogram.types import Message
@@ -56,7 +57,21 @@ def plan_label(plan: str) -> str:
     return f"{n} {word}"
 
 
+def strike(value: str) -> str:
+    """Зачёркивание для кнопок: HTML в них не работает, поэтому накладываем черту на каждый символ."""
+    return "".join(char + "\u0336" for char in value)
+
+
 def tariff_label(tariff: Tariff) -> str:
+    """Подпись кнопки: при скидке старая цена зачёркнута, справа новая."""
     if tariff.discountPrice is not None:
-        return f"{tariff.name} — {tariff.discountPrice:g} ₽ вместо {tariff.price:g} ₽"
+        return f"{tariff.name} — {strike(f'{tariff.price:g} ₽')} {tariff.discountPrice:g} ₽"
     return f"{tariff.name} — {tariff.price:g} ₽"
+
+
+def tariff_label_html(tariff: Tariff) -> str:
+    """То же для текста сообщения с parse_mode="HTML"."""
+    name = escape(tariff.name)
+    if tariff.discountPrice is not None:
+        return f"{name} — <s>{tariff.price:g} ₽</s> {tariff.discountPrice:g} ₽"
+    return f"{name} — {tariff.price:g} ₽"
