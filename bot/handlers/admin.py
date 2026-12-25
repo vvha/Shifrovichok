@@ -237,6 +237,19 @@ async def enable_subscription(message: types.Message, backend_client: HTTPClient
             await message.answer(f"❌ Ошибка при отключении подписки, чекай логи: {e}")
 
 
+def _tail_entities(message: types.Message, tail: str) -> list[types.MessageEntity]:
+    """Оформление (моноширинный, жирный, ссылки) для конца сообщения, без команды и id."""
+    raw = message.text or message.caption
+    # Telegram считает смещения в единицах UTF-16
+    skipped = len(raw[:len(raw) - len(tail)].encode("utf-16-le")) // 2
+    result = []
+    for entity in (message.entities if message.text else message.caption_entities) or []:
+        start, end = max(entity.offset - skipped, 0), entity.offset + entity.length - skipped
+        if end > start:
+            result.append(entity.model_copy(update={"offset": start, "length": end - start}))
+    return result
+
+
 @router.message(Command("send_message"))
 @admin_required
 async def send_message_cmd(message: types.Message):
@@ -256,10 +269,11 @@ async def send_message_cmd(message: types.Message):
 
     try:
         user_id = int(args[1])
+        entities = _tail_entities(message, text_to_send) if text_to_send else None
         if photo:
-            await message.bot.send_photo(user_id, photo, caption=text_to_send)
+            await message.bot.send_photo(user_id, photo, caption=text_to_send, caption_entities=entities)
         else:
-            await message.bot.send_message(user_id, text_to_send)
+            await message.bot.send_message(user_id, text_to_send, entities=entities)
         await message.answer(f"✅ Сообщение отправлено пользователю {user_id}.")
     except Exception as e:
         await message.answer(f"❌ Ошибка при отправке: {e}")
