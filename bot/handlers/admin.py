@@ -240,18 +240,26 @@ async def enable_subscription(message: types.Message, backend_client: HTTPClient
 @router.message(Command("send_message"))
 @admin_required
 async def send_message_cmd(message: types.Message):
+    # Команда приходит обычным текстом или подписью к картинке
+    args = (message.text or message.caption or "").split(maxsplit=2)
+    photo = message.photo[-1].file_id if message.photo else None
+    text_to_send = args[2] if len(args) > 2 else None
 
-
-    args = message.text.split(maxsplit=2)
-    if len(args) < 3:
-        await message.answer("❌ Используйте: /send_message <user_id> <сообщение>")
+    # Файл или видео с этой подписью иначе молча потерялись бы
+    if message.text is None and photo is None:
+        await message.answer("❌ Отправить можно только картинку. Прикрепите её как фото, а не файлом.")
+        return
+    if len(args) < 2 or (text_to_send is None and photo is None):
+        await message.answer("❌ Используйте: /send_message <user_id> <сообщение>\n"
+                             "Чтобы отправить картинку, прикрепите её и напишите команду в подписи.")
         return
 
     try:
         user_id = int(args[1])
-        text_to_send = args[2]
-
-        await message.bot.send_message(user_id, text_to_send)
+        if photo:
+            await message.bot.send_photo(user_id, photo, caption=text_to_send)
+        else:
+            await message.bot.send_message(user_id, text_to_send)
         await message.answer(f"✅ Сообщение отправлено пользователю {user_id}.")
     except Exception as e:
         await message.answer(f"❌ Ошибка при отправке: {e}")
