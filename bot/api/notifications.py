@@ -107,12 +107,25 @@ async def _send_to_clients(request: Request, name: str, clients: list[Client], m
     return {"status": "ok"}
 
 
+def _days_left(n: int) -> str:
+    if n % 10 == 1 and n % 100 != 11:
+        return f"остался {n} день"
+    if n % 10 in (2, 3, 4) and n % 100 not in (12, 13, 14):
+        return f"осталось {n} дня"
+    return f"осталось {n} дней"
+
+
 def _expires_text(client: Client) -> str:
-    if client.days_remaining() == 0:
-        return ("📳 ОСТАЛСЯ ОДИН ДЕНЬ\n\nСегодня ваша подписка закончится!!!\n\n"
-                "Продлите подписку, чтобы сохранить доступ к сервису!🛜\n\n")
-    return (f"📳 ВНИМАНИЕ!\n\nОсталось дней до конца подписки: {client.days_remaining()}.\n\n"
-            f"Продлите подписку заранее, чтобы сохранить доступ к сервису!🛜\n\n")
+    days = client.days_remaining()
+    if days == 0:
+        return ("⏳ Подписка заканчивается сегодня\n\n"
+                "Сегодня истекает срок действия вашей подписки.\n"
+                "Продлите её, чтобы не потерять доступ к серверам Шифровочка.\n\n"
+                "🛜 Продлить подписку можно прямо сейчас!")
+    return ("📳 Напоминаем о подписке\n\n"
+            f"До окончания вашей подписки {_days_left(days)}.\n"
+            "Продлите подписку заранее, чтобы пользоваться Шифровочком без перерывов.\n\n"
+            "🛜 Не забудьте продлить доступ!")
 
 
 @router.post("/expires")
@@ -122,8 +135,10 @@ async def send_expires(data: ExpiringNotificationPayload, request: Request):
 
 @router.post("/expired")
 async def send_notify(data: ExpiringNotificationPayload, request: Request):
-    message = ("‼️БЕДА \nСрок действия подписки закончился🥲\n"
-               "Продлите подписку, чтобы вернуть доступ к сервису!🛜")
+    message = ("🔒 Срок действия подписки истёк\n\n"
+               "Ваша подписка закончилась, и доступ к сервису приостановлен.\n"
+               "Продлите подписку, чтобы восстановить доступ и продолжить пользоваться Шифровочком.\n\n"
+               "🛜 Будем рады видеть вас снова!")
     return await _send_to_clients(request, "expired", data.clients, lambda _: message, KBM.notice_keyboard())
 
 

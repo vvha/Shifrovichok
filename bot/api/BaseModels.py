@@ -8,9 +8,9 @@ class Client(BaseModel):
     tgId: int  # Укажите нужный тип, например int или str
 
     def days_remaining(self) -> int:
-        """Возвращает количество полных дней до окончания подписки/действия.
+        """Возвращает количество полных дней до окончания подписки/действия, 0 - меньше суток.
 
-        Если дата уже прошла, вернет отрицательное значение.
+        Округляем до часа: уведомление «за 48 часов» приходит чуть позже, но это всё ещё 2 дня.
         """
         # Если expireAt содержит информацию о таймзоне (aware),
         # используем datetime.now(timezone.utc) во избежание ошибок сравнения.
@@ -21,7 +21,7 @@ class Client(BaseModel):
 
         # Находим разницу во времени
         delta = self.expireAt - now
-        return delta.days if delta.days >= 0 else 0
+        return max(round(delta.total_seconds() / 3600) // 24, 0)
 
 class Subscription(BaseModel):
     tg_id: int
