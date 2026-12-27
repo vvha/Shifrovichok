@@ -147,12 +147,14 @@ class KeyboardManager:
         kb = InlineKeyboardMarkup(
             inline_keyboard=[
                 [InlineKeyboardButton(text=TEXT.BUTTON_SUBSCRIBE, callback_data="periods", style="success")],
-                [InlineKeyboardButton(text="Подключить устройство", url=sub_url)],
                 [InlineKeyboardButton(text=TEXT.BUTTON_DEVICES, callback_data="devices")],
                 [InlineKeyboardButton(text=TEXT.BUTTON_PAYMENTS, callback_data="payments:0")],
                 [InlineKeyboardButton(text=TEXT.BUTTON_PREVIOUS, callback_data='back_to_main', style="primary")]
             ]
         )
+        # С пустой ссылкой Telegram отклоняет всё сообщение целиком
+        if sub_url:
+            kb.inline_keyboard.insert(1, [InlineKeyboardButton(text="Подключить устройство", url=sub_url)])
         if can_reissue:
             kb.inline_keyboard.insert(-1, [InlineKeyboardButton(text=TEXT.BUTTON_REISSUE, callback_data="reissue")])
         return kb
@@ -216,6 +218,15 @@ class KeyboardManager:
                 [InlineKeyboardButton(text=TEXT.BUTTON_PREVIOUS, callback_data="referral", style="primary")]
             ]
         )
+
+    @staticmethod
+    def notice_keyboard(reset_traffic: bool = False):
+        """Кнопки под уведомлениями о подписке."""
+        keyboard = [[InlineKeyboardButton(text=TEXT.BUTTON_SUBSCRIBE, callback_data="periods", style="success")]]
+        if reset_traffic:
+            keyboard.insert(0, [InlineKeyboardButton(text="🔄 Сбросить трафик", callback_data="reset-traffic")])
+        keyboard.append([InlineKeyboardButton(text=TEXT.BUTTON_SUBSCIPTION, callback_data="my_subscription")])
+        return InlineKeyboardMarkup(inline_keyboard=keyboard)
 
     @staticmethod
     def promo_keyboard():

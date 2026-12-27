@@ -440,6 +440,19 @@ class SubscriptionService:
         except Exception as e:
             return False
 
+    async def notify_user(self, event: str, username: str, expire_at: datetime, tg_id: int | None) -> bool:
+        """Уведомление по событию панели: expires, expired или limited."""
+        if tg_id is None:
+            # В панели Telegram не заполнен (например, у старых пользователей): берём из своей базы
+            found = await self._subscriptions.get_subscription_by_username(username)
+            tg_id = found.tgId if found is not None else None
+        if tg_id is None:
+            self.logger.info(f"Уведомление {event} для {username} не отправлено: нет Telegram")
+            return False
+        send = {"expires": self._tg_bot.send_expires, "expired": self._tg_bot.send_expired,
+                "limited": self._tg_bot.send_limited}[event]
+        return await send([Client(expireAt=expire_at, tgId=tg_id)])
+
     async def notify_many(self, subs: list[ExpiringSubscriptionDto]) -> bool:
         try:
             clients: list[Client] = [Client(expireAt=sub.expireAt, tgId=sub.tgId) for sub in subs if sub.tgId is not None]

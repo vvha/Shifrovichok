@@ -146,6 +146,13 @@ class TgBot:
         """
         return await self._send_clients(path="/expired", clients=clients)
 
+    async def send_limited(self, clients: list[Client] | list[dict]) -> bool:
+        """
+        POST /limited
+        Уведомления о том, что трафик подписки закончился.
+        """
+        return await self._send_clients(path="/limited", clients=clients)
+
     async def issued_sub(self, tg_id: int, expire_at: datetime) -> bool:
         """
         POST /issued_sub

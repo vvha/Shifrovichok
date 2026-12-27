@@ -1,5 +1,5 @@
 import aiogram
-from aiogram.exceptions import TelegramBadRequest
+from aiogram.exceptions import TelegramForbiddenError
 from aiogram.types import BufferedInputFile
 from fastapi import APIRouter, Request, HTTPException, Form, File, UploadFile
 from fastapi.responses import JSONResponse
@@ -85,49 +85,55 @@ async def db_dump(request: Request, tg_id: int = Form(...), file: UploadFile = F
         raise HTTPException(status_code=500, detail="DB dump send error")
 
 
+async def _send_to_clients(request: Request, name: str, clients: list[Client], make_message, keyboard) -> dict:
+    """Рассылает уведомление. Отказ по одному клиенту не мешает остальным, причина пишется в лог."""
+    bot: BotManager = get_bot(request)
+    failed: dict[int, str] = {}
+    for client in clients:
+        try:
+            await bot.send_message(tg_id=client.tgId, text=make_message(client), buttons=keyboard)
+            logger.info(f"{name}: sent to {client.tgId}")
+        except TelegramForbiddenError as e:
+            # Клиент заблокировал бота: обычное дело, админа не беспокоим
+            logger.warning(f"{name}: not sent to {client.tgId}: {e}")
+        except Exception as e:
+            logger.error(f"{name}: not sent to {client.tgId}: {e}")
+            failed[client.tgId] = str(e)
+
+    if failed:
+        reasons = "\n".join(f"{tg_id}: {reason}" for tg_id, reason in list(failed.items())[:10])
+        await bot.send_message_to_admin(
+            text=f"Ошибка отправки сообщения пользователям ({len(failed)}):\n{reasons}"[:4000])
+    return {"status": "ok"}
+
+
+def _expires_text(client: Client) -> str:
+    if client.days_remaining() == 0:
+        return ("📳 ОСТАЛСЯ ОДИН ДЕНЬ\n\nСегодня ваша подписка закончится!!!\n\n"
+                "Продлите подписку, чтобы сохранить доступ к сервису!🛜\n\n")
+    return (f"📳 ВНИМАНИЕ!\n\nОсталось дней до конца подписки: {client.days_remaining()}.\n\n"
+            f"Продлите подписку заранее, чтобы сохранить доступ к сервису!🛜\n\n")
+
+
 @router.post("/expires")
 async def send_expires(data: ExpiringNotificationPayload, request: Request):
-    bot: BotManager = get_bot(request)
-    failed_tgIds = []
-    for client in data.clients:
-        message = ""
-        match client.days_remaining():
-            case 0:
-                message = (f"📳 ОСТАЛСЯ ОДИН ДЕНЬ\n\nСегодня ваша подписка закончится!!!\n\n"
-                           f"Продлите подписку, чтобы сохранить доступ к сервису!🛜\n\n")
-            case _:
-                message = (f"📳 ВНИМАНИЕ!\n\nОсталось дней до конца подписки: {client.days_remaining()}.\n\n"
-                           f"Продлите подписку заранее, чтобы сохранить доступ к сервису!🛜\n\n")
-
-        logger.info(client.tgId)
-        try:
-            status = await bot.send_message(tg_id=client.tgId, text=message, buttons=KBM.profile())
-        except TelegramBadRequest:
-            failed_tgIds.append(client.tgId)
-
-    if failed_tgIds:
-        logger.warning(f"Messages didnt sent to users: {failed_tgIds}")
-        await bot.send_message_to_admin(text=f"Ошибка отправки сообщения пользователям: {failed_tgIds}")
-
-    return {"status": "ok"}
+    return await _send_to_clients(request, "expires", data.clients, _expires_text, KBM.profile())
 
 
 @router.post("/expired")
 async def send_notify(data: ExpiringNotificationPayload, request: Request):
-    bot: BotManager = get_bot(request)
-    err_id = list()
-    for client in data.clients:
-        message = (f"‼️БЕДА \nСрок действия подписки закончился🥲\n"
-                   f"Продлите подписку, чтобы сохранить доступ к сервису!🛜\n\n"
-                   f"Для этого перейдите в пункт \"Моя подписка\" и следуйте инструкции")
-        try:
-            await bot.send_message(tg_id=client.tgId, text=message)
-        except Exception as e:
-            err_id.append(client.tgId)
-    if err_id:
-        logger.warning(f"Messages didnt sent to users: {err_id}")
-        raise HTTPException(status_code=500, detail=f"Messages didn`t sent to users: {err_id}")
-    return {"status": "ok"}
+    message = ("‼️БЕДА \nСрок действия подписки закончился🥲\n"
+               "Продлите подписку, чтобы вернуть доступ к сервису!🛜")
+    return await _send_to_clients(request, "expired", data.clients, lambda _: message, KBM.notice_keyboard())
+
+
+@router.post("/limited")
+async def send_limited(data: ExpiringNotificationPayload, request: Request):
+    message = ("📊 Трафик закончился\n\n"
+               "Вы израсходовали весь трафик подписки, поэтому VPN временно не работает.\n"
+               "Сбросьте трафик, чтобы продолжить пользоваться сервисом прямо сейчас.")
+    return await _send_to_clients(request, "limited", data.clients, lambda _: message,
+                                  KBM.notice_keyboard(reset_traffic=True))
 
 
 @router.post("/issued_sub")

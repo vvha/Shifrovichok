@@ -38,7 +38,6 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from backend.Config import Config
 from backend.services.SubscriptionService import SubscriptionService
-from backend.services.TgBot import Client
 
 logger = logging.getLogger("remnawave.webhook")
 logging.basicConfig(level=logging.INFO)
@@ -330,17 +329,16 @@ async def on_user_event(p: UserWebhook, sub_service: "SubscriptionService") -> N
         # Ссылку перевыпустили (в том числе вручную в панели): берём новую из панели
         await sub_service.sync_link(p.data.username)
     elif p.event == UserEvent.EXPIRED:
-        ...
+        await sub_service.notify_user("expired", p.data.username, p.data.expireAt, p.data.telegramId)
     elif p.event == UserEvent.EXPIRATION and p.meta and p.meta.expiration is not None:
         hours = p.meta.expiration
         if hours < 0:
             logger.info("подписка истекает через %d ч.", -hours)
-            if p.data.telegramId is not None:
-                await sub_service.notify(Client(expireAt=p.data.expireAt, tgId=p.data.telegramId))
+            await sub_service.notify_user("expires", p.data.username, p.data.expireAt, p.data.telegramId)
         else:
             logger.info("подписка истекла %d ч назад.", hours)
     elif p.event == UserEvent.LIMITED:
-        logger.info("Лимит трафика")
+        await sub_service.notify_user("limited", p.data.username, p.data.expireAt, p.data.telegramId)
     elif p.event == UserEvent.NOT_CONNECTED and p.meta:
         logger.info("не подключался %s ч", p.meta.not_connected_after_hours)
 
