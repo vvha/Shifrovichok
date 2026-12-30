@@ -389,7 +389,9 @@ async def trial(request: Request, client_id: int = Depends(session_client)):
 def devices_view(data: dict) -> dict:
     # IP и внутренние идентификаторы браузеру не нужны
     keys = ("hwid", "platform", "osVersion", "deviceModel", "createdAt")
-    return {"devices": [{k: d.get(k) for k in keys} for d in data["devices"]]}
+    # Из User-Agent вида «Happ/3.2.1/ios» показываем только приложение, как в боте
+    return {"devices": [{**{k: d.get(k) for k in keys}, "app": (d.get("userAgent") or "").split("/", 1)[0].strip() or None}
+                        for d in data["devices"]]}
 
 
 @app.get("/api/devices")

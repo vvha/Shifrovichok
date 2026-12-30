@@ -8,6 +8,9 @@ import { ConfirmDialog, copy, CopyField, ErrorText, Loading, Skeleton, useAction
 
 const date = (value: string) => new Date(value).toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit", year: "numeric" });
 
+const dateTime = (value: string) =>
+  `${date(value)}, ${new Date(value).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}`;
+
 const longDate = (value: string) =>
   new Date(value).toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" }).replace(/\s*г\.$/, "");
 
@@ -358,31 +361,45 @@ export function Devices({ config }: { config: Config }) {
       {!data && loading && (
         <Loading className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {["w-32", "w-40"].map((width) => (
-            <div key={width} className="row flex min-h-17 items-center gap-3">
-              <Icon name="devices" className="size-8 shrink-0 text-raised" />
-              <div className="space-y-2"><Skeleton className={`h-4 ${width}`} /><Skeleton className="h-3 w-20" /></div>
+            <div key={width} className="row space-y-2">
+              <div className="flex min-h-11 items-center gap-3">
+                <Icon name="devices" className="size-8 shrink-0 text-raised" />
+                <div className="space-y-2"><Skeleton className={`h-4 ${width}`} /><Skeleton className="h-3 w-20" /></div>
+              </div>
+              <div className="space-y-2.5 py-1"><Skeleton className="h-3 w-36" /><Skeleton className="h-3 w-52" /><Skeleton className="h-3 w-44" /></div>
             </div>
           ))}
         </Loading>
       )}
       <ul className="grid grid-cols-1 gap-3 md:grid-cols-2" hidden={!data}>
         {data?.devices.map((d) => (
-          <li key={d.hwid} className="row flex min-w-0 items-center gap-3">
-            <Icon name="devices" className="size-8 shrink-0 text-sky-light" />
-            <div className="min-w-0 flex-1">
-              <p className="font-extrabold [overflow-wrap:anywhere]">{d.deviceModel || "Устройство"}</p>
-              <p className="muted [overflow-wrap:anywhere]">{[d.platform, d.osVersion].filter(Boolean).join(" ")}</p>
+          <li key={d.hwid} className="row min-w-0 space-y-2">
+            <div className="flex items-center gap-3">
+              <Icon name="devices" className="size-8 shrink-0 text-sky-light" />
+              <div className="min-w-0 flex-1">
+                <p className="font-extrabold [overflow-wrap:anywhere]">{d.deviceModel || "Устройство"}</p>
+                <p className="muted [overflow-wrap:anywhere]">{[d.platform, d.osVersion].filter(Boolean).join(" ")}</p>
+              </div>
+              <button className="link min-h-11 text-sm" disabled={action.busy}
+                      onClick={() => action.run(async () => setData(await api("/devices", "DELETE", { hwid: d.hwid })))}>
+                Удалить
+              </button>
             </div>
-            <button className="link min-h-11 text-sm" disabled={action.busy}
-                    onClick={() => action.run(async () => setData(await api("/devices", "DELETE", { hwid: d.hwid })))}>
-              Удалить
-            </button>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-0.5 text-sm">
+              <dt className="text-soft">Приложение</dt><dd className="font-extrabold [overflow-wrap:anywhere]">{d.app ?? "Неизвестно"}</dd>
+              <dt className="text-soft">Добавлено</dt><dd>{dateTime(d.createdAt)}</dd>
+              <dt className="text-soft">HWID</dt><dd className="[overflow-wrap:anywhere]">{d.hwid.length > 16 ? `${d.hwid.slice(0, 16)}…` : d.hwid}</dd>
+            </dl>
           </li>
         ))}
       </ul>
       <button className="btn-secondary sm:!w-auto sm:!px-8" disabled={loading} onClick={reload}>
         {data && loading ? "Обновляем…" : "Обновить список"}
       </button>
+      <div className="muted space-y-1">
+        <p>Устройство — это отдельное приложение: два VPN-приложения на одном телефоне считаются двумя устройствами.</p>
+        <p>Если на удалённом устройстве обновить подписку, оно снова появится в списке.</p>
+      </div>
       <ErrorText error={error || action.error} />
     </section>
   );

@@ -33,7 +33,10 @@ export interface Tariff {
   plan: string; price: number; name: string; discountPrice?: number; discountPercent?: number;
   discountSource?: "referral" | "promo"; promoCode?: string;
 }
-export interface Device { hwid: string; platform: string | null; osVersion: string | null; deviceModel: string | null }
+export interface Device {
+  hwid: string; platform: string | null; osVersion: string | null; deviceModel: string | null;
+  app: string | null; createdAt: string;
+}
 export interface Payment {
   id: number; price: number; status: string; type: string; plan: string | null;
   currency: string; system: string; date: string;
