@@ -127,6 +127,12 @@ async def check_access(data: CreatePaymentRequest) -> None:
     )
 
 
+@app.get("/reset_traffic_price", dependencies=[Depends(verify_internal_caller)])
+async def reset_traffic_price():
+    """Цена сброса трафика для окна подтверждения на сайте."""
+    return {"price": config.RESET_TRAFFIC_PRICE}
+
+
 @app.post("/create_payment", dependencies=[Depends(verify_internal_caller)])
 async def create_payment(data: CreatePaymentRequest):
     # Сумму из запроса не используем

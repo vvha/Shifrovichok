@@ -343,6 +343,15 @@ async def pay(data: Pay, request: Request, client_id: int = Depends(session_clie
     return {"url": result["payment_url"]}
 
 
+@app.get("/api/reset-price")
+async def reset_price(request: Request, client_id: int = Depends(session_client)):
+    try:
+        return await call(request, "GET", f"{config.PAYMENT_URL}/reset_traffic_price")
+    except HTTPException:
+        # Без цены окно подтверждения всё равно работает: сумму человек увидит на странице оплаты
+        return {"price": None}
+
+
 class Promo(BaseModel):
     code: str
 

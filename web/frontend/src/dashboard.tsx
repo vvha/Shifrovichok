@@ -4,7 +4,7 @@ import { api, Config, Device, Me, Payment, Referrals, Tariff } from "./api";
 import { Mascot } from "./brand";
 import { Icon } from "./icons";
 import { inTelegram, openOutside, openPage } from "./telegram";
-import { copy, CopyField, ErrorText, useAction, useLoad } from "./ui";
+import { ConfirmDialog, copy, CopyField, ErrorText, useAction, useLoad } from "./ui";
 
 const date = (value: string) => new Date(value).toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit", year: "numeric" });
 
@@ -30,34 +30,52 @@ export function TelegramButton({ config }: { config: Config }) {
 
 function Reissue({ reload }: { reload: () => void }) {
   const { busy, error, run } = useAction();
-  const [step, setStep] = useState<"closed" | "confirm" | "done" | "devices-left">("closed");
+  const [confirming, setConfirming] = useState(false);
+  const [done, setDone] = useState<"" | "all" | "devices-left">("");
 
-  if (step === "confirm") {
-    return (
-      <div className="row space-y-3">
-        <p className="font-extrabold">Перевыпустить ссылку?</p>
-        <p className="text-sm">Старая ссылка и настройки, добавленные по ней, перестанут работать. Список устройств очистится, и новую ссылку нужно будет добавить заново.</p>
-        <ErrorText error={error} />
-        <button className="btn" disabled={busy} onClick={() => run(async () => {
-          const { devicesCleared } = await api<{ devicesCleared: boolean }>("/reissue", "POST");
-          setStep(devicesCleared ? "done" : "devices-left");
-          reload();
-        })}>
-          {busy ? "Перевыпускаем…" : "Да, перевыпустить"}
-        </button>
-        <button className="btn-secondary" disabled={busy} onClick={() => setStep("closed")}>Отмена</button>
-      </div>
-    );
-  }
   return (
     <>
-      {step !== "closed" && (
+      {done && (
         <p className="row text-sm" role="status">
           Ссылка перевыпущена. Добавьте новую в приложении на всех устройствах.
-          {step === "devices-left" && " Список устройств очистить не получилось: удалите лишние в разделе «Устройства»."}
+          {done === "devices-left" && " Список устройств очистить не получилось: удалите лишние в разделе «Устройства»."}
         </p>
       )}
-      <button className="link min-h-11 text-sm" onClick={() => setStep("confirm")}>Перевыпустить ссылку</button>
+      <button className="link min-h-11 text-sm" onClick={() => setConfirming(true)}>Перевыпустить ссылку</button>
+      {confirming && (
+        <ConfirmDialog title="Перевыпустить ссылку?" confirm={busy ? "Перевыпускаем…" : "Да, перевыпустить"}
+                       busy={busy} error={error} onClose={() => setConfirming(false)}
+                       onConfirm={() => run(async () => {
+                         const { devicesCleared } = await api<{ devicesCleared: boolean }>("/reissue", "POST");
+                         setDone(devicesCleared ? "all" : "devices-left");
+                         setConfirming(false);
+                         reload();
+                       })}>
+          <p>Старая ссылка и настройки, добавленные по ней, перестанут работать.</p>
+          <p>Список устройств очистится, и новую ссылку нужно будет добавить заново на каждом из них.</p>
+        </ConfirmDialog>
+      )}
+    </>
+  );
+}
+
+function ResetTraffic({ disabled, pay }: { disabled: boolean; pay: () => Promise<void> }) {
+  const { data } = useLoad<{ price: number | null }>("/reset-price");
+  const { busy, error, run } = useAction();
+  const [confirming, setConfirming] = useState(false);
+  const price = data?.price;
+  return (
+    <>
+      <button className="link min-h-11 text-sm" disabled={disabled} onClick={() => setConfirming(true)}>Сбросить лимит трафика</button>
+      {confirming && (
+        <ConfirmDialog title={price ? `Сбросить трафик за ${price}\u00a0₽?` : "Сбросить трафик?"}
+                       confirm={busy ? "Открываем оплату…" : "Перейти к оплате"}
+                       busy={busy} error={error} onClose={() => setConfirming(false)}
+                       onConfirm={() => run(async () => { await pay(); setConfirming(false); })}>
+          <p>Счётчик использованного трафика обнулится, и лимит снова станет полным. Срок подписки не изменится.</p>
+          <p className="muted">Это платная услуга. Откроется страница оплаты, трафик сбросится после неё.</p>
+        </ConfirmDialog>
+      )}
     </>
   );
 }
@@ -198,11 +216,11 @@ export function Subscription({ me, config, reload }: { me: Me; config: Config; r
   // Только в Telegram: оплата открыта отдельно, а кабинет ждёт. before - срок подписки до оплаты
   const [payment, setPayment] = useState<{ type: string; before?: string; done?: boolean } | null>(null);
   const waiting = payment?.type === "subscription" && !payment.done;
-  const pay = (type: string, plan?: string) => run(async () => {
+  const pay = async (type: string, plan?: string) => {
     setPayment(null);
     const { url } = await api<{ url: string }>("/pay", "POST", { type, plan });
     if (await openPage(url)) setPayment({ type, before: sub?.expireAt });
-  });
+  };
   useEffect(() => {
     if (!waiting) return;
     const started = Date.now();
@@ -259,11 +277,11 @@ export function Subscription({ me, config, reload }: { me: Me; config: Config; r
           </p>
         )}
         {selected && (
-          <button className="btn" disabled={busy} onClick={() => pay("subscription", selected.plan)}>
+          <button className="btn" disabled={busy} onClick={() => run(() => pay("subscription", selected.plan))}>
             Оплатить {selected.discountPrice ?? selected.price}&nbsp;₽
           </button>
         )}
-        {sub && <button className="link text-sm" disabled={busy} onClick={() => pay("reset-traffic")}>Сбросить лимит трафика</button>}
+        {sub && <ResetTraffic disabled={busy} pay={() => pay("reset-traffic")} />}
       </section>
       <Promo me={me} config={config} onApplied={() => { reload(); tariffs.reload(); }} />
     </div>

@@ -71,6 +71,8 @@
     padding-top: calc(var(--tg-safe-area-inset-top, 0px) + var(--tg-content-safe-area-inset-top, 0px)); }
   h1, h2 { @apply font-display font-bold; text-wrap: balance; }
   h3 { @apply text-base font-extrabold; }
+  /* Под открытым окном страница не прокручивается пальцем. На компьютере не трогаем: исчезнувшая полоса сдвинула бы её */
+  @media (width < 64rem) { html:has(dialog[open]) { overflow: hidden; } }
   :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 }
 

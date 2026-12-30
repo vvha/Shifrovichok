@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { ReactNode, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { api } from "./api";
 
 export function ErrorText({ error }: { error: string }) {
@@ -55,5 +55,47 @@ export function CopyField({ value, label }: { value: string; label: string }) {
         {copied ? "Скопировано" : "Скопировать"}
       </button>
     </div>
+  );
+}
+
+interface ConfirmProps {
+  title: string; children: ReactNode; confirm: string; busy: boolean; error: string;
+  onConfirm: () => void; onClose: () => void;
+}
+
+/** Окно подтверждения. Фокус внутри окна, Esc и фон страницы берёт на себя сам браузер. */
+export function ConfirmDialog({ title, children, confirm, busy, error, onConfirm, onClose }: ConfirmProps) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const cancel = useRef<HTMLButtonElement>(null);
+  const titleId = useId();
+  useLayoutEffect(() => {
+    const element = dialog.current!;
+    element.showModal();
+    // Случайный Enter должен отменить действие, а не выполнить его
+    cancel.current?.focus();
+    return () => element.close();
+  }, []);
+  const close = () => { if (!busy) onClose(); };
+
+  return (
+    <dialog ref={dialog} aria-labelledby={titleId}
+            className="panel m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md overflow-y-auto backdrop:bg-[#010c17]/65"
+            onCancel={(event) => { event.preventDefault(); close(); }}
+            onClick={(event) => {
+              // Нажатие на фон приходит самому окну, но мимо его прямоугольника
+              const box = event.currentTarget.getBoundingClientRect();
+              const { clientX: x, clientY: y, target } = event;
+              if (target === event.currentTarget && (x < box.left || x > box.right || y < box.top || y > box.bottom)) close();
+            }}>
+      <div className="space-y-4">
+        <h2 id={titleId} className="title">{title}</h2>
+        {children}
+        <ErrorText error={error} />
+        <div className="space-y-3">
+          <button className="btn" disabled={busy} onClick={onConfirm}>{confirm}</button>
+          <button ref={cancel} className="btn-secondary" disabled={busy} onClick={close}>Отмена</button>
+        </div>
+      </div>
+    </dialog>
   );
 }
