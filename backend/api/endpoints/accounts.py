@@ -11,6 +11,7 @@ import os
 
 from backend.api.resolve import account_by_id, account_by_tg
 from backend.api.reissue import reissue
+from backend.api.webapp import webapp_user
 from backend.services.AccountService import AccountService, AccountConflict, TooManyRequests, WrongPassword
 
 logger = logging.getLogger("Accounts Router")
@@ -52,6 +53,11 @@ class PasswordSet(BaseModel):
 class TelegramAuth(BaseModel):
     tg_id: int
     client_id: Optional[int] = None
+
+
+class WebAppAuth(BaseModel):
+    init_data: str = Field(max_length=8192)
+    token: Optional[str] = None  # прошлая сессия Mini App: если она этого же клиента, новую не создаём
 
 
 class Token(BaseModel):
@@ -146,12 +152,33 @@ async def password_set(data: PasswordSet, request: Request):
     return {"client_id": client_id}
 
 
+def check_blacklist(request: Request, tg_id: int) -> None:
+    blacklist = request.app.state.blacklist
+    if blacklist.blocked(tg_id):
+        blacklist.notify(tg_id, "пытался войти на сайт через Telegram")
+        raise HTTPException(status_code=403, detail="Доступ к сервису ограничен")
+
+
+@router.post("/auth/webapp")
+async def webapp_auth(data: WebAppAuth, request: Request):
+    """Вход из Telegram Mini App. Подпись проверяем здесь: токен бота есть только на этом сервере."""
+    bot_token = os.getenv("BOT_TOKEN")
+    if not bot_token:
+        logger.error("BOT_TOKEN не задан: вход из Mini App не работает")
+        raise HTTPException(status_code=503, detail="Вход из Telegram временно недоступен")
+    tg_id = webapp_user(data.init_data, bot_token)
+    if tg_id is None:
+        raise HTTPException(status_code=401, detail="Bad init data")
+    check_blacklist(request, tg_id)
+    client_id = await service(request).telegram_auth(tg_id, None)
+    if data.token and await service(request).get_session(data.token) == client_id:
+        return {"client_id": client_id, "token": data.token}
+    return await signed_in(request, client_id)
+
+
 @router.post("/auth/telegram")
 async def telegram_auth(data: TelegramAuth, request: Request):
-    blacklist = request.app.state.blacklist
-    if blacklist.blocked(data.tg_id):
-        blacklist.notify(data.tg_id, "пытался войти на сайт через Telegram")
-        raise HTTPException(status_code=403, detail="Доступ к сервису ограничен")
+    check_blacklist(request, data.tg_id)
     try:
         client_id = await service(request).telegram_auth(data.tg_id, data.client_id)
     except AccountConflict as e:

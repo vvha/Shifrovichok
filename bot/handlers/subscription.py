@@ -181,13 +181,14 @@ async def on_revoke_device(callback: types.CallbackQuery, backend_client: HTTPCl
 @router.callback_query(lambda c: c.data == "trial")
 async def create_trial(callback_query: types.CallbackQuery, backend_client: HTTPClient):
     tg_id = callback_query.from_user.id
+    private = callback_query.message.chat.type == "private"
 
     await callback_query.message.edit_text(text="создание пробной подписки... ⏳")
     async with backend_client:
         try:
             response = await backend_client.post(url=f"/accounts/by-tg/{tg_id}/trial")
             if response.status_code == 409:
-                await callback_query.message.edit_text(text=text.TEXT_START, reply_markup=KBM.main_keyboard(is_admin(tg_id)), parse_mode="HTML")
+                await callback_query.message.edit_text(text=text.TEXT_START, reply_markup=KBM.main_keyboard(is_admin(tg_id), private=private), parse_mode="HTML")
                 await callback_query.answer(text="Пробный период уже использован", show_alert=True)
                 return
             admin_msg = f"Пробная подписка клиента {tg_id} активирована" if response.status_code == 200 else f"Ошибка при создании подписки {tg_id}"
@@ -195,9 +196,9 @@ async def create_trial(callback_query: types.CallbackQuery, backend_client: HTTP
                 raise Exception(f"{response.status_code}, {response.json}")
             for admin in config.ADMIN_IDS:
                     await callback_query.bot.send_message(chat_id=admin, text=admin_msg)
-            await callback_query.message.edit_text(text=text.START_TRIAL, reply_markup=KBM.main_keyboard(is_admin(tg_id)), parse_mode="HTML")
+            await callback_query.message.edit_text(text=text.START_TRIAL, reply_markup=KBM.main_keyboard(is_admin(tg_id), private=private), parse_mode="HTML")
         except Exception as e:
-            await callback_query.message.edit_text(text=text.TEXT_START, reply_markup=KBM.main_keyboard(is_admin=is_admin(tg_id)), parse_mode="HTML")
+            await callback_query.message.edit_text(text=text.TEXT_START, reply_markup=KBM.main_keyboard(is_admin(tg_id), private=private), parse_mode="HTML")
             await callback_query.answer(text="🚫 Ошибка создания пробной подписки.\nУже работаем над этим", show_alert=True)
             admin_msg = f"🚫 Ошибка создания пробной подписки у пользователя {tg_id}\n\nОшибка:\n{str(e)}"
             for admin in config.ADMIN_IDS:

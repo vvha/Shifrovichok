@@ -56,7 +56,7 @@ async def show_main_menu(
 
     await message.answer(
         text=text.TEXT_START + note,
-        reply_markup=KBM.main_keyboard(is_admin(tg_id), has_sub=sub.is_success),
+        reply_markup=KBM.main_keyboard(is_admin(tg_id), has_sub=sub.is_success, private=message.chat.type == "private"),
         parse_mode="HTML"
     )
 
@@ -168,7 +168,7 @@ async def back_to_main(callback_query: types.CallbackQuery, state: FSMContext):
     await state.clear()
     await callback_query.message.edit_text(
         text.TEXT_START,
-        reply_markup=KBM.main_keyboard(is_admin(tg_id)),
+        reply_markup=KBM.main_keyboard(is_admin(tg_id), private=callback_query.message.chat.type == "private"),
         parse_mode="HTML"
     )
 

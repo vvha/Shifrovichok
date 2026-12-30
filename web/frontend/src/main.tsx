@@ -1,10 +1,11 @@
 import { StrictMode, useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { api, ApiError, Config, Me } from "./api";
+import { api, ApiError, Config, Me, useTelegramSession } from "./api";
 import { EnterFromBot, Login } from "./auth";
 import { Mascot, Wordmark } from "./brand";
 import { Account, Devices, Payments, Referral, Subscription, TelegramButton } from "./dashboard";
 import { Icon } from "./icons";
+import { backButton, inTelegram, setupTelegram, signIn } from "./telegram";
 import { ErrorText, useLoad } from "./ui";
 import "./styles.css";
 
@@ -18,6 +19,21 @@ const ERRORS: Record<string, string> = {
   blocked: "Доступ к сервису ограничен. Если это ошибка, напишите в поддержку.",
 };
 
+if (inTelegram) {
+  useTelegramSession();
+  setupTelegram();
+}
+
+async function loadMe(): Promise<Me> {
+  if (!inTelegram) return api<Me>("/me");
+  await signIn();
+  return api<Me>("/me").catch(async (e: ApiError) => {
+    if (e.status !== 401) throw e;
+    await signIn(true);
+    return api<Me>("/me");
+  });
+}
+
 function App() {
   const config = useLoad<Config>("/config");
   const [me, setMe] = useState<Me | null | undefined>(undefined);
@@ -25,20 +41,32 @@ function App() {
   const [path, setPath] = useState(location.pathname);
   const [tab, setTab] = useState<Tab>("sub");
   const [blocked, setBlocked] = useState("");
+  const [loadError, setLoadError] = useState("");
 
   const reload = useCallback(() => {
-    api<Me>("/me").then(setMe).catch((e: ApiError) => {
+    loadMe().then((data) => { setMe(data); setLoadError(""); }).catch((e: ApiError) => {
       if (e.status === 401) setMe(null);
       else if (e.status === 403) setBlocked(e.message);
-      else setError(e.message);
+      else setLoadError(e.message);
     });
   }, []);
   useEffect(reload, [reload]);
   useEffect(() => { if (location.search) history.replaceState(null, "", location.pathname); }, []);
 
+  // Человек мог оплатить или что-то сделать в боте, пока кабинет был свёрнут
+  useEffect(() => {
+    if (!inTelegram) return;
+    const refresh = () => { if (document.visibilityState === "visible") reload(); };
+    document.addEventListener("visibilitychange", refresh);
+    return () => document.removeEventListener("visibilitychange", refresh);
+  }, [reload]);
+  useEffect(() => {
+    if (inTelegram && tab !== "sub") return backButton(() => { setTab("sub"); scrollTo(0, 0); });
+  }, [tab]);
+
   const entered = () => { history.replaceState(null, "", "/"); setPath("/"); setTab("sub"); reload(); };
 
-  const banner = <ErrorText error={error || config.error} />;
+  const banner = <ErrorText error={error || loadError || config.error} />;
 
   if (config.data && me && !blocked && path !== "/enter") {
     return (
@@ -46,7 +74,7 @@ function App() {
         <div className="lg:sticky lg:top-8">
           <Wordmark className="mb-6 lg:mb-4" />
           <nav aria-label="Разделы кабинета"
-               className="fixed inset-x-0 bottom-0 z-10 grid grid-cols-5 border-t-[2.5px] border-line bg-panel px-1 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] text-text lg:static lg:flex lg:flex-col lg:gap-1 lg:rounded-3xl lg:border-[2.5px] lg:p-3">
+               className="fixed inset-x-0 bottom-0 z-10 grid grid-cols-5 border-t-[2.5px] border-line bg-panel px-1 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom),var(--tg-safe-area-inset-bottom,0px))] text-text lg:static lg:flex lg:flex-col lg:gap-1 lg:rounded-3xl lg:border-[2.5px] lg:p-3">
             {(Object.keys(TABS) as Tab[]).map((key) => (
               <button key={key} onClick={() => { setTab(key); scrollTo(0, 0); }} aria-current={tab === key ? "page" : undefined}
                       className="group flex min-w-0 cursor-pointer flex-col items-center gap-0.5 rounded-2xl text-[0.7rem] font-extrabold lg:flex-row lg:gap-3 lg:border-[2.5px] lg:border-transparent lg:px-3 lg:py-2 lg:text-base lg:hover:bg-tint lg:aria-[current]:border-line lg:aria-[current]:bg-sun lg:aria-[current]:text-ink">
@@ -83,7 +111,7 @@ function App() {
   let content = (
     <div className="grid justify-items-center gap-4">
       <Mascot className="h-auto w-32" />
-      {!(error || config.error) && <p role="status">Загружаем кабинет…</p>}
+      {!(error || loadError || config.error) && <p role="status">Загружаем кабинет…</p>}
     </div>
   );
   if (blocked) {
@@ -91,12 +119,22 @@ function App() {
       <div className="sticker mx-auto w-full max-w-md space-y-4 text-center">
         <Mascot className="mx-auto h-auto w-32" />
         <p role="alert">{blocked}</p>
-        <button className="btn-secondary" onClick={() => api("/auth/logout", "POST").finally(() => location.assign("/"))}>
-          Выйти
-        </button>
+        {!inTelegram && (
+          <button className="btn-secondary" onClick={() => api("/auth/logout", "POST").finally(() => location.assign("/"))}>
+            Выйти
+          </button>
+        )}
       </div>
     );
-  } else if (config.data) {
+  } else if (inTelegram && me === null) {
+    content = (
+      <div className="sticker mx-auto w-full max-w-md space-y-4 text-center">
+        <Mascot className="mx-auto h-auto w-32" />
+        <h2 className="title">Не получилось войти</h2>
+        <p>Закройте кабинет и откройте его из бота ещё раз. Если не поможет, нажмите в боте «Открыть в браузере».</p>
+      </div>
+    );
+  } else if (config.data && !inTelegram) {
     if (path === "/enter") content = <EnterFromBot onDone={entered} />;
     else if (me === null) content = <Login config={config.data} onDone={entered} />;
   }

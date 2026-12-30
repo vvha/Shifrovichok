@@ -29,6 +29,8 @@ logger = logging.getLogger("web")
 config = Config()
 telegram = TelegramLogin(config)
 SESSION_COOKIE, OIDC_COOKIE = "session", "tg_oidc"
+# У Mini App своя сессия: в Telegram может быть другой аккаунт, чем в браузере
+WEBAPP_COOKIE = "tg_session"
 SECURE = config.WEB_URL.startswith("https://")
 DIST = Path(__file__).parent / "frontend" / "dist"
 
@@ -50,10 +52,11 @@ async def guard(request: Request, call_next):
         return JSONResponse({"detail": "Forbidden"}, status_code=403)
     response = await call_next(request)
     response.headers["X-Content-Type-Options"] = "nosniff"
-    response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "no-referrer"
     response.headers["Content-Security-Policy"] = (
-        "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; frame-ancestors 'none'")
+        "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; "
+        # Веб-версия Telegram открывает Mini App во фрейме, остальным сайтам нельзя
+        "frame-ancestors https://web.telegram.org")
     if request.url.path.startswith("/api/"):
         response.headers["Cache-Control"] = "no-store"
     return response
@@ -96,8 +99,12 @@ async def backend(request: Request, method: str, path: str, **kwargs):
     return await call(request, method, f"{config.BACKEND_URL}{path}", **kwargs)
 
 
+def session_cookie(request: Request) -> str:
+    return WEBAPP_COOKIE if request.headers.get("x-telegram") == "1" else SESSION_COOKIE
+
+
 async def current_session(request: Request) -> Optional[int]:
-    token = request.cookies.get(SESSION_COOKIE)
+    token = request.cookies.get(session_cookie(request))
     if not token:
         return None
     try:
@@ -120,6 +127,13 @@ async def session_client(request: Request) -> int:
 
 def set_session(response: Response, token: str) -> None:
     response.set_cookie(SESSION_COOKIE, token, max_age=30 * 86400, httponly=True, secure=SECURE, samesite="lax")
+
+
+def set_webapp_session(response: Response, token: str) -> None:
+    # Во фрейме web.telegram.org cookie доходит только с SameSite=None. Partitioned привязывает её к Telegram,
+    # а от запросов с чужих сайтов защищает заголовок X-Cabinet
+    response.set_cookie(WEBAPP_COOKIE, token, max_age=30 * 86400, httponly=True, secure=SECURE,
+                        samesite="none" if SECURE else "lax", partitioned=SECURE)
 
 
 # ============================ Вход ============================
@@ -199,7 +213,7 @@ class NewPassword(BaseModel):
 async def set_password(data: NewPassword, request: Request, client_id: int = Depends(session_client)):
     limit(request, "password", 30)
     await backend(request, "POST", "/auth/password/set",
-                  json={**data.model_dump(), "client_id": client_id, "token": request.cookies[SESSION_COOKIE]})
+                  json={**data.model_dump(), "client_id": client_id, "token": request.cookies[session_cookie(request)]})
     return {"status": "ok"}
 
 
@@ -212,6 +226,24 @@ async def bot_enter(data: BotToken, request: Request, response: Response):
     limit(request, "bot", 30)
     result = await backend(request, "POST", "/auth/bot-link/consume", json={"token": data.token})
     set_session(response, result["token"])
+    return {"status": "ok"}
+
+
+class WebApp(BaseModel):
+    init_data: str
+
+
+@app.post("/api/auth/webapp")
+async def webapp_enter(data: WebApp, request: Request, response: Response):
+    limit(request, "webapp", 120)
+    try:
+        result = await backend(request, "POST", "/auth/webapp", allow=(401, 403), json={
+            "init_data": data.init_data, "token": request.cookies.get(WEBAPP_COOKIE)})
+    except HTTPException as e:
+        if e.status_code == 403:
+            raise HTTPException(403, "Доступ к сервису ограничен. Если это ошибка, напишите в поддержку.")
+        raise
+    set_webapp_session(response, result["token"])
     return {"status": "ok"}
 
 
@@ -385,4 +417,5 @@ if DIST.exists():
 
 @app.get("/{path:path}")
 async def spa(path: str):
-    return FileResponse(DIST / "index.html")
+    # Telegram долго держит страницу в кэше, а после обновления в ней старые имена файлов
+    return FileResponse(DIST / "index.html", headers={"Cache-Control": "no-cache"})

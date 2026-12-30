@@ -1,6 +1,6 @@
 from aiogram import Bot, Dispatcher
 from aiogram.fsm.storage.memory import MemoryStorage
-from aiogram.types import ReplyMarkupUnion
+from aiogram.types import MenuButtonWebApp, ReplyMarkupUnion, WebAppInfo
 
 import bot.handlers.start as start
 import bot.handlers.subscription as subscription
@@ -69,6 +69,14 @@ class BotManager:
         self.logger.info("Deleting webhook...")
 
         await self._bot.delete_webhook(drop_pending_updates=True)
+
+        # Кнопка рядом с полем ввода открывает кабинет внутри Telegram
+        if config.WEB_URL.startswith("https://"):
+            try:
+                await self._bot.set_chat_menu_button(
+                    menu_button=MenuButtonWebApp(text="Кабинет", web_app=WebAppInfo(url=config.WEB_URL)))
+            except Exception as e:
+                self.logger.error(f"Menu button error: {e}")
 
         self.logger.info("Starting polling...")
 

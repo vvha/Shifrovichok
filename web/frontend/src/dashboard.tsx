@@ -1,7 +1,9 @@
-import { useState } from "react";
+import { QRCodeSVG } from "qrcode.react";
+import { useEffect, useState } from "react";
 import { api, Config, Device, Me, Payment, Referrals, Tariff } from "./api";
 import { Mascot } from "./brand";
 import { Icon } from "./icons";
+import { inTelegram, openPage } from "./telegram";
 import { CopyField, ErrorText, useAction, useLoad } from "./ui";
 
 const date = (value: string) => new Date(value).toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit", year: "numeric" });
@@ -60,6 +62,26 @@ function Reissue({ reload }: { reload: () => void }) {
   );
 }
 
+function SubscriptionQr({ url }: { url: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button className="btn-secondary" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {open ? "Скрыть QR" : "Показать QR"}
+      </button>
+      {open && (
+        <div className="row space-y-3 text-center">
+          {/* Всегда тёмный на белом с полями: иначе камеры его не читают */}
+          <QRCodeSVG value={url} size={260} level="M" marginSize={4} title="QR-код подписки"
+                     bgColor="#ffffff" fgColor="#000000" className="mx-auto h-auto w-full max-w-65 rounded-2xl" />
+          <p className="text-sm">Отсканируйте код в VPN-приложении на другом устройстве.</p>
+          <p className="muted">Не показывайте его посторонним: по нему можно подключиться к вашей подписке.</p>
+        </div>
+      )}
+    </>
+  );
+}
+
 function Status({ me, reload }: { me: Me; reload: () => void }) {
   const { busy, error, run } = useAction();
   const sub = me.subscription;
@@ -95,6 +117,7 @@ function Status({ me, reload }: { me: Me; reload: () => void }) {
           <p className="muted">Скопируйте ссылку и добавьте её в VPN-приложение на своём устройстве.</p>
           {/* key: после перевыпуска кнопка снова пишет «Скопировать» */}
           <CopyField key={sub.url} value={sub.url} label="Ссылка на подписку" />
+          <SubscriptionQr url={sub.url} />
           {sub.isActive && <Reissue reload={reload} />}
         </>
       )}
@@ -163,10 +186,28 @@ export function Subscription({ me, config, reload }: { me: Me; config: Config; r
   const selected = tariffs.data?.find((t) => t.plan === plan) ?? tariffs.data?.[0];
   const discount = tariffs.data?.[0]?.discountPercent;
   const promoCode = tariffs.data?.[0]?.promoCode;
+  // Только в Telegram: оплата открыта отдельно, а кабинет ждёт. before - срок подписки до оплаты
+  const [payment, setPayment] = useState<{ type: string; before?: string; done?: boolean } | null>(null);
+  const waiting = payment?.type === "subscription" && !payment.done;
   const pay = (type: string, plan?: string) => run(async () => {
+    setPayment(null);
     const { url } = await api<{ url: string }>("/pay", "POST", { type, plan });
-    location.assign(url);
+    if (await openPage(url)) setPayment({ type, before: sub?.expireAt });
   });
+  useEffect(() => {
+    if (!waiting) return;
+    const started = Date.now();
+    const timer = setInterval(() => {
+      if (Date.now() - started > 15 * 60_000) clearInterval(timer);
+      else if (document.visibilityState === "visible") reload();
+    }, 10_000);
+    return () => clearInterval(timer);
+  }, [waiting, reload]);
+  useEffect(() => {
+    if (!waiting || !sub || sub.expireAt === payment?.before) return;
+    setPayment({ ...payment!, done: true });
+    tariffs.reload();
+  }, [waiting, sub, payment, tariffs]);
 
   return (
     // Порядок на телефоне: статус, оплата, промокод. На широком экране промокод встаёт под статус
@@ -199,6 +240,15 @@ export function Subscription({ me, config, reload }: { me: Me; config: Config; r
         </fieldset>
         {/* Над кнопкой: под ней на телефоне сообщение уходит под нижнюю панель */}
         <ErrorText error={error || tariffs.error} />
+        {payment && (
+          <p className="row text-sm" role="status">
+            {payment.done
+              ? "Готово: подписка продлена."
+              : payment.type === "subscription"
+                ? "Оплатите на открывшейся странице и вернитесь сюда. Подписка обновится сама."
+                : "Оплатите на открывшейся странице. Трафик сбросится сам после оплаты."}
+          </p>
+        )}
         {selected && (
           <button className="btn" disabled={busy} onClick={() => pay("subscription", selected.plan)}>
             Оплатить {selected.discountPrice ?? selected.price}&nbsp;₽
@@ -372,9 +422,12 @@ export function Account({ me, config, reload, onLogout }: { me: Me; config: Conf
           <div className="row"><dt className="muted">Email</dt><dd className="break-all">{me.email ?? "Не привязан"}</dd></div>
         </dl>
         {!me.tgId && <TelegramButton config={config} />}
-        <button className="btn-secondary" disabled={busy} onClick={() => run(async () => { await api("/auth/logout", "POST"); onLogout(); })}>
-          Выйти
-        </button>
+        {/* Внутри Telegram вход автоматический, выходить некуда */}
+        {!inTelegram && (
+          <button className="btn-secondary" disabled={busy} onClick={() => run(async () => { await api("/auth/logout", "POST"); onLogout(); })}>
+            Выйти
+          </button>
+        )}
         <ErrorText error={error} />
       </section>
       <section className="panel">

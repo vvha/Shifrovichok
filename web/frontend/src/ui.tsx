@@ -30,12 +30,28 @@ export function useAction() {
   return { busy, error, run };
 }
 
+/** Во фрейме веб-версии Telegram новый способ копирования может быть запрещён, тогда копируем по-старому. */
+async function copy(value: string) {
+  try {
+    await navigator.clipboard.writeText(value);
+    return true;
+  } catch {
+    const field = document.createElement("textarea");
+    field.value = value;
+    document.body.append(field);
+    field.select();
+    const done = document.execCommand("copy");
+    field.remove();
+    return done;
+  }
+}
+
 export function CopyField({ value, label }: { value: string; label: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <div className="space-y-2">
       <input className="input" readOnly value={value} aria-label={label} onFocus={(e) => e.target.select()} />
-      <button className="btn-secondary" onClick={() => navigator.clipboard.writeText(value).then(() => setCopied(true))}>
+      <button className="btn-secondary" onClick={() => copy(value).then(setCopied)}>
         {copied ? "Скопировано" : "Скопировать"}
       </button>
     </div>

@@ -2,10 +2,14 @@ export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
 
+// По заголовку сервер отличает сессию Mini App от сессии браузера
+const mode: Record<string, string> = {};
+export const useTelegramSession = () => { mode["X-Telegram"] = "1"; };
+
 export async function api<T = unknown>(path: string, method = "GET", body?: unknown): Promise<T> {
   const response = await fetch(`/api${path}`, {
     method,
-    headers: { "X-Cabinet": "1", ...(body ? { "Content-Type": "application/json" } : {}) },
+    headers: { "X-Cabinet": "1", ...mode, ...(body ? { "Content-Type": "application/json" } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   });
   const data = await response.json().catch(() => ({}));

@@ -30,6 +30,7 @@ class TEXT:
     BUTTON_REFERRAL_LINK = "🔗 Реферальная ссылка"
     BUTTON_REFERRAL_TERMS = "📋 Условия"
     BUTTON_CABINET = "👤 Личный кабинет"
+    BUTTON_CABINET_BROWSER = "🌐 Открыть в браузере"
     BUTTON_PROMO = "🎟 Промокод"
 
     BUTTON_BACK = "🔙 Назад в главное меню"
@@ -54,7 +55,7 @@ class TEXT:
 class KeyboardManager:
 
     @staticmethod
-    def main_keyboard(is_admin=False, has_sub=True):
+    def main_keyboard(is_admin=False, has_sub=True, private=True):
         sub_row = [InlineKeyboardButton(text=TEXT.BUTTON_SUBSCIPTION, callback_data="my_subscription", style="success")]
         if not has_sub:
             sub_row.append(InlineKeyboardButton(text=TEXT.BUTTON_TRIAL, callback_data="trial", style="success"))
@@ -66,7 +67,11 @@ class KeyboardManager:
                 InlineKeyboardButton(text=TEXT.BUTTON_PROMO, callback_data="promo", style="success")],
                 [InlineKeyboardButton(text=TEXT.BUTTON_PROXIES, callback_data="tg_proxy", style="danger")]
             ]
-        if config.WEB_URL:
+        # Кнопки Mini App Telegram принимает только в личных чатах и только с https
+        if config.WEB_URL.startswith("https://") and private:
+            kb_arr.insert(-1, [InlineKeyboardButton(text=TEXT.BUTTON_CABINET, web_app=WebAppInfo(url=config.WEB_URL), style="primary")])
+            kb_arr.insert(-1, [InlineKeyboardButton(text=TEXT.BUTTON_CABINET_BROWSER, callback_data="cabinet")])
+        elif config.WEB_URL:
             kb_arr.insert(-1, [InlineKeyboardButton(text=TEXT.BUTTON_CABINET, callback_data="cabinet", style="primary")])
         if is_admin:
             kb_arr.append([InlineKeyboardButton(text=TEXT.ADMIN_PANEL, callback_data="admin_panel")])

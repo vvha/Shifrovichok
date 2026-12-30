@@ -119,7 +119,7 @@ export function Login({ config, onDone }: { config: Config; onDone: () => void }
         )}
         {!config.email && <p className="muted">Забыли пароль? Если прикреплён Telegram, войдите через него и задайте новый.</p>}
         {config.botUrl && (
-          <p className="muted">Уже пользуетесь ботом? <a className="link" href={config.botUrl}>Откройте его</a> и нажмите «Личный кабинет».</p>
+          <p className="muted">Уже пользуетесь ботом? <a className="link" href={config.botUrl}>Откройте его</a> и нажмите «Открыть в браузере».</p>
         )}
       </div>
     </div>
