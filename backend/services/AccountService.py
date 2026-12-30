@@ -236,6 +236,25 @@ class AccountService:
             raise AccountConflict("Эта почта уже занята")
         return client_id
 
+    async def change_email(self, client_id: int, email: str, password: str | None) -> None:
+        """Меняет почту для входа. Письмом адрес не подтверждаем, поэтому он считается непроверенным."""
+        async with self._sessions() as s:
+            client = await s.get(Clients, client_id)
+        if client.email is None:
+            raise AccountConflict("Сначала задайте почту и пароль")
+        # Пароль проверяем первым: без него нельзя узнать, занят ли чужой адрес
+        if client.password_hash:
+            await self.login(client.email, password or "")
+        if client.email == email:
+            raise AccountConflict("Это и есть ваша текущая почта")
+        try:
+            async with self._sessions() as s:
+                await s.execute(update(Clients).where(Clients.id == client_id)
+                                .values(email=email, email_verified=False))
+                await s.commit()
+        except IntegrityError:
+            raise AccountConflict("Эта почта уже занята другим аккаунтом")
+
     async def drop_other_sessions(self, client_id: int, keep_token: str) -> None:
         async with self._sessions() as s:
             await s.execute(delete(WebSession).where(

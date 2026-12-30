@@ -406,6 +406,7 @@ export function Referral({ config }: { config: Config }) {
 function PasswordSettings({ me, reload }: { me: Me; reload: () => void }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [repeat, setRepeat] = useState("");
   const [oldPassword, setOldPassword] = useState("");
   const [saved, setSaved] = useState(false);
   const { busy, error, run } = useAction();
@@ -416,8 +417,9 @@ function PasswordSettings({ me, reload }: { me: Me; reload: () => void }) {
       event.preventDefault();
       setSaved(false);
       run(async () => {
+        if (password !== repeat) throw new Error("Пароли не совпадают");
         await api("/auth/password", "POST", { password, email: me.email ? null : email, old_password: needOld ? oldPassword : null });
-        setPassword(""); setOldPassword(""); setSaved(true); reload();
+        setPassword(""); setRepeat(""); setOldPassword(""); setSaved(true); reload();
       });
     }}>
       <h2 className="title">{!me.email ? "Вход по email и паролю" : me.hasPassword ? "Сменить пароль" : "Задать пароль"}</h2>
@@ -431,9 +433,12 @@ function PasswordSettings({ me, reload }: { me: Me; reload: () => void }) {
       )}
       <input className="input" type="password" required minLength={8} maxLength={128} placeholder="Новый пароль (от 8 символов)"
              aria-label="Новый пароль" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
-      <button className="btn-secondary" disabled={busy}>Сохранить</button>
-      {saved && <p className="muted" role="status">Сохранено</p>}
+      <input className="input" type="password" required maxLength={128} placeholder="Повторите новый пароль"
+             aria-label="Повторите новый пароль" autoComplete="new-password" value={repeat} onChange={(e) => setRepeat(e.target.value)} />
+      {/* Над кнопкой: под ней на телефоне сообщение уходит под нижнюю панель */}
       <ErrorText error={error} />
+      {saved && <p className="muted" role="status">Сохранено</p>}
+      <button className="btn-secondary" disabled={busy}>Сохранить</button>
     </form>
   );
 }
@@ -469,6 +474,50 @@ function Support({ config }: { config: Config }) {
   );
 }
 
+function EmailRow({ me, reload }: { me: Me; reload: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [saved, setSaved] = useState(false);
+  const { busy, error, setError, run } = useAction();
+  const close = () => { setOpen(false); setEmail(""); setPassword(""); setError(""); };
+
+  return (
+    <div className="row space-y-3">
+      <div className="flex items-center justify-between gap-3">
+        <dl className="min-w-0">
+          <dt className="muted">Email</dt>
+          <dd className="break-all">{me.email ?? "Не привязан"}</dd>
+        </dl>
+        {me.email && !open && (
+          <button className="link min-h-11 text-sm" onClick={() => { setSaved(false); setOpen(true); }}>Изменить</button>
+        )}
+      </div>
+      {open && (
+        <form className="space-y-3" onSubmit={(event) => {
+          event.preventDefault();
+          run(async () => {
+            await api("/auth/email/change", "POST", { email, password: me.hasPassword ? password : null });
+            close(); setSaved(true); reload();
+          });
+        }}>
+          <input className="input" type="email" required autoFocus maxLength={254} placeholder="Новая почта" aria-label="Новая почта"
+                 autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+          {me.hasPassword && (
+            <input className="input" type="password" required maxLength={128} placeholder="Пароль от кабинета" aria-label="Пароль от кабинета"
+                   autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          )}
+          <p className="muted">Проверьте адрес: письмо для подтверждения мы не отправляем, а входить нужно будет с ним.</p>
+          <ErrorText error={error} />
+          <button className="btn-secondary" disabled={busy}>Сменить почту</button>
+          <button type="button" className="btn-secondary" disabled={busy} onClick={close}>Отмена</button>
+        </form>
+      )}
+      {saved && <p className="muted" role="status">Почта изменена. Теперь входите с ней.</p>}
+    </div>
+  );
+}
+
 export function Account({ me, config, reload, onLogout }: { me: Me; config: Config; reload: () => void; onLogout: () => void }) {
   const { busy, error, run } = useAction();
   return (
@@ -476,10 +525,10 @@ export function Account({ me, config, reload, onLogout }: { me: Me; config: Conf
     <div className="grid grid-cols-1 gap-6 xl:grid-cols-2 xl:grid-rows-[auto_1fr] xl:items-start">
       <section className="panel space-y-4">
         <h2 className="title">Аккаунт</h2>
-        <dl className="space-y-2">
-          <div className="row"><dt className="muted">Telegram</dt><dd>{me.tgId ? `Прикреплён, ID ${me.tgId}` : "Не прикреплён"}</dd></div>
-          <div className="row"><dt className="muted">Email</dt><dd className="break-all">{me.email ?? "Не привязан"}</dd></div>
-        </dl>
+        <div className="space-y-2">
+          <dl className="row"><dt className="muted">Telegram</dt><dd>{me.tgId ? `Прикреплён, ID ${me.tgId}` : "Не прикреплён"}</dd></dl>
+          <EmailRow me={me} reload={reload} />
+        </div>
         {!me.tgId && <TelegramButton config={config} />}
         {/* Внутри Telegram вход автоматический, выходить некуда */}
         {!inTelegram && (

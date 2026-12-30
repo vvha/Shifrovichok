@@ -219,6 +219,19 @@ async def set_password(data: NewPassword, request: Request, client_id: int = Dep
     return {"status": "ok"}
 
 
+class EmailChange(BaseModel):
+    email: str
+    password: Optional[str] = None
+
+
+@app.post("/api/auth/email/change")
+async def email_change(data: EmailChange, request: Request, client_id: int = Depends(session_client)):
+    limit(request, "email_change", 20)
+    await backend(request, "POST", "/auth/email/change",
+                  json={**data.model_dump(), "client_id": client_id, "token": request.cookies[session_cookie(request)]})
+    return {"status": "ok"}
+
+
 class BotToken(BaseModel):
     token: str
 

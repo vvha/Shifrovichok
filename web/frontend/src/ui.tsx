@@ -27,7 +27,7 @@ export function useAction() {
     setError("");
     try { await action(); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   };
-  return { busy, error, run };
+  return { busy, error, setError, run };
 }
 
 /** Во фрейме веб-версии Telegram новый способ копирования может быть запрещён, тогда копируем по-старому. */

@@ -50,6 +50,13 @@ class PasswordSet(BaseModel):
     old_password: Optional[str] = Field(default=None, max_length=128)
 
 
+class EmailChange(BaseModel):
+    client_id: int
+    token: str  # текущая сессия: остальные после смены почты закрываются
+    email: str
+    password: Optional[str] = Field(default=None, max_length=128)
+
+
 class TelegramAuth(BaseModel):
     tg_id: int
     client_id: Optional[int] = None
@@ -150,6 +157,20 @@ async def password_set(data: PasswordSet, request: Request):
         raise HTTPException(status_code=409, detail=str(e))
     await service(request).drop_other_sessions(client_id, data.token)
     return {"client_id": client_id}
+
+
+@router.post("/auth/email/change")
+async def email_change(data: EmailChange, request: Request):
+    try:
+        await service(request).change_email(data.client_id, normalize_email(data.email), data.password)
+    except TooManyRequests:
+        raise HTTPException(status_code=429, detail="Слишком много попыток. Подождите 15 минут.")
+    except WrongPassword:
+        raise HTTPException(status_code=400, detail="Неверный пароль")
+    except AccountConflict as e:
+        raise HTTPException(status_code=409, detail=str(e))
+    await service(request).drop_other_sessions(data.client_id, data.token)
+    return {"status": "ok"}
 
 
 def check_blacklist(request: Request, tg_id: int) -> None:
