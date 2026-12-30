@@ -2,48 +2,18 @@
 @import "@fontsource-variable/nunito";
 @import "@fontsource-variable/unbounded";
 
-/* Палитра снята с маскота: голубой фон, жёлтый корпус замочка, тёмный контур, кремовый кант наклейки. */
+/* Кабинет всегда тёмный. Жёлтый корпус замочка - для главного на экране и кнопок действия,
+   голубой - для дужки и значков, остальное держится на глубине тёмно-синего. */
 :root {
-  color-scheme: light dark;
-  --page: #00b2db;
-  --on-page: #002841;
-  --panel: #fffdf7;
-  --text: #002841;
-  --soft: #4a6378;
-  --line: #002841;
-  --rim: #fef8e8;
-  --field: #ffffff;
-  --tint: #e6f7fc;
-  --focus: #002841;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --page: #04182b;
-    --on-page: #fef8e8;
-    --panel: #0d2a45;
-    --text: #f4f8fc;
-    --soft: #a9c0d6;
-    --line: #010c17;
-    --rim: #315a7d;
-    --field: #081f35;
-    --tint: #143a5c;
-    --focus: #ffd200;
-  }
-}
-/* В Telegram своя тема, она может не совпадать с темой телефона. Цвета те же, что выше */
-:root[data-theme="light"] { color-scheme: light; }
-:root[data-theme="dark"] {
   color-scheme: dark;
-  --page: #04182b;
-  --on-page: #fef8e8;
-  --panel: #0d2a45;
+  --page: #061a2e;
+  --rail: #0c2640;
+  --panel: #0f2f4e;
+  --well: #0a233d;
   --text: #f4f8fc;
   --soft: #a9c0d6;
-  --line: #010c17;
-  --rim: #315a7d;
-  --field: #081f35;
-  --tint: #143a5c;
-  --focus: #ffd200;
+  /* Поля и строки лежат на странице, внутри панели они темнее неё */
+  --field: var(--panel);
 }
 
 /* Невысокие ноутбучные экраны: первый экран входа должен помещаться целиком */
@@ -53,44 +23,51 @@
   --font-sans: "Nunito Variable", ui-rounded, system-ui, sans-serif;
   --font-display: "Unbounded Variable", "Nunito Variable", system-ui, sans-serif;
   --color-page: var(--page);
-  --color-on-page: var(--on-page);
+  --color-rail: var(--rail);
   --color-panel: var(--panel);
+  --color-well: var(--well);
   --color-text: var(--text);
   --color-soft: var(--soft);
-  --color-line: var(--line);
-  --color-rim: var(--rim);
-  --color-tint: var(--tint);
+  --color-raised: #1d4a70;
+  --color-track: #163c5e;
   --color-ink: #002841;
   --color-sun: #ffd200;
+  --color-sky: #00b2db;
+  --color-sky-light: #5fd6f2;
   --color-cheek: #ff3a44;
 }
 
 @layer base {
-  body { @apply bg-page font-sans text-base font-semibold text-on-page antialiased;
+  html { @apply bg-page; }
+  body { @apply font-sans text-base font-semibold text-text antialiased;
     /* Вырез экрана и кнопки Telegram в полноэкранном режиме */
     padding-top: calc(var(--tg-safe-area-inset-top, 0px) + var(--tg-content-safe-area-inset-top, 0px)); }
   h1, h2 { @apply font-display font-bold; text-wrap: balance; }
   h3 { @apply text-base font-extrabold; }
   /* Под открытым окном страница не прокручивается пальцем. На компьютере не трогаем: исчезнувшая полоса сдвинула бы её */
-  @media (width < 64rem) { html:has(dialog[open]) { overflow: hidden; } }
-  :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  @media (width < 64rem) {
+    html:has(dialog[open]) { overflow: hidden; }
+    /* Поле, выбранное с клавиатуры, не должно оказаться под нижним меню */
+    html { scroll-padding-bottom: 6.5rem; }
+  }
+  :focus-visible { outline: 3px solid var(--color-text); outline-offset: 2px; }
 }
 
 @layer components {
-  /* Обычная панель: тёмный контур, как у деталей маскота */
-  .panel, .sticker { @apply rounded-3xl border-[2.5px] border-line bg-panel p-5 text-text sm:p-6; }
-  /* Наклейка с кантом: только для главного блока экрана */
-  .sticker { box-shadow: 0 0 0 6px var(--rim), 0 12px 0 6px rgb(0 40 65 / 0.18); }
-  .title { @apply text-lg leading-snug; }
+  .panel { --field: var(--well); @apply rounded-4xl bg-panel p-5 text-text sm:p-7; }
+  .title { @apply text-xl leading-snug font-extrabold; }
 
-  /* Кнопки с "толщиной": нажимаются вниз */
-  .btn, .btn-secondary, .btn-telegram { @apply flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border-[2.5px] border-line px-4 py-2 text-center font-extrabold shadow-[0_4px_0_var(--line)] transition-[translate,box-shadow] duration-75 active:translate-y-1 active:shadow-none disabled:cursor-default disabled:opacity-55 disabled:active:translate-y-0 disabled:active:shadow-[0_4px_0_var(--line)]; }
-  .btn { @apply bg-sun text-ink enabled:hover:bg-[#ffdd3d]; }
-  .btn-secondary { @apply bg-panel text-text enabled:hover:bg-tint; }
-  .btn-telegram { @apply bg-[#0a6fa8] text-white hover:bg-[#085f91]; }
+  .btn, .btn-secondary, .btn-telegram { @apply flex min-h-13 w-full cursor-pointer items-center justify-center gap-2 rounded-full px-6 py-2 text-center font-black transition-[background-color,scale] duration-100 active:scale-98 disabled:cursor-default disabled:opacity-55 disabled:active:scale-100; }
+  .btn { @apply bg-sun text-lg text-ink hover:not-disabled:bg-[#ffe05c]; }
+  .btn-secondary { @apply bg-raised text-text hover:not-disabled:bg-[#28608f]; }
+  .btn-telegram { @apply bg-[#0a6fa8] text-white hover:bg-[#0a78b5]; }
+  /* Плитка со значком: второстепенные действия стоят в ряд, а не столбиком */
+  .tile { @apply flex min-h-22 min-w-0 cursor-pointer flex-col items-center justify-center gap-2 rounded-3xl bg-panel px-2 py-3 text-center leading-tight font-extrabold text-text transition-colors hover:bg-raised; }
+  .tile svg { @apply size-7 text-sky-light; }
 
-  .input { @apply min-h-12 w-full rounded-2xl border-[2.5px] border-line bg-(--field) px-4 py-2 text-base font-semibold text-text placeholder:text-soft disabled:opacity-60; }
+  .input { @apply min-h-12 w-full min-w-0 rounded-3xl bg-(--field) px-5 py-2 text-base font-semibold text-text placeholder:text-soft disabled:opacity-60; }
   .muted { @apply text-sm text-soft; }
-  .link { @apply cursor-pointer underline decoration-2 underline-offset-4; }
-  .row { @apply rounded-2xl bg-tint px-4 py-3; }
+  .link { @apply cursor-pointer font-extrabold underline decoration-2 underline-offset-4; }
+  .row { @apply rounded-3xl bg-(--field) px-5 py-3; }
+  .row .input { @apply bg-page; }
 }

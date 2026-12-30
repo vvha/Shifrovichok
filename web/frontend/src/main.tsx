@@ -70,15 +70,15 @@ function App() {
 
   if (config.data && me && !blocked && path !== "/enter") {
     return (
-      <div className="mx-auto max-w-xl px-4 pt-4 pb-32 lg:grid lg:max-w-6xl lg:grid-cols-[15rem_minmax(0,1fr)] lg:items-start lg:gap-8 lg:p-8">
-        <div className="lg:sticky lg:top-8">
-          <Wordmark className="mb-6 lg:mb-4" />
+      <div className="lg:flex lg:items-start">
+        <div className="px-4 pt-4 lg:sticky lg:top-0 lg:flex lg:h-dvh lg:w-30 lg:shrink-0 lg:flex-col lg:items-center lg:gap-6 lg:overflow-y-auto lg:bg-rail lg:px-2 lg:py-6">
+          <Wordmark compact />
           <nav aria-label="Разделы кабинета"
-               className="fixed inset-x-0 bottom-0 z-10 grid grid-cols-5 border-t-[2.5px] border-line bg-panel px-1 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom),var(--tg-safe-area-inset-bottom,0px))] text-text lg:static lg:flex lg:flex-col lg:gap-1 lg:rounded-3xl lg:border-[2.5px] lg:p-3">
+               className="fixed inset-x-0 bottom-0 z-10 grid grid-cols-5 bg-rail px-1 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom),var(--tg-safe-area-inset-bottom,0px))] lg:static lg:flex lg:flex-col lg:gap-4 lg:p-0">
             {(Object.keys(TABS) as Tab[]).map((key) => (
               <button key={key} onClick={() => { setTab(key); scrollTo(0, 0); }} aria-current={tab === key ? "page" : undefined}
-                      className="group flex min-w-0 cursor-pointer flex-col items-center gap-0.5 rounded-2xl text-[0.7rem] font-extrabold lg:flex-row lg:gap-3 lg:border-[2.5px] lg:border-transparent lg:px-3 lg:py-2 lg:text-base lg:hover:bg-tint lg:aria-[current]:border-line lg:aria-[current]:bg-sun lg:aria-[current]:text-ink">
-                <span className="rounded-full border-2 border-transparent px-3 py-0.5 group-aria-[current]:border-line group-aria-[current]:bg-sun group-aria-[current]:text-ink lg:!border-0 lg:!bg-transparent lg:!p-0">
+                      className="group flex min-h-12 min-w-0 cursor-pointer flex-col items-center gap-1 rounded-2xl text-[0.7rem] font-extrabold text-soft hover:text-text aria-[current]:text-sun lg:text-[0.82rem]">
+                <span className="rounded-full px-3.5 py-1 text-text group-aria-[current]:bg-sun group-aria-[current]:text-ink lg:px-5 lg:py-1.5">
                   <Icon name={key} />
                 </span>
                 {TABS[key]}
@@ -86,7 +86,7 @@ function App() {
             ))}
           </nav>
         </div>
-        <main className="space-y-6">
+        <main className="mx-auto w-full max-w-xl min-w-0 space-y-6 px-4 pt-6 pb-32 lg:max-w-5xl lg:px-10 lg:py-12">
           {banner}
           {!me.tgId && tab !== "account" && tab !== "referral" && (
             <div className="panel flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -116,7 +116,7 @@ function App() {
   );
   if (blocked) {
     content = (
-      <div className="sticker mx-auto w-full max-w-md space-y-4 text-center">
+      <div className="panel mx-auto w-full max-w-md space-y-4 text-center">
         <Mascot className="mx-auto h-auto w-32" />
         <p role="alert">{blocked}</p>
         {!inTelegram && (
@@ -128,7 +128,7 @@ function App() {
     );
   } else if (inTelegram && me === null) {
     content = (
-      <div className="sticker mx-auto w-full max-w-md space-y-4 text-center">
+      <div className="panel mx-auto w-full max-w-md space-y-4 text-center">
         <Mascot className="mx-auto h-auto w-32" />
         <h2 className="title">Не получилось войти</h2>
         <p>Закройте кабинет и откройте его из бота ещё раз. Если не поможет, нажмите в боте «Открыть в браузере».</p>

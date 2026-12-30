@@ -101,14 +101,14 @@ export function Login({ config, onDone }: { config: Config; onDone: () => void }
         <ul className="order-3 w-full max-w-md space-y-2 lg:mt-6 lg:text-lg short:mt-4 short:space-y-1 short:text-base">
           {facts.map((fact) => (
             <li key={fact} className="flex items-start gap-3">
-              <span className="mt-1.5 size-3.5 shrink-0 rounded-full border-2 border-line bg-sun" />
+              <span className="mt-1.5 size-3.5 shrink-0 rounded-full bg-sun" />
               {fact}
             </li>
           ))}
         </ul>
       </section>
 
-      <div className="sticker order-2 w-full max-w-md space-y-4">
+      <div className="panel order-2 w-full max-w-md space-y-4">
         <h2 className="title">Вход и регистрация</h2>
         {config.telegram && <a className="btn-telegram" href="/api/auth/telegram/start">Войти через Telegram</a>}
         {byCode ? <EmailForm onDone={onDone} /> : <PasswordForm onDone={onDone} />}
@@ -131,7 +131,7 @@ export function EnterFromBot({ onDone }: { onDone: () => void }) {
   const [token] = useState(() => new URLSearchParams(location.hash.slice(1)).get("token") ?? "");
   const { busy, error, run } = useAction();
   return (
-    <div className="sticker mx-auto w-full max-w-md space-y-4 text-center">
+    <div className="panel mx-auto w-full max-w-md space-y-4 text-center">
       <Mascot className="mx-auto h-auto w-32" />
       <p>Нажмите кнопку, чтобы войти в кабинет.</p>
       <button className="btn" disabled={busy || !token} onClick={() => run(async () => {
