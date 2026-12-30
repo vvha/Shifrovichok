@@ -1,6 +1,7 @@
 import { QRCodeSVG } from "qrcode.react";
 import { useEffect, useRef, useState } from "react";
 import { api, Config, Device, Me, Payment, Referrals, Tariff } from "./api";
+import { Mascot } from "./brand";
 import { Icon } from "./icons";
 import { inTelegram, openOutside, openPage } from "./telegram";
 import { ConfirmDialog, copy, CopyField, ErrorText, useAction, useLoad } from "./ui";
@@ -37,7 +38,7 @@ function ResetTraffic({ disabled, pay }: { disabled: boolean; pay: () => Promise
   const price = data?.price;
   return (
     <>
-      <button className="link min-h-11 text-sm" disabled={disabled} onClick={() => setConfirming(true)}>Сбросить лимит трафика</button>
+      <button className="link min-h-11" disabled={disabled} onClick={() => setConfirming(true)}>Сбросить лимит трафика</button>
       {confirming && (
         <ConfirmDialog title={price ? `Сбросить трафик за ${price}\u00a0₽?` : "Сбросить трафик?"}
                        confirm={busy ? "Открываем оплату…" : "Перейти к оплате"}
@@ -68,6 +69,8 @@ const OPENED = "M92 290V148a118 118 0 0 1 236 0V196";
 function Lock({ sub }: { sub: Me["subscription"] }) {
   const state = stateOf(sub);
   const active = state === "active";
+  const closed = active || state === "blocked";
+  const shackle = closed ? CLOSED : OPENED;
   const left = active ? (new Date(sub!.expireAt).getTime() - Date.now()) / 86_400_000 : 0;
   const [count, unit] = plural(Math.ceil(left), "день", "дня", "дней").split(" ");
   // «180» и «3650» при том же размере не поместились бы в корпус
@@ -76,13 +79,19 @@ function Lock({ sub }: { sub: Me["subscription"] }) {
   const dash = left >= FULL_DAYS ? 100 : 7 + (left / FULL_DAYS) * 86;
 
   return (
-    <section className="mx-auto w-full max-w-72 lg:max-w-96">
-      <svg viewBox="0 0 420 290" aria-hidden="true" className="-mb-8 block h-auto w-full lg:-mb-10" fill="none" strokeWidth="52">
-        <path d={active || state === "blocked" ? CLOSED : OPENED} strokeLinecap={active ? "butt" : "round"}
-              className={state === "blocked" ? "stroke-cheek" : active ? "stroke-track" : "stroke-[#2b567d]"} />
-        {active && <path d={CLOSED} pathLength="100" strokeDasharray={`${dash} 100`} strokeLinecap={dash < 100 ? "round" : "butt"} className="stroke-sky" />}
-      </svg>
-      <div className={`relative flex flex-col items-center gap-3 rounded-[2.75rem] px-4 py-7 text-center lg:rounded-[3.75rem] lg:px-8 lg:py-10 ${active ? "bg-sun text-ink" : "bg-panel"}`}>
+    <section className="mx-auto w-full max-w-75 lg:max-w-100">
+      <div className="relative -mb-8 lg:-mb-10">
+        <svg viewBox="0 -10 420 300" aria-hidden="true" className="block h-auto w-full" fill="none" strokeWidth="52">
+          {/* Кремовый кант, как у наклейки */}
+          <path d={shackle} strokeWidth="72" strokeLinecap={closed ? "butt" : "round"} className="stroke-cream" />
+          <path d={shackle} strokeLinecap={closed ? "butt" : "round"}
+                className={state === "blocked" ? "stroke-cheek" : active ? "stroke-track" : "stroke-[#2b567d]"} />
+          {active && <path d={CLOSED} pathLength="100" strokeDasharray={`${dash} 100`} strokeLinecap={dash < 100 ? "round" : "butt"} className="stroke-sky" />}
+        </svg>
+        {/* Выглядывает из-за корпуса */}
+        <Mascot className="absolute top-[38%] left-[32%] h-auto w-[36%]" />
+      </div>
+      <div className={`relative flex flex-col items-center gap-3 rounded-[2.875rem] border-6 border-cream px-2.5 py-6 text-center lg:rounded-[3.75rem] lg:border-7 lg:px-6 lg:py-8 ${active ? "bg-sun text-ink" : "bg-panel"}`}>
         <h2 className={active ? "font-sans text-base font-black lg:text-lg" : "text-xl leading-snug font-extrabold lg:text-2xl"}>{HEADING[state]}</h2>
         {active && (
           <p className="flex items-baseline justify-center gap-2.5 font-display leading-[0.9] font-black">
@@ -100,33 +109,23 @@ function Lock({ sub }: { sub: Me["subscription"] }) {
   );
 }
 
-function Actions({ sub, reload }: { sub: NonNullable<Me["subscription"]>; reload: () => void }) {
-  const { busy, error, run } = useAction();
+function Actions({ sub }: { sub: NonNullable<Me["subscription"]> }) {
   const [qr, setQr] = useState(false);
-  const [confirming, setConfirming] = useState(false);
-  const [done, setDone] = useState<"" | "all" | "devices-left">("");
   const box = useRef<HTMLDivElement>(null);
   // На телефоне код раскрывается ниже экрана: прокручиваем к нему
   useEffect(() => { if (qr) box.current?.scrollIntoView({ block: "nearest" }); }, [qr]);
 
   return (
-    <section className="space-y-3">
-      {/* Страница подписки Remnawave: там приложения и инструкции для каждой системы */}
-      {stateOf(sub) === "active" && (
-        <a className="btn min-h-14 lg:min-h-16" href={sub.url} target="_blank" rel="noopener noreferrer" onClick={openOutside}>Подключить устройство</a>
-      )}
-      <div className={`grid gap-2 sm:gap-3 ${sub.isActive ? "grid-cols-2" : "grid-cols-1"}`}>
-        <button className="tile" aria-expanded={qr} onClick={() => setQr(!qr)}><Icon name="qr" />{qr ? "Скрыть QR" : "Показать QR"}</button>
-        {sub.isActive && (
-          <button className="tile" aria-label="Перевыпустить ссылку" onClick={() => setConfirming(true)}><Icon name="refresh" />Перевыпустить</button>
+    <section className="space-y-5">
+      <div className="flex flex-col gap-4 sm:flex-row sm:gap-3.5">
+        {/* Страница подписки Remnawave: там приложения и инструкции для каждой системы */}
+        {stateOf(sub) === "active" && (
+          <a className="btn min-h-14 sm:flex-1" href={sub.url} target="_blank" rel="noopener noreferrer" onClick={openOutside}>Подключить устройство</a>
         )}
+        <button className="btn-light sm:min-h-14 sm:w-auto sm:px-7 sm:text-lg lg:px-5 xl:px-7" aria-expanded={qr} onClick={() => setQr(!qr)}>
+          {qr ? "Скрыть QR" : "Показать QR"}
+        </button>
       </div>
-      {done && (
-        <p className="row text-sm" role="status">
-          Ссылка перевыпущена. Добавьте новую в приложении на всех устройствах.
-          {done === "devices-left" && " Список устройств очистить не получилось: удалите лишние в разделе «Устройства»."}
-        </p>
-      )}
       {qr && (
         <div ref={box} className="panel scroll-mb-4 space-y-3 text-center">
           {/* Всегда тёмный на белом с полями: иначе камеры его не читают */}
@@ -135,6 +134,26 @@ function Actions({ sub, reload }: { sub: NonNullable<Me["subscription"]>; reload
           <p className="text-sm">Отсканируйте код в VPN-приложении на другом устройстве.</p>
           <p className="muted">Не показывайте код посторонним: по нему можно подключиться к вашей подписке.</p>
         </div>
+      )}
+    </section>
+  );
+}
+
+function SubscriptionLink({ sub, reload }: { sub: NonNullable<Me["subscription"]>; reload: () => void }) {
+  const { busy, error, run } = useAction();
+  const [confirming, setConfirming] = useState(false);
+  const [done, setDone] = useState<"" | "all" | "devices-left">("");
+  return (
+    <section className="panel space-y-3 sm:p-5 xl:p-6">
+      <h2 className="title text-[1.0625rem] xl:text-lg">Ссылка на подписку</h2>
+      {/* key: после перевыпуска кнопка снова пишет «Скопировать» */}
+      <CopyField key={sub.url} value={sub.url} label="Ссылка на подписку" />
+      {sub.isActive && <button className="link -mb-2 min-h-11" onClick={() => setConfirming(true)}>Перевыпустить ссылку</button>}
+      {done && (
+        <p className="row text-sm" role="status">
+          Ссылка перевыпущена. Добавьте новую в приложении на всех устройствах.
+          {done === "devices-left" && " Список устройств очистить не получилось: удалите лишние в разделе «Устройства»."}
+        </p>
       )}
       {confirming && (
         <ConfirmDialog title="Перевыпустить ссылку?" confirm={busy ? "Перевыпускаем…" : "Да, перевыпустить"}
@@ -159,7 +178,7 @@ function Trial({ me, reload }: { me: Me; reload: () => void }) {
   return (
     <section className="space-y-3">
       {me.trial === "available" ? (
-        <button className="btn min-h-14 lg:min-h-16" disabled={busy} onClick={() => run(async () => { await api("/trial", "POST"); reload(); })}>
+        <button className="btn min-h-14" disabled={busy} onClick={() => run(async () => { await api("/trial", "POST"); reload(); })}>
           Активировать пробный период (3&nbsp;дня)
         </button>
       ) : (
@@ -190,17 +209,17 @@ function Promo({ me, onApplied }: { me: Me; onApplied: () => void }) {
   };
 
   return (
-    <section className="space-y-3 border-t-2 border-track pt-7">
-      <h2 className="sr-only">Промокод</h2>
+    <section className="ticket space-y-3">
+      <h2 className="title text-[1.0625rem] xl:text-lg">Есть промокод?</h2>
       {me.tgId === null ? (
-        <p className="muted">Промокоды доступны после привязки Telegram.</p>
+        <p>Промокоды доступны после привязки Telegram.</p>
       ) : (
         <form className="space-y-3" onSubmit={submit}>
           <div className="flex gap-2">
-            <input className="input flex-1 uppercase placeholder:normal-case" required maxLength={32} placeholder="Промокод"
+            <input className="input flex-1 uppercase placeholder:normal-case" required maxLength={32} placeholder="Введите код"
                    aria-label="Промокод" autoCapitalize="characters" autoComplete="off" spellCheck={false}
                    value={code} onChange={(e) => setCode(e.target.value)} />
-            <button className="btn-secondary !w-auto !min-h-12 !px-5" disabled={busy || !code.trim()}>{busy ? "Проверяем…" : "Применить"}</button>
+            <button className="btn-inline" disabled={busy || !code.trim()}>{busy ? "Проверяем…" : "Применить"}</button>
           </div>
           <ErrorText error={error} />
           {result && <p className="row text-sm whitespace-pre-line" role="status">{result}</p>}
@@ -211,15 +230,13 @@ function Promo({ me, onApplied }: { me: Me; onApplied: () => void }) {
   );
 }
 
-/** Цена в пересчёте на месяц. Пусто, если период не в месяцах или месяц один. */
+/** Цена в пересчёте на месяц. Пусто, если период считается не в месяцах. */
 const perMonth = (plan: string, price: number) => {
   const [unit, count] = plan.split("_");
-  if (unit !== "MONTH" || Number(count) < 2) return "";
+  if (unit !== "MONTH" || !Number(count)) return "";
   const month = price / Number(count);
   return `${Number.isInteger(month) ? "" : "около "}${Math.round(month)} ₽ в месяц`;
 };
-// До трёх периодов стоят в одну строку, дальше переносятся
-const COLUMNS: Record<number, string> = { 1: "grid-cols-1", 2: "grid-cols-2", 4: "grid-cols-2" };
 
 export function Subscription({ me, config, reload }: { me: Me; config: Config; reload: () => void }) {
   const tariffs = useLoad<Tariff[]>("/tariffs");
@@ -228,7 +245,6 @@ export function Subscription({ me, config, reload }: { me: Me; config: Config; r
   // Пока человек не выбрал период, отмечен первый
   const [plan, setPlan] = useState<string>();
   const selected = tariffs.data?.find((t) => t.plan === plan) ?? tariffs.data?.[0];
-  const price = selected ? selected.discountPrice ?? selected.price : 0;
   const discount = tariffs.data?.[0]?.discountPercent;
   const promoCode = tariffs.data?.[0]?.promoCode;
   // Только в Telegram: оплата открыта отдельно, а кабинет ждёт. before - срок подписки до оплаты
@@ -255,23 +271,17 @@ export function Subscription({ me, config, reload }: { me: Me; config: Config; r
   }, [waiting, sub, payment, tariffs]);
 
   return (
-    <div className="grid grid-cols-1 gap-9 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] lg:items-start lg:gap-12 xl:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] xl:gap-14">
-      <div className="space-y-6 lg:space-y-8 [@media(min-width:64rem)_and_(min-height:50rem)]:sticky [@media(min-width:64rem)_and_(min-height:50rem)]:top-12">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:items-start lg:gap-10 xl:grid-cols-[minmax(0,25rem)_minmax(0,1fr)] xl:gap-16">
+      <div className="space-y-6">
         <Lock sub={sub} />
-        {sub && (
-          <section className="mx-auto w-full max-w-md space-y-2.5 text-center">
-            <h2 className="font-sans text-base font-extrabold">Ссылка на подписку</h2>
-            {/* key: после перевыпуска кнопка снова пишет «Скопировать» */}
-            <CopyField key={sub.url} value={sub.url} label="Ссылка на подписку" />
-          </section>
-        )}
+        {sub && <SubscriptionLink sub={sub} reload={reload} />}
       </div>
-      <div className="space-y-9">
-        {sub && <Actions sub={sub} reload={reload} />}
+      <div className="space-y-6 lg:space-y-7">
+        {sub && <Actions sub={sub} />}
         <Trial me={me} reload={reload} />
-        <section className="space-y-4">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-5 gap-y-1">
-            <h2 className="title lg:text-2xl">{sub ? "Продлить" : "Купить подписку"}</h2>
+        <section className="panel space-y-4">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-5">
+            <h2 className="title xl:text-2xl">{sub ? "Продлить" : "Купить подписку"}</h2>
             <p className="muted">До {config.devicesLimit} устройств, оплата через СБП</p>
           </div>
           {discount && (
@@ -282,12 +292,19 @@ export function Subscription({ me, config, reload }: { me: Me; config: Config; r
             </p>
           )}
           {!!tariffs.data?.length && (
-            <fieldset className={`grid gap-1 rounded-[2rem] bg-panel p-1.5 ${COLUMNS[tariffs.data.length] ?? "grid-cols-3"}`}>
+            <fieldset className="space-y-2">
               <legend className="sr-only">Период подписки</legend>
               {tariffs.data.map((t) => (
-                <label key={t.plan} className="relative flex min-h-13 min-w-0 cursor-pointer items-center justify-center rounded-[1.65rem] px-2 text-center text-[0.95rem] leading-tight font-black has-checked:bg-text has-checked:text-ink has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-sun sm:text-base">
-                  <input type="radio" name="plan" className="sr-only" checked={selected?.plan === t.plan} onChange={() => setPlan(t.plan)} />
-                  <span className="min-w-0 break-words">{t.name}</span>
+                <label key={t.plan} className="flex min-h-16 cursor-pointer items-center gap-3 rounded-[1.25rem] bg-[#1a4366] px-4 py-2 has-checked:bg-cream has-checked:text-ink has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-text">
+                  <input type="radio" name="plan" className="size-5 shrink-0 scheme-light accent-ink outline-none" checked={selected?.plan === t.plan} onChange={() => setPlan(t.plan)} />
+                  <span className="min-w-0 flex-1 leading-tight">
+                    <span className="block text-[1.0625rem] font-extrabold break-words">{t.name}</span>
+                    <span className="text-sm">{perMonth(t.plan, t.discountPrice ?? t.price)}</span>
+                  </span>
+                  <span className="text-right leading-tight whitespace-nowrap">
+                    <span className="block font-display text-xl font-extrabold">{t.discountPrice ?? t.price}&nbsp;₽</span>
+                    {t.discountPrice !== undefined && <s className="text-sm"><span className="sr-only">вместо </span>{t.price}&nbsp;₽</s>}
+                  </span>
                 </label>
               ))}
             </fieldset>
@@ -303,22 +320,13 @@ export function Subscription({ me, config, reload }: { me: Me; config: Config; r
             </p>
           )}
           {selected && (
-            <div className="flex items-center justify-between gap-4">
-              <div className="min-w-0">
-                <p className="flex flex-wrap items-baseline gap-x-3 font-display text-3xl leading-tight font-extrabold whitespace-nowrap lg:text-4xl">
-                  {price}&nbsp;₽
-                  {selected.discountPrice !== undefined && <s className="font-sans text-lg font-bold text-soft"><span className="sr-only">вместо </span>{selected.price}&nbsp;₽</s>}
-                </p>
-                <p className="muted">{perMonth(selected.plan, price)}</p>
-              </div>
-              <button className="btn min-h-14 !w-auto shrink-0 !px-8 lg:!px-12" disabled={busy} onClick={() => run(() => pay("subscription", selected.plan))}>
-                Оплатить<span className="sr-only"> {price}&nbsp;₽</span>
-              </button>
-            </div>
+            <button className="btn min-h-14" disabled={busy} onClick={() => run(() => pay("subscription", selected.plan))}>
+              Оплатить {selected.discountPrice ?? selected.price}&nbsp;₽
+            </button>
           )}
+          {sub && <div className="text-center"><ResetTraffic disabled={busy} pay={() => pay("reset-traffic")} /></div>}
         </section>
         <Promo me={me} onApplied={() => { reload(); tariffs.reload(); }} />
-        {sub && <div className="text-center lg:text-left"><ResetTraffic disabled={busy} pay={() => pay("reset-traffic")} /></div>}
       </div>
     </div>
   );
@@ -490,7 +498,7 @@ function PasswordSettings({ me, reload }: { me: Me; reload: () => void }) {
       {/* Над кнопкой: под ней на телефоне сообщение уходит под нижнюю панель */}
       <ErrorText error={error} />
       {saved && <p className="muted" role="status">Сохранено</p>}
-      <button className="btn-secondary" disabled={busy}>Сохранить</button>
+      <button className="btn" disabled={busy}>Сохранить</button>
     </form>
   );
 }
@@ -561,7 +569,7 @@ function EmailRow({ me, reload }: { me: Me; reload: () => void }) {
           )}
           <p className="muted">Проверьте адрес: письмо для подтверждения мы не отправляем, а входить нужно будет с ним.</p>
           <ErrorText error={error} />
-          <button className="btn-secondary" disabled={busy}>Сменить почту</button>
+          <button className="btn" disabled={busy}>Сменить почту</button>
           <button type="button" className="btn-secondary" disabled={busy} onClick={close}>Отмена</button>
         </form>
       )}

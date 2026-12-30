@@ -5,8 +5,7 @@ const PATHS = {
   payments: "M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2ZM3 10h18M7 15h3",
   referral: "M4 11h16v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2ZM3 7h18v4H3ZM12 7v14M12 7c-1-6-8-4-5-1 1 1 3 1 5 1Zm0 0c1-6 8-4 5-1-1 1-3 1-5 1Z",
   account: "M12 12a4.500 4.500 0 1 0 0-9 4.500 4.500 0 0 0 0 9ZM4 21c.8-4 4-6 8-6s7.200 2 8 6",
-  qr: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2M20 14v6h-6",
-  refresh: "M20 11a8 8 0 0 0-14-4L4 9M4 4v5h5M4 13a8 8 0 0 0 14 4l2-2M20 20v-5h-5",
+  done: "M4 12.500 9.500 18 20 6.500",
 } as const;
 
 export type IconName = keyof typeof PATHS;

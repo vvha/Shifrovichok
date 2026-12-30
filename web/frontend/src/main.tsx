@@ -86,7 +86,7 @@ function App() {
             ))}
           </nav>
         </div>
-        <main className="mx-auto w-full max-w-xl min-w-0 space-y-6 px-4 pt-6 pb-32 lg:max-w-5xl lg:px-10 lg:py-12">
+        <main className="mx-auto w-full max-w-xl min-w-0 space-y-6 px-4 pt-6 pb-32 lg:max-w-6xl lg:px-10 lg:py-12">
           {banner}
           {!me.tgId && tab !== "account" && tab !== "referral" && (
             <div className="panel flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

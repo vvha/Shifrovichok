@@ -6,7 +6,7 @@ export function ErrorText({ error }: { error: string }) {
   // На телефоне сообщение могло появиться под нижним меню или за краем экрана
   useEffect(() => { text.current?.scrollIntoView({ block: "nearest" }); }, [error]);
   return error
-    ? <p ref={text} role="alert" className="scroll-my-4 rounded-3xl border-2 border-cheek bg-page px-5 py-2.5 text-sm text-text">{error}</p>
+    ? <p ref={text} role="alert" className="scroll-my-4 rounded-2xl border-3 border-cheek bg-page px-4 py-2 text-sm text-[#f4f8fc]">{error}</p>
     : null;
 }
 
@@ -52,9 +52,9 @@ export async function copy(value: string) {
 export function CopyField({ value, label }: { value: string; label: string }) {
   const [copied, setCopied] = useState(false);
   return (
-    <div className="flex rounded-full bg-(--field) p-1 has-[input:focus-visible]:outline-3 has-[input:focus-visible]:outline-text">
-      <input className="min-h-11 w-full min-w-0 bg-transparent pr-2 pl-4 outline-none" readOnly value={value} aria-label={label} onFocus={(e) => e.target.select()} />
-      <button className="min-h-11 shrink-0 cursor-pointer rounded-full bg-raised px-4 text-sm font-black hover:bg-[#28608f] sm:text-base" onClick={() => copy(value).then(setCopied)}>
+    <div className="flex gap-2">
+      <input className="input" readOnly value={value} aria-label={label} onFocus={(e) => e.target.select()} />
+      <button className="btn-inline" onClick={() => copy(value).then(setCopied)}>
         {copied ? "Скопировано" : "Скопировать"}
       </button>
     </div>

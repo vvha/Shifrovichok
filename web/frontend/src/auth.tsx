@@ -1,6 +1,7 @@
 import { FormEvent, useState } from "react";
 import { api, Config } from "./api";
 import { Mascot } from "./brand";
+import { Icon } from "./icons";
 import { ErrorText, useAction } from "./ui";
 
 /** Вход по коду из письма. Работает, когда настроен SMTP. */
@@ -101,7 +102,7 @@ export function Login({ config, onDone }: { config: Config; onDone: () => void }
         <ul className="order-3 w-full max-w-md space-y-2 lg:mt-6 lg:text-lg short:mt-4 short:space-y-1 short:text-base">
           {facts.map((fact) => (
             <li key={fact} className="flex items-start gap-3">
-              <span className="mt-1.5 size-3.5 shrink-0 rounded-full bg-sun" />
+              <span className="mt-0.5 shrink-0 rounded-full bg-sun p-1 text-ink"><Icon name="done" className="size-4" /></span>
               {fact}
             </li>
           ))}
