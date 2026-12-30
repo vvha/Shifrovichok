@@ -1,18 +1,20 @@
+import asyncio
 import logging
+import re
 from datetime import datetime
 from html import escape
 
 from aiogram.types import BufferedInputFile
 
-from bot.models import SubscriptionResponse
+from bot.models import SubscriptionResponse, Tariff
 from bot.safe_funcs import *
 from aiogram import Router, types, F
 from aiogram.filters import Command, StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from bot.config import Config
-from bot.DocumentController import DocumentController
-from bot.utils import HTTPClient, get_tariffs, tariff_label, plan_label, is_admin
+from bot.report import build_report
+from bot.utils import HTTPClient, get_tariffs, tariff_label_admin, plan_label, is_admin
 from bot.keyboards import KeyboardManager as KBM
 import bot.texts as text
 
@@ -37,12 +39,18 @@ class PriceManagement(StatesGroup):
     waiting_price = State()
 
 
-def _parse_price(raw: str) -> float | None:
-    try:
-        price = float(raw.strip().replace(",", "."))
-    except ValueError:
+PRICE_HINT = ("Введите цену в ₽, а через пробел, если нужно, комиссию платёжной системы: "
+              "<code>179</code> или <code>179 5%</code>.\n\n"
+              "Клиент платит указанную цену. Комиссия вычитается только в прогнозе дохода.")
+
+
+def _parse_price(raw: str) -> tuple[float, float | None] | None:
+    """«179» или «179 5%» -> (цена, комиссия в %). Комиссия None - не указана."""
+    match = re.fullmatch(r"(\d{1,7}(?:[.,]\d{1,2})?)\s*₽?(?:\s+(\d{1,2}(?:[.,]\d{1,2})?)\s*%)?", raw.strip(), re.ASCII)
+    if match is None:
         return None
-    return price if price >= 0 else None
+    price, commission = (part and float(part.replace(",", ".")) for part in match.groups())
+    return price, commission
 
 
 @router.message(Command("check_admins"))
@@ -311,22 +319,30 @@ async def mass_mail(message: types.Message, backend_client: HTTPClient):
             print(f"Возникла ошибка {str(e)}")
 
 
+async def _send_report(message: types.Message, backend_client: HTTPClient):
+    response = await backend_client.get("/report")
+    if response is None or response.status_code != 200:
+        await message.answer("❌ Не получилось собрать отчёт. Подробности в логах backend.")
+        return
+    report = response.json()
+    # Книгу собираем в отдельном потоке, чтобы бот не замирал на больших списках
+    file, caption = await asyncio.to_thread(build_report, report)
+    await message.answer_document(BufferedInputFile(file, filename="summary.xlsx"), caption=caption)
+
+
 @router.message(Command("summary"))
 @admin_required
 async def get_summary(message: types.Message, backend_client: HTTPClient):
+    await _send_report(message, backend_client)
 
-    async with backend_client:
 
-        response = await backend_client.get(f"/summary")
-
-        data = response.json()
-        summary = await DocumentController.create_summary(data)
-
-        await message.answer_document(
-            BufferedInputFile(summary.read(), filename="summary.xlsx"),
-            caption="📊 Отчёт по ключам VPN (ключи + пользователи)"
-        )
-
+@router.callback_query(lambda c: c.data == "admin_export")
+async def admin_export(callback_query: types.CallbackQuery, backend_client: HTTPClient):
+    if not is_admin(callback_query.from_user.id):
+        await callback_query.answer(text="⛔ У вас нет прав для использования этой команды.", show_alert=True)
+        return
+    await callback_query.answer("Готовлю отчёт…")
+    await _send_report(callback_query.message, backend_client)
 
 
 @router.callback_query(lambda c: c.data == "admin_panel")
@@ -362,7 +378,7 @@ async def _render_prices(callback_query: types.CallbackQuery, backend_client: HT
     if tariffs is None:
         await callback_query.answer(text="❌ Не удалось получить тарифы. Попробуйте позже.", show_alert=True)
         return
-    lines = "\n".join(f"• {escape(tariff_label(t))}" for t in tariffs) or "Тарифов пока нет."
+    lines = "\n".join(f"• {escape(tariff_label_admin(t))}" for t in tariffs) or "Тарифов пока нет."
     await callback_query.message.edit_text(
         text=f"{text.ADMIN_PRICES_TEXT}\n\n{lines}\n\nВыберите тариф для изменения цены:",
         reply_markup=KBM.prices_keyboard(tariffs),
@@ -394,11 +410,45 @@ async def admin_price_edit(callback_query: types.CallbackQuery, backend_client: 
     await state.set_state(PriceManagement.waiting_price)
     await state.update_data(tariff_id=tariff.id, plan=tariff.plan)
     await callback_query.message.edit_text(
-        text=f"✏️ <b>{escape(tariff_label(tariff))}</b>\n\nВведите новую цену в ₽ (например 179 или 179.5):",
-        reply_markup=KBM.cancel_keyboard(),
+        text=f"✏️ <b>{escape(tariff_label_admin(tariff))}</b>\n\n{PRICE_HINT}\n\n"
+             f"Без процента комиссия останется прежней, <code>0%</code> её уберёт.",
+        reply_markup=KBM.price_edit_keyboard(tariff.id),
         parse_mode="HTML",
     )
     await callback_query.answer()
+
+
+@router.callback_query(F.data.startswith("admin_price_del:"))
+async def admin_price_delete(callback_query: types.CallbackQuery, backend_client: HTTPClient, state: FSMContext):
+    if not is_admin(callback_query.from_user.id):
+        await callback_query.answer(text="⛔ У вас нет прав для использования этой команды.", show_alert=True)
+        return
+    await state.clear()
+    _, tariff_id, *confirmed = callback_query.data.split(":")
+    if not confirmed:
+        tariffs = await get_tariffs(backend_client) or []
+        tariff = next((t for t in tariffs if t.id == int(tariff_id)), None)
+        if tariff is None:
+            await callback_query.answer(text="Тариф не найден. Обновите список.", show_alert=True)
+            return
+        await callback_query.message.edit_text(
+            text=f"🗑 Удалить тариф <b>{escape(tariff_label_admin(tariff))}</b>?\n\n"
+                 f"Он пропадёт из бота и с сайта. Действующие подписки и уже выданные ссылки на оплату продолжат "
+                 f"работать. Тариф можно добавить снова.",
+            reply_markup=KBM.price_delete_keyboard(tariff.id),
+            parse_mode="HTML",
+        )
+        await callback_query.answer()
+        return
+
+    response = await backend_client.delete(f"/tariffs/{int(tariff_id)}")
+    if response is not None and response.status_code == 409:
+        await callback_query.answer(text=response.json()["detail"], show_alert=True)
+        return
+    if response is None or response.status_code not in (200, 404):
+        await callback_query.answer(text="❌ Не удалось удалить тариф. Попробуйте ещё раз.", show_alert=True)
+        return
+    await _render_prices(callback_query, backend_client)
 
 
 @router.callback_query(lambda c: c.data == "admin_price_add")
@@ -479,7 +529,7 @@ async def process_name_input(message: types.Message, state: FSMContext):
     await state.update_data(name=name)
     await state.set_state(PriceManagement.waiting_price)
     await message.answer(
-        text=f"➕ Новый тариф: <b>{escape(name)}</b>\n\nВведите цену в ₽ (например 179 или 179.5):",
+        text=f"➕ Новый тариф: <b>{escape(name)}</b>\n\n{PRICE_HINT}",
         reply_markup=KBM.cancel_keyboard(),
         parse_mode="HTML",
     )
@@ -488,13 +538,16 @@ async def process_name_input(message: types.Message, state: FSMContext):
 @router.message(StateFilter(PriceManagement.waiting_price))
 @admin_required
 async def process_price_input(message: types.Message, backend_client: HTTPClient, state: FSMContext):
-    price = _parse_price(message.text or "")
-    if price is None:
+    parsed = _parse_price(message.text or "")
+    if parsed is None:
         await message.answer(
-            "❌ Некорректная цена. Введите число ≥ 0, например 179 или 179.5:",
+            f"❌ Не понял цену. {PRICE_HINT}",
             reply_markup=KBM.cancel_keyboard(),
+            parse_mode="HTML",
         )
         return
+    price, commission = parsed
+    values = {"price": price} if commission is None else {"price": price, "commission": commission}
 
     data = await state.get_data()
     plan = data.get("plan")
@@ -503,10 +556,10 @@ async def process_price_input(message: types.Message, backend_client: HTTPClient
     async with backend_client:
         if tariff_id is None:
             response = await backend_client.post(
-                url="/tariffs", json={"plan": plan, "price": price, "name": data.get("name")},
+                url="/tariffs", json={"plan": plan, "name": data.get("name"), **values},
             )
         else:
-            response = await backend_client.put(url=f"/tariffs/{tariff_id}", json={"price": price})
+            response = await backend_client.put(url=f"/tariffs/{tariff_id}", json=values)
 
     if response is not None and response.status_code == 409:
         await state.clear()
@@ -523,9 +576,9 @@ async def process_price_input(message: types.Message, backend_client: HTTPClient
 
     await state.clear()
     tariffs = await get_tariffs(backend_client)
-    name = response.json()["name"]
+    saved = tariff_label_admin(Tariff.model_validate(response.json()))
     await message.answer(
-        f"✅ Сохранено: <b>{escape(name)} — {price:g} ₽</b>\n\n{text.ADMIN_PRICES_TEXT}",
+        f"✅ Сохранено: <b>{escape(saved)}</b>\n\n{text.ADMIN_PRICES_TEXT}",
         reply_markup=KBM.prices_keyboard(tariffs or []),
         parse_mode="HTML",
     )

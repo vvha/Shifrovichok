@@ -2,7 +2,7 @@ from aiogram.types import InlineKeyboardMarkup, ReplyKeyboardMarkup, KeyboardBut
 from .config import Config
 from .dto import DeviceDto
 from .models import Tariff
-from .utils import tariff_label, plan_label
+from .utils import tariff_label, tariff_label_admin, plan_label
 
 config = Config()
 
@@ -342,7 +342,7 @@ class KeyboardManager:
             inline_keyboard=[
                 [InlineKeyboardButton(text=TEXT.USER_SEARCH, callback_data='admin_sub')],
                 [InlineKeyboardButton(text=TEXT.SUB_LIST, callback_data='back_to_main')],
-                [InlineKeyboardButton(text=TEXT.EXPORT_SUBS, callback_data='back_to_main')],
+                [InlineKeyboardButton(text=TEXT.EXPORT_SUBS, callback_data='admin_export')],
                 [InlineKeyboardButton(text=TEXT.BUTTON_PRICES, callback_data='admin_prices')],
                 [InlineKeyboardButton(text=TEXT.BUTTON_ADMIN_PROMO, callback_data='adm_promo:list:0')],
                 [InlineKeyboardButton(text=TEXT.BUTTON_BACKUP, callback_data='admin_backup')],
@@ -398,12 +398,32 @@ class KeyboardManager:
     @staticmethod
     def prices_keyboard(tariffs: list[Tariff]):
         keyboard = [
-            [InlineKeyboardButton(text=f"✏️ {tariff_label(t)}", callback_data=f"admin_price:{t.id}")]
+            [InlineKeyboardButton(text=f"✏️ {tariff_label_admin(t)}", callback_data=f"admin_price:{t.id}")]
             for t in tariffs
         ]
         keyboard.append([InlineKeyboardButton(text="➕ Добавить тариф", callback_data="admin_price_add")])
         keyboard.append([InlineKeyboardButton(text=TEXT.BUTTON_PREVIOUS, callback_data="admin_panel")])
         return InlineKeyboardMarkup(inline_keyboard=keyboard)
+
+    @staticmethod
+    def price_edit_keyboard(tariff_id: int):
+        return InlineKeyboardMarkup(
+            inline_keyboard=[
+                [InlineKeyboardButton(text="🗑 Удалить тариф", callback_data=f"admin_price_del:{tariff_id}",
+                                      style="danger")],
+                [InlineKeyboardButton(text="❌ Отмена", callback_data="admin_price_cancel")],
+            ]
+        )
+
+    @staticmethod
+    def price_delete_keyboard(tariff_id: int):
+        return InlineKeyboardMarkup(
+            inline_keyboard=[
+                [InlineKeyboardButton(text="Да, удалить", callback_data=f"admin_price_del:{tariff_id}:yes",
+                                      style="danger")],
+                [InlineKeyboardButton(text="❌ Отмена", callback_data="admin_price_cancel")],
+            ]
+        )
 
     @staticmethod
     def plans_keyboard(plans: list[str]):

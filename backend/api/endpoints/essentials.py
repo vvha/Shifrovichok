@@ -3,6 +3,7 @@ from fastapi import Request, HTTPException, APIRouter
 from backend.api.BaseModels.Essentials import BackupRequest
 from backend.scheduledtasks.db_dump import DbDumpTaskHandler
 from backend.services.SubscriptionService import SubscriptionService
+from backend.services.ForecastService import ForecastService
 from backend.services.TgBot import TgBot
 from backend.services.interfaces import IVPNManager
 
@@ -20,6 +21,12 @@ async def get_summary(request: Request):
         return summary
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"{str(e)}")
+
+
+@router.get("/report")
+async def get_report(request: Request):
+    """Все подписки и прогноз дохода для выгрузки в боте."""
+    return await ForecastService(request.app.state.db).report()
 
 
 @router.post("/backup")

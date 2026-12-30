@@ -63,6 +63,11 @@ def tariff_label(tariff: Tariff) -> str:
     return f"{tariff.name} — {tariff.price:g} ₽"
 
 
+def tariff_label_admin(tariff: Tariff) -> str:
+    label = f"{tariff.name} — {tariff.price:g} ₽"
+    return f"{label}, комиссия {tariff.commission:g}%" if tariff.commission else label
+
+
 def tariff_label_html(tariff: Tariff) -> str:
     """Для текста сообщения с parse_mode="HTML": старая цена зачёркнута, справа новая."""
     name = escape(tariff.name)

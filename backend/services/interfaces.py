@@ -319,6 +319,7 @@ class TariffDto:
     plan: str
     price: float
     name: str
+    commission: float = 0
 
 # ========== ИНТЕРФЕЙСЫ ==========
 

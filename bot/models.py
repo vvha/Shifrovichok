@@ -20,6 +20,7 @@ class Tariff(BaseModel):
     plan: str
     price: float
     name: str
+    commission: float = 0  # комиссия платёжной системы в %, приходит только админу
     # Есть только когда клиенту положена скидка
     discountPrice: float | None = None
     discountPercent: int | None = None

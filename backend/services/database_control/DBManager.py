@@ -772,6 +772,7 @@ class DBManager(IDBManager):
             plan=tariff.plan,
             price=tariff.price,
             name=tariff.name,
+            commission=tariff.commission,
         )
 
     async def get_tariffs(self) -> list[TariffDto]:
@@ -783,9 +784,9 @@ class DBManager(IDBManager):
                 for t in sorted(tariffs, key=lambda t: SubscriptionPeriod(t.plan).days)
             ]
 
-    async def add_tariff(self, plan: str, price: float, name: str) -> TariffDto | None:
+    async def add_tariff(self, plan: str, price: float, name: str, commission: float = 0) -> TariffDto | None:
         async with self.SessionLocal() as session:
-            tariff = Tariffs(plan=plan, price=price, name=name)
+            tariff = Tariffs(plan=plan, price=price, name=name, commission=commission)
             session.add(tariff)
             try:
                 await session.commit()
@@ -798,7 +799,7 @@ class DBManager(IDBManager):
 
     async def update_tariff(
             self, tariff_id: int, plan: str | None = None, price: float | None = None,
-            name: str | None = None,
+            name: str | None = None, commission: float | None = None,
     ) -> TariffDto | None:
         async with self.SessionLocal() as session:
             stmt = select(Tariffs).where(Tariffs.id == tariff_id)
@@ -812,10 +813,26 @@ class DBManager(IDBManager):
                 tariff.price = price
             if name is not None:
                 tariff.name = name
+            if commission is not None:
+                tariff.commission = commission
 
             await session.commit()
             await session.refresh(tariff)
             return self._tariff_dto(tariff)
+
+    async def delete_tariff(self, tariff_id: int) -> bool | None:
+        """None - тарифа нет, False - он последний: без тарифов купить подписку нельзя."""
+        async with self.SessionLocal() as session:
+            # Блокируем все строки, чтобы два удаления сразу не убрали оба последних тарифа
+            tariffs = (await session.execute(select(Tariffs).with_for_update())).scalars().all()
+            tariff = next((t for t in tariffs if t.id == tariff_id), None)
+            if tariff is None:
+                return None
+            if len(tariffs) == 1:
+                return False
+            await session.delete(tariff)
+            await session.commit()
+            return True
 
     # ============================ История платежей ============================
 

@@ -160,6 +160,8 @@ class Tariffs(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     plan: Mapped[str] = mapped_column(String, nullable=False, unique=True)
     price: Mapped[float] = mapped_column(Float, nullable=False)
+    # Комиссия платёжной системы в %: на цену для клиента не влияет, вычитается в прогнозе дохода
+    commission: Mapped[float] = mapped_column(Float, nullable=False, default=0, server_default="0")
     name: Mapped[str] = mapped_column(String, nullable=False, unique=True)
 
 
