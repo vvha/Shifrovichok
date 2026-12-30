@@ -3,7 +3,7 @@ from aiogram.filters import CommandStart, CommandObject
 from aiogram.fsm.context import FSMContext
 
 from bot.handlers.referral import parse_referrer
-from bot.keyboards import KeyboardManager as KBM
+from bot.keyboards import KeyboardManager as KBM, TEXT
 import bot.texts as text
 from bot.utils import HTTPClient, is_admin
 
@@ -51,8 +51,10 @@ async def show_main_menu(
         await backend_client.post(url="/clients", json={"tg_id": tg_id})
         sub = await backend_client.get(url=f"/subscriptions/{tg_id}")
 
-    if sub.status_code != 404 or sub is None:
-        sub.raise_for_status()  # Ошибка бэкенда не означает, что подписка есть.
+    # Ошибка бэкенда не означает, что подписка есть. Молчать тоже нельзя: человек решит, что бот завис
+    if sub is None or not (sub.is_success or sub.status_code == 404):
+        await message.answer(text.TEXT_UNAVAILABLE)
+        return
 
     await message.answer(
         text=text.TEXT_START + note,
@@ -62,8 +64,14 @@ async def show_main_menu(
 
 
 @router.message(CommandStart())
-async def cmd_start(message: types.Message, command: CommandObject, bot: Bot, backend_client: HTTPClient):
+async def cmd_start(
+    message: types.Message, command: CommandObject, bot: Bot, backend_client: HTTPClient, state: FSMContext
+):
     tg_id = message.from_user.id
+    await state.clear()
+    # У сообщения с меню свои кнопки, поэтому постоянную клавиатуру приносит отдельное сообщение
+    if message.chat.type == "private":
+        await message.answer(text.TEXT_RESTART_HINT, reply_markup=KBM.restart_keyboard())
 
     # Пригласившего запоминаем сразу, до любых проверок: параметр есть только в этом /start
     referrer_tg_id = parse_referrer(command.args)
@@ -93,6 +101,13 @@ async def cmd_start(message: types.Message, command: CommandObject, bot: Bot, ba
 
     note = await invite_note(tg_id, backend_client) if referrer_tg_id is not None else ""
     await show_main_menu(message, tg_id, backend_client, note)
+
+
+# Этот роутер подключён первым, поэтому кнопка сработает и посреди ввода промокода или цены
+@router.message(F.text == TEXT.BUTTON_RESTART, F.chat.type == "private")
+async def restart(message: types.Message, backend_client: HTTPClient, state: FSMContext):
+    await state.clear()
+    await show_main_menu(message, message.from_user.id, backend_client)
 
 
 @router.callback_query(F.data == "check_channel_sub")

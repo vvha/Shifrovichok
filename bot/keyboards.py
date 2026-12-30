@@ -36,6 +36,7 @@ class TEXT:
     BUTTON_BACK = "🔙 Назад в главное меню"
 
     BUTTON_PREVIOUS = "↩️ Назад"
+    BUTTON_RESTART = "🔄 Перезагрузить бота"
 
     BUTTON_GUIDE_PHONE = "Телефон (Android/iOS) 📱"
     BUTTON_GUIDE_PC = "Компьютер (Windows) 💻"
@@ -53,6 +54,13 @@ class TEXT:
 
 
 class KeyboardManager:
+
+    @staticmethod
+    def restart_keyboard():
+        """Постоянная кнопка под полем ввода. Держится, пока её не заменят, сообщения с меню её не убирают."""
+        return ReplyKeyboardMarkup(
+            keyboard=[[KeyboardButton(text=TEXT.BUTTON_RESTART)]], resize_keyboard=True, is_persistent=True
+        )
 
     @staticmethod
     def main_keyboard(is_admin=False, has_sub=True, private=True):

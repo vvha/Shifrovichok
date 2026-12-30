@@ -6,6 +6,9 @@ TEXT_START = '''<b>Привет!</b>👋 \n
 
 
 
+TEXT_RESTART_HINT = "Если меню потерялось или бот не отвечает, нажмите «🔄 Перезагрузить бота» внизу."
+TEXT_UNAVAILABLE = "⚠️ Сервис временно недоступен. Попробуйте через пару минут."
+
 TEXT_PROFILE = '''📌 *Профиль*'''
 
 def get_discount_note(percent: int) -> str:
