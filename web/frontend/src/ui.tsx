@@ -13,12 +13,29 @@ export function ErrorText({ error }: { error: string }) {
 export function useLoad<T>(path: string) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
   const reload = useCallback(() => {
     setError("");
-    api<T>(path).then(setData).catch((e: Error) => setError(e.message));
+    setLoading(true);
+    api<T>(path).then(setData).catch((e: Error) => setError(e.message)).finally(() => setLoading(false));
   }, [path]);
   useEffect(reload, [reload]);
-  return { data, setData, error, reload };
+  return { data, setData, error, loading, reload };
+}
+
+/** Серая полоска на месте текста, который ещё не загрузился. */
+export function Skeleton({ className }: { className: string }) {
+  return <span aria-hidden="true" className={`skeleton ${className}`} />;
+}
+
+/** Заглушки вместо данных. Появляются с задержкой: при быстром ответе они бы только мелькнули. */
+export function Loading({ className = "", children }: { className?: string; children: ReactNode }) {
+  return (
+    <div className={`loading ${className}`}>
+      <span className="sr-only" role="status">Загружаем…</span>
+      {children}
+    </div>
+  );
 }
 
 /** Оборачивает действие кнопки: не даёт нажать дважды и показывает ошибку. */

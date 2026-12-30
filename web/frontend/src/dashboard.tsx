@@ -4,7 +4,7 @@ import { api, Config, Device, Me, Payment, Referrals, Tariff } from "./api";
 import { Mascot } from "./brand";
 import { Icon } from "./icons";
 import { inTelegram, openOutside, openPage } from "./telegram";
-import { ConfirmDialog, copy, CopyField, ErrorText, useAction, useLoad } from "./ui";
+import { ConfirmDialog, copy, CopyField, ErrorText, Loading, Skeleton, useAction, useLoad } from "./ui";
 
 const date = (value: string) => new Date(value).toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit", year: "numeric" });
 
@@ -333,20 +333,21 @@ export function Subscription({ me, config, reload }: { me: Me; config: Config; r
 }
 
 export function Devices({ config }: { config: Config }) {
-  const { data, setData, error, reload } = useLoad<{ devices: Device[] }>("/devices");
+  const { data, setData, error, loading, reload } = useLoad<{ devices: Device[] }>("/devices");
+  const count = data?.devices.length ?? 0;
   const action = useAction();
   return (
     <section className="panel space-y-4">
       <div className="space-y-3">
         <h2 className="title">Устройства</h2>
-        {data && (
+        {(data || loading) && (
           <>
-            <p><span className="font-display text-4xl font-extrabold">{data.devices.length}</span> <span className="text-soft">из {config.devicesLimit} подключено</span></p>
+            <p>{data ? <span className="font-display text-4xl font-extrabold">{count}</span> : <Skeleton className="!inline-block h-10 w-12 !rounded-xl align-bottom" />} <span className="text-soft">из {config.devicesLimit} подключено</span></p>
             {/* По делению на каждое место. При большом лимите деления стали бы нечитаемыми */}
             {config.devicesLimit <= 16 && (
               <div className="flex gap-1.5" aria-hidden="true">
                 {Array.from({ length: config.devicesLimit }, (_, i) => (
-                  <span key={i} className={`h-3 max-w-14 flex-1 rounded-full ${i < data.devices.length ? "bg-sky" : "bg-track"}`} />
+                  <span key={i} className={`h-3 max-w-14 flex-1 rounded-full ${i < count ? "bg-sky" : "bg-track"}`} />
                 ))}
               </div>
             )}
@@ -354,7 +355,17 @@ export function Devices({ config }: { config: Config }) {
         )}
       </div>
       {data?.devices.length === 0 && <p>Подключённых устройств нет. Добавьте ссылку на подписку в VPN-приложение, и устройство появится здесь.</p>}
-      <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
+      {!data && loading && (
+        <Loading className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          {["w-32", "w-40"].map((width) => (
+            <div key={width} className="row flex min-h-17 items-center gap-3">
+              <Icon name="devices" className="size-8 shrink-0 text-raised" />
+              <div className="space-y-2"><Skeleton className={`h-4 ${width}`} /><Skeleton className="h-3 w-20" /></div>
+            </div>
+          ))}
+        </Loading>
+      )}
+      <ul className="grid grid-cols-1 gap-3 md:grid-cols-2" hidden={!data}>
         {data?.devices.map((d) => (
           <li key={d.hwid} className="row flex min-w-0 items-center gap-3">
             <Icon name="devices" className="size-8 shrink-0 text-sky-light" />
@@ -369,7 +380,9 @@ export function Devices({ config }: { config: Config }) {
           </li>
         ))}
       </ul>
-      <button className="btn-secondary sm:!w-auto sm:!px-8" onClick={reload}>Обновить список</button>
+      <button className="btn-secondary sm:!w-auto sm:!px-8" disabled={loading} onClick={reload}>
+        {data && loading ? "Обновляем…" : "Обновить список"}
+      </button>
       <ErrorText error={error || action.error} />
     </section>
   );
@@ -380,12 +393,23 @@ const CURRENCY: Record<string, string> = { rub: "₽", eur: "€", usd: "$" };
 
 export function Payments() {
   const [page, setPage] = useState(0);
-  const { data, error } = useLoad<{ items: Payment[]; page: number; pages: number }>(`/payments?page=${page}`);
+  const { data, error, loading } = useLoad<{ items: Payment[]; page: number; pages: number }>(`/payments?page=${page}`);
+  // При листании заглушек столько же, сколько было строк: страница не прыгает
+  const waiting = loading && data?.page !== page;
   return (
     <section className="panel space-y-4">
       <h2 className="title">Платежи</h2>
       {data?.items.length === 0 && <p>Платежей пока нет. Они появятся здесь после первой оплаты.</p>}
-      <div className="space-y-3">
+      {waiting && (
+        <Loading className="space-y-3">
+          {Array.from({ length: data?.items.length || 3 }, (_, i) => (
+            <div key={i} className="row flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1">
+              <Skeleton className="h-4 w-24" /><Skeleton className="h-6 w-20" /><Skeleton className="my-1 ml-auto h-4 w-14" />
+            </div>
+          ))}
+        </Loading>
+      )}
+      <div className="space-y-3" hidden={waiting || !data}>
         {data?.items.map((p) => (
           <details key={p.id} className="row">
             <summary className="flex min-h-8 cursor-pointer flex-wrap items-center gap-x-3 gap-y-1">
@@ -406,9 +430,9 @@ export function Payments() {
       </div>
       {data && data.pages > 1 && (
         <div className="flex items-center gap-3">
-          <button className="btn-secondary" disabled={data.page === 0} onClick={() => setPage(data.page - 1)}>Назад</button>
+          <button className="btn-secondary" disabled={loading || data.page === 0} onClick={() => setPage(data.page - 1)}>Назад</button>
           <span className="muted whitespace-nowrap">{data.page + 1} из {data.pages}</span>
-          <button className="btn-secondary" disabled={data.page + 1 >= data.pages} onClick={() => setPage(data.page + 1)}>Далее</button>
+          <button className="btn-secondary" disabled={loading || data.page + 1 >= data.pages} onClick={() => setPage(data.page + 1)}>Далее</button>
         </div>
       )}
       <ErrorText error={error} />
@@ -417,11 +441,21 @@ export function Payments() {
 }
 
 export function Referral({ config }: { config: Config }) {
-  const { data, error } = useLoad<Referrals>("/referrals");
+  const { data, error, loading } = useLoad<Referrals>("/referrals");
   return (
     <div className="grid grid-cols-1 gap-6 xl:grid-cols-2 xl:items-start">
       <section className="space-y-5">
         <h2 className="title lg:text-2xl">Скидка другу, дни вам</h2>
+        {!data && loading && (
+          <Loading className="space-y-5">
+            <div className="grid grid-cols-2 gap-3">
+              <Skeleton className="h-38 !rounded-4xl !bg-panel sm:h-36" /><Skeleton className="h-38 !rounded-4xl !bg-panel sm:h-36" />
+            </div>
+            <div className="space-y-3"><Skeleton className="h-4 w-full" /><Skeleton className="h-4 w-2/3" /></div>
+            <div className="space-y-2.5"><Skeleton className="h-3 w-full" /><Skeleton className="h-3 w-4/5" /></div>
+            <Skeleton className="h-12 !rounded-2xl !bg-panel" />
+          </Loading>
+        )}
         {data && (
           <>
             <div className="grid grid-cols-2 gap-3 text-ink">
@@ -443,17 +477,17 @@ export function Referral({ config }: { config: Config }) {
         )}
         <ErrorText error={error} />
       </section>
-      {data && (
+      {(data || loading) && (
         <section className="panel space-y-4">
           <h2 className="title">Ваши результаты</h2>
           <dl className="space-y-2">
             {([
-              ["Активных рефералов", data.active], ["Приглашено", data.invited], ["Оплатили подписку", data.paid],
-              ["Получено дней", data.earned_days], ["Ожидают начисления", data.pending_days],
+              ["Активных рефералов", data?.active], ["Приглашено", data?.invited], ["Оплатили подписку", data?.paid],
+              ["Получено дней", data?.earned_days], ["Ожидают начисления", data?.pending_days],
             ] as const).map(([label, value]) => (
               <div key={label} className="row flex items-center justify-between gap-3">
                 <dt>{label}</dt>
-                <dd className="text-xl font-black">{value}</dd>
+                <dd className="text-xl font-black">{value ?? <Skeleton className="my-1.5 h-4 w-8" />}</dd>
               </div>
             ))}
           </dl>

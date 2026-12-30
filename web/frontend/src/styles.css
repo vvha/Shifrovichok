@@ -45,6 +45,7 @@
   body { @apply font-sans text-base font-semibold text-text antialiased;
     /* Вырез экрана и кнопки Telegram в полноэкранном режиме */
     padding-top: calc(var(--tg-safe-area-inset-top, 0px) + var(--tg-content-safe-area-inset-top, 0px)); }
+  [hidden] { display: none !important; }
   h1, h2 { @apply font-display font-bold; text-wrap: balance; }
   h3 { @apply text-base font-extrabold; }
   /* Под открытым окном страница не прокручивается пальцем. На компьютере не трогаем: исчезнувшая полоса сдвинула бы её */
@@ -79,4 +80,9 @@
   .link { @apply cursor-pointer font-extrabold underline decoration-2 underline-offset-4; }
   .row { @apply rounded-[1.25rem] bg-(--field) px-4 py-3; }
   .row .input { @apply bg-page; }
+
+  .skeleton { @apply block rounded-full bg-raised motion-safe:animate-pulse; }
+  .loading { animation: appear 0.2s 0.15s backwards; }
 }
+
+@keyframes appear { from { opacity: 0; } }
