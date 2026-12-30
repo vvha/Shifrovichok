@@ -31,13 +31,12 @@ export function signIn(again = false) {
 export function setupTelegram() {
   sdk.then((app) => {
     if (!app) return;
-    const paint = () => {
-      document.documentElement.dataset.theme = app.colorScheme;
-      const page = app.colorScheme === "dark" ? "#04182b" : "#00b2db";
-      try { app.setHeaderColor(page); app.setBackgroundColor(page); } catch { /* старый клиент */ }
-    };
-    paint();
-    app.onEvent("themeChanged", paint);
+    // Цвета кабинета не зависят от темы Telegram: шапку красим в цвет страницы, низ - в цвет меню
+    try {
+      app.setHeaderColor("#00b2db");
+      app.setBackgroundColor("#00b2db");
+      app.setBottomBarColor("#002841");
+    } catch { /* старый клиент */ }
     app.ready();
     app.expand();
   });

@@ -2,48 +2,15 @@
 @import "@fontsource-variable/nunito";
 @import "@fontsource-variable/unbounded";
 
-/* Палитра снята с маскота: голубой фон, жёлтый корпус замочка, тёмный контур, кремовый кант наклейки. */
+/* Палитра снята с маскота: голубой фон, кремовый кант наклейки, тёмный контур, жёлтый корпус замочка.
+   Одна для всех: от темы телефона и Telegram не зависит. */
 :root {
-  color-scheme: light dark;
-  --page: #00b2db;
-  --on-page: #002841;
-  --panel: #fffdf7;
+  color-scheme: light;
   --text: #002841;
   --soft: #4a6378;
-  --line: #002841;
-  --rim: #fef8e8;
-  --field: #ffffff;
-  --tint: #e6f7fc;
   --focus: #002841;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --page: #04182b;
-    --on-page: #fef8e8;
-    --panel: #0d2a45;
-    --text: #f4f8fc;
-    --soft: #a9c0d6;
-    --line: #010c17;
-    --rim: #315a7d;
-    --field: #081f35;
-    --tint: #143a5c;
-    --focus: #ffd200;
-  }
-}
-/* В Telegram своя тема, она может не совпадать с темой телефона. Цвета те же, что выше */
-:root[data-theme="light"] { color-scheme: light; }
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --page: #04182b;
-  --on-page: #fef8e8;
-  --panel: #0d2a45;
-  --text: #f4f8fc;
-  --soft: #a9c0d6;
-  --line: #010c17;
-  --rim: #315a7d;
-  --field: #081f35;
-  --tint: #143a5c;
-  --focus: #ffd200;
+  /* Поля и спокойные кнопки: на кремовой панели голубоватые, на цветном фоне кремовые */
+  --field: #d9f3fa;
 }
 
 /* Невысокие ноутбучные экраны: первый экран входа должен помещаться целиком */
@@ -52,21 +19,19 @@
 @theme inline {
   --font-sans: "Nunito Variable", ui-rounded, system-ui, sans-serif;
   --font-display: "Unbounded Variable", "Nunito Variable", system-ui, sans-serif;
-  --color-page: var(--page);
-  --color-on-page: var(--on-page);
-  --color-panel: var(--panel);
   --color-text: var(--text);
   --color-soft: var(--soft);
-  --color-line: var(--line);
-  --color-rim: var(--rim);
-  --color-tint: var(--tint);
+  --color-page: #00b2db;
+  --color-panel: #fffdf7;
+  --color-tint: #d9f3fa;
   --color-ink: #002841;
   --color-sun: #ffd200;
   --color-cheek: #ff3a44;
 }
 
 @layer base {
-  body { @apply bg-page font-sans text-base font-semibold text-on-page antialiased;
+  html { @apply bg-page; background-image: radial-gradient(circle, #00a2c9 0 5px, transparent 5.5px); background-size: 26px 26px; }
+  body { @apply font-sans text-base font-semibold text-text antialiased;
     /* Вырез экрана и кнопки Telegram в полноэкранном режиме */
     padding-top: calc(var(--tg-safe-area-inset-top, 0px) + var(--tg-content-safe-area-inset-top, 0px)); }
   h1, h2 { @apply font-display font-bold; text-wrap: balance; }
@@ -77,20 +42,27 @@
 }
 
 @layer components {
-  /* Обычная панель: тёмный контур, как у деталей маскота */
-  .panel, .sticker { @apply rounded-3xl border-[2.5px] border-line bg-panel p-5 text-text sm:p-6; }
+  .panel { @apply rounded-[2rem] bg-panel p-5 text-text sm:p-7; }
+  /* Тёмная поверхность: меню, статус подписки */
+  .night { --text: #f4f8fc; --soft: #a9c0d6; --focus: #ffd200; --field: #fffdf7; @apply bg-ink text-text; }
   /* Наклейка с кантом: только для главного блока экрана */
-  .sticker { box-shadow: 0 0 0 6px var(--rim), 0 12px 0 6px rgb(0 40 65 / 0.18); }
-  .title { @apply text-lg leading-snug; }
+  .sticker { @apply rounded-[2rem] border-6 border-panel px-4.5 py-6 sm:px-8 sm:py-8 xl:rounded-[2.5rem] xl:border-7 xl:px-11 xl:py-10; }
+  /* Билет: вырезы по бокам - настоящие, сквозь них виден фон страницы */
+  .ticket { --soft: #002841; --field: #fffdf7; @apply rounded-[1.375rem] bg-sun px-7 py-6 text-text;
+    mask: radial-gradient(circle 0.875rem at 0 50%, transparent 97%, #000) left / 51% 100% no-repeat,
+          radial-gradient(circle 0.875rem at 100% 50%, transparent 97%, #000) right / 51% 100% no-repeat; }
+  .title { @apply text-xl leading-snug font-extrabold; }
 
-  /* Кнопки с "толщиной": нажимаются вниз */
-  .btn, .btn-secondary, .btn-telegram { @apply flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border-[2.5px] border-line px-4 py-2 text-center font-extrabold shadow-[0_4px_0_var(--line)] transition-[translate,box-shadow] duration-75 active:translate-y-1 active:shadow-none disabled:cursor-default disabled:opacity-55 disabled:active:translate-y-0 disabled:active:shadow-[0_4px_0_var(--line)]; }
-  .btn { @apply bg-sun text-ink enabled:hover:bg-[#ffdd3d]; }
-  .btn-secondary { @apply bg-panel text-text enabled:hover:bg-tint; }
-  .btn-telegram { @apply bg-[#0a6fa8] text-white hover:bg-[#085f91]; }
+  /* Кнопки с «толщиной»: нажимаются вниз */
+  .btn, .btn-secondary, .btn-telegram { @apply flex min-h-13 w-full cursor-pointer items-center justify-center gap-2 rounded-[1.25rem] px-4 py-2 text-center font-black shadow-[0_5px_0_var(--edge)] transition-[translate,box-shadow] duration-75 active:translate-y-[5px] active:shadow-none disabled:cursor-default disabled:opacity-55 disabled:active:translate-y-0 disabled:active:shadow-[0_5px_0_var(--edge)]; }
+  .btn { --edge: #c99a00; @apply bg-sun text-lg leading-snug text-ink hover:not-disabled:bg-[#ffdf40]; }
+  .btn-secondary { --edge: #9db4c6; @apply bg-(--field) text-ink hover:not-disabled:bg-white; }
+  .btn-telegram { --edge: #074a70; @apply bg-[#0a6fa8] text-white hover:bg-[#085f91]; }
+  /* Действие рядом с полем: плоская, одной высоты с ним */
+  .btn-ink { @apply min-h-12 shrink-0 cursor-pointer rounded-2xl bg-ink px-4 font-black text-sun hover:not-disabled:bg-[#0b3c5e] disabled:cursor-default disabled:opacity-60; }
 
-  .input { @apply min-h-12 w-full rounded-2xl border-[2.5px] border-line bg-(--field) px-4 py-2 text-base font-semibold text-text placeholder:text-soft disabled:opacity-60; }
+  .input { @apply min-h-12 w-full min-w-0 rounded-2xl bg-(--field) px-4 py-2 text-base font-semibold text-ink placeholder:text-[#4a6378] disabled:opacity-60; }
   .muted { @apply text-sm text-soft; }
-  .link { @apply cursor-pointer underline decoration-2 underline-offset-4; }
-  .row { @apply rounded-2xl bg-tint px-4 py-3; }
+  .link { @apply cursor-pointer font-extrabold underline decoration-2 underline-offset-4; }
+  .row { --field: #fffdf7; @apply rounded-[1.25rem] bg-tint px-4 py-3 text-ink; }
 }
