@@ -144,6 +144,8 @@ async def public_config():
         "email": config.email_enabled, "telegram": config.telegram_enabled,
         "devicesLimit": config.DEVICES_LIMIT,
         "botUrl": f"https://t.me/{config.BOT_USERNAME}" if config.BOT_USERNAME else None,
+        "supportEmail": config.EMAIL or None,
+        "supportUrl": f"https://t.me/{config.SUPPORT_URL}" if config.SUPPORT_URL else None,
     }
 
 

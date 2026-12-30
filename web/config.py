@@ -16,6 +16,11 @@ class Config:
         self.DEVICES_LIMIT = int(env("DEVICES_LIMIT") or 8)
         self.BOT_USERNAME = env("BOT_USERNAME", "").lstrip("@")
 
+        # Поддержка на странице «Аккаунт»; пустое значение не показываем
+        self.EMAIL = env("EMAIL", "").strip()
+        # Имя аккаунта в Telegram. Примем и @name, и ссылку целиком
+        self.SUPPORT_URL = env("SUPPORT_URL", "").strip().rstrip("/").split("/")[-1].lstrip("@")
+
         self.SMTP_HOST = env("SMTP_HOST", "")
         self.SMTP_PORT = int(env("SMTP_PORT") or 587)
         self.SMTP_USER = env("SMTP_USER", "")

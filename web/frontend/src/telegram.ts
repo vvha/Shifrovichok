@@ -60,3 +60,15 @@ export async function openPage(url: string): Promise<boolean> {
   app.openLink(url);
   return true;
 }
+
+/** Для обычных ссылок target="_blank": в браузере откроется новая вкладка, внутри Telegram - средствами Telegram. */
+export function openOutside(event: { preventDefault: () => void; currentTarget: HTMLAnchorElement }) {
+  if (!inTelegram) return;
+  event.preventDefault();
+  const url = event.currentTarget.href;
+  sdk.then((app) => {
+    if (!app) location.assign(url);
+    else if (url.startsWith("https://t.me/")) app.openTelegramLink(url);
+    else app.openLink(url);
+  });
+}

@@ -19,7 +19,10 @@ export async function api<T = unknown>(path: string, method = "GET", body?: unkn
   return data as T;
 }
 
-export interface Config { email: boolean; telegram: boolean; devicesLimit: number; botUrl: string | null }
+export interface Config {
+  email: boolean; telegram: boolean; devicesLimit: number; botUrl: string | null;
+  supportEmail: string | null; supportUrl: string | null;
+}
 export interface Me {
   clientId: number; tgId: number | null; email: string | null; hasPassword: boolean;
   subscription: { url: string; expireAt: string; isActive: boolean } | null;

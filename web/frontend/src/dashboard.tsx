@@ -1,10 +1,10 @@
 import { QRCodeSVG } from "qrcode.react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, Config, Device, Me, Payment, Referrals, Tariff } from "./api";
 import { Mascot } from "./brand";
 import { Icon } from "./icons";
-import { inTelegram, openPage } from "./telegram";
-import { CopyField, ErrorText, useAction, useLoad } from "./ui";
+import { inTelegram, openOutside, openPage } from "./telegram";
+import { copy, CopyField, ErrorText, useAction, useLoad } from "./ui";
 
 const date = (value: string) => new Date(value).toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit", year: "numeric" });
 
@@ -64,13 +64,16 @@ function Reissue({ reload }: { reload: () => void }) {
 
 function SubscriptionQr({ url }: { url: string }) {
   const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  // На телефоне код раскрывается ниже экрана: прокручиваем к нему
+  useEffect(() => { if (open) box.current?.scrollIntoView({ block: "nearest" }); }, [open]);
   return (
     <>
       <button className="btn-secondary" aria-expanded={open} onClick={() => setOpen(!open)}>
         {open ? "Скрыть QR" : "Показать QR"}
       </button>
       {open && (
-        <div className="row space-y-3 text-center">
+        <div ref={box} className="row scroll-mb-28 space-y-3 text-center">
           {/* Всегда тёмный на белом с полями: иначе камеры его не читают */}
           <QRCodeSVG value={url} size={260} level="M" marginSize={4} title="QR-код подписки"
                      bgColor="#ffffff" fgColor="#000000" className="mx-auto h-auto w-full max-w-65 rounded-2xl" />
@@ -114,7 +117,13 @@ function Status({ me, reload }: { me: Me; reload: () => void }) {
       </div>
       {sub && (
         <>
-          <p className="muted">Скопируйте ссылку и добавьте её в VPN-приложение на своём устройстве.</p>
+          {/* Страница подписки Remnawave: там приложения и инструкции для каждой системы */}
+          {state === "active" && (
+            <a className="btn" href={sub.url} target="_blank" rel="noopener noreferrer" onClick={openOutside}>Подключить устройство</a>
+          )}
+          <p className="muted">
+            {state === "active" ? "Или добавьте ссылку в VPN-приложение сами." : "Ссылка для VPN-приложения."}
+          </p>
           {/* key: после перевыпуска кнопка снова пишет «Скопировать» */}
           <CopyField key={sub.url} value={sub.url} label="Ссылка на подписку" />
           <SubscriptionQr url={sub.url} />
@@ -411,10 +420,42 @@ function PasswordSettings({ me, reload }: { me: Me; reload: () => void }) {
   );
 }
 
+function Support({ config }: { config: Config }) {
+  const [copied, setCopied] = useState(false);
+  const { supportEmail: email, supportUrl: telegram } = config;
+  if (!email && !telegram) return null;
+  return (
+    <section className="panel space-y-4">
+      <div className="space-y-1">
+        <h2 className="title">Поддержка</h2>
+        <p className="muted">Не работает VPN, не прошла оплата или есть вопрос? Напишите нам.</p>
+      </div>
+      {telegram && (
+        <a className="btn-telegram" href={telegram} target="_blank" rel="noopener noreferrer" onClick={openOutside}>
+          Написать в Telegram
+        </a>
+      )}
+      {email && (
+        <>
+          <a className="btn-secondary" href={`mailto:${email}`}>Написать на почту</a>
+          {/* Почтовой программы может не быть, а в Telegram такие ссылки открываются не везде */}
+          <div className="row flex flex-wrap items-center justify-between gap-x-3">
+            <span className="min-w-0 [overflow-wrap:anywhere]">{email}</span>
+            <button className="link min-h-11 text-sm" onClick={() => copy(email).then(setCopied)}>
+              {copied ? "Скопировано" : "Скопировать"}
+            </button>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
 export function Account({ me, config, reload, onLogout }: { me: Me; config: Config; reload: () => void; onLogout: () => void }) {
   const { busy, error, run } = useAction();
   return (
-    <div className="grid grid-cols-1 gap-6 xl:grid-cols-2 xl:items-start">
+    // На телефоне поддержка последняя, на широком экране встаёт под «Аккаунт»
+    <div className="grid grid-cols-1 gap-6 xl:grid-cols-2 xl:grid-rows-[auto_1fr] xl:items-start">
       <section className="panel space-y-4">
         <h2 className="title">Аккаунт</h2>
         <dl className="space-y-2">
@@ -430,9 +471,10 @@ export function Account({ me, config, reload, onLogout }: { me: Me; config: Conf
         )}
         <ErrorText error={error} />
       </section>
-      <section className="panel">
+      <section className="panel xl:row-span-2">
         <PasswordSettings me={me} reload={reload} />
       </section>
+      <Support config={config} />
     </div>
   );
 }

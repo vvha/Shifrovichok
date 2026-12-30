@@ -31,7 +31,7 @@ export function useAction() {
 }
 
 /** Во фрейме веб-версии Telegram новый способ копирования может быть запрещён, тогда копируем по-старому. */
-async function copy(value: string) {
+export async function copy(value: string) {
   try {
     await navigator.clipboard.writeText(value);
     return true;
